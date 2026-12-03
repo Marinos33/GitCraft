@@ -448,11 +448,16 @@ impl App {
     fn want_config(&mut self, scope: &str, path: Option<String>, keys: &[&str]) {
         let key = format!("{scope}|{}", path.clone().unwrap_or_default());
         let p = &mut self.prefs_data;
-        if p.config.contains_key(&key) {
-            return;
+        // Another page may have loaded this scope with other keys; read it again with both sets.
+        let mut keys: Vec<String> = keys.iter().map(|s| s.to_string()).collect();
+        match p.config.get(&key) {
+            // config_get leaves out unset autostash keys, so their absence doesn't mean they weren't read.
+            Some(Loaded::Ready(m)) if keys.iter().all(|k| m.contains_key(k) || k.to_lowercase().ends_with(".autostash")) => return,
+            Some(Loaded::Ready(m)) => keys.extend(m.keys().filter(|k| !keys.contains(k)).cloned().collect::<Vec<_>>()),
+            Some(_) => return,
+            None => {}
         }
         p.config.insert(key.clone(), Loaded::Loading);
-        let keys: Vec<String> = keys.iter().map(|s| s.to_string()).collect();
         let scope = scope.to_owned();
         self.spawn(move || {
             let m = gitcraft_core::prefs::config_get(path.as_deref().map(Path::new), &scope, &keys);
@@ -1018,7 +1023,10 @@ impl App {
                 #[cfg(windows)]
                 self.git_installation_picker(ui, pui);
                 let autocrlf = |scope: &str| Target::Config(scope.into(), None, "core.autocrlf".into());
-                let autocrlf_help = global_default_help("core.autocrlf", &self.pref(&autocrlf("global")), &self.pref(&autocrlf("system")));
+                // Name the system value only once the global value is known to be unset.
+                let global_read = matches!(self.prefs_data.config.get("global|"), Some(Loaded::Ready(m)) if m.contains_key("core.autocrlf"));
+                let system = if global_read { self.pref(&autocrlf("system")) } else { Value::Null };
+                let autocrlf_help = global_default_help("core.autocrlf", &self.pref(&autocrlf("global")), &system);
                 row(ui, "Git Config Default: core.autocrlf", &autocrlf_help, None, None, false, |ui| self.select(ui, autocrlf("global"), &[("", "(not set)"), ("true", "true"), ("input", "input"), ("false", "false")]));
                 if cfg!(windows) {
                     row(ui, "Longpaths", "Sets core.longpaths in your global Git Config. By default, Windows only supports file paths less than 260 characters. Enable support for longer file paths.", None, None, false, |ui| self.toggle(ui, Target::Config("global".into(), None, "core.longpaths".into()), true));
@@ -2493,6 +2501,12 @@ mod tests {
         assert!(texts(&mut app).iter().any(|t| t.contains(note)), "with no global value, the row names the system value Git uses");
         app.prefs_data.config.insert("global|".into(), config(&[("core.autocrlf", "input"), ("core.longpaths", "")]));
         assert!(!texts(&mut app).iter().any(|t| t.contains("system Git Config")), "a global value overrides the system one");
+        app.prefs_data.config.insert("global|".into(), Loaded::Loading);
+        assert!(!texts(&mut app).iter().any(|t| t.contains("system Git Config")), "no claim while the global value is still loading");
+        // Profiles loads the global scope with only its own keys; General must read core.autocrlf again.
+        app.prefs_data.config.insert("global|".into(), config(&[("user.name", "Ada"), ("user.email", "ada@example.com")]));
+        assert!(!texts(&mut app).iter().any(|t| t.contains("system Git Config")), "no claim before core.autocrlf is read");
+        assert!(matches!(app.prefs_data.config.get("global|"), Some(Loaded::Loading)), "General reloads the global scope");
     }
 
     #[test]
