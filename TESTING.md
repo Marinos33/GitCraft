@@ -132,6 +132,13 @@ For a bug fix, reproduce the original failure when practical and keep the fixtur
 2. Repeat on a disposable desktop environment with no FileManager1 handler and a working default directory opener. Check that GitCraft opens the file’s containing folder.
 3. Record the distribution, desktop environment, file manager, whether FileManager1 was available, and what appeared in each case.
 
+Recorded results:
+
+| Date | GitCraft | Distribution and desktop | File manager | FileManager1 | Result |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-03 | 0.1.0 debug build | Ubuntu 24.04.5 LTS, Xvfb with Xfwm4 | Thunar 4.18.8 | Yes (D-Bus activated) | Thunar opened `docs/guide/` with `notes.txt` selected. |
+| 2026-12-03 | 0.1.0 debug build | Ubuntu 24.04.5 LTS, Xvfb with Xfwm4 | Thunar 4.18.8 through `xdg-open` | No (session bus without the service) | Thunar opened `docs/guide/` with nothing selected. |
+
 ### Deleting a branch and its remote branch
 
 1. In a disposable repository with a disposable remote (a local bare repository works), push a branch with an upstream. Right-click it in the graph or the left panel and choose **Delete <branch> and <remote>/<branch>…**, then **Delete Both**. Check that the local and remote branches are gone and that **Undo** restores the local branch.
