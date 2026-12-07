@@ -174,6 +174,8 @@ pub fn config_get(dir: Option<&Path>, scope: &str, keys: &[String]) -> HashMap<S
             return None;
         }
         let mut value=values.get(&lower).cloned().unwrap_or_default();
+        // An explicitly empty core.autocrlf is false to Git, and it still overrides the system value.
+        if lower == "core.autocrlf" && value.is_empty() && values.contains_key(&lower) { value="false".into(); }
         if matches!(lower.as_str(), "commit.gpgsign" | "tag.gpgsign" | "tag.forcesignannotated" | "pull.autostash" | "rebase.autostash") {
             let mut args = vec!["config", "--type=bool", "--includes"];
             args.extend(scope_option);
@@ -326,6 +328,17 @@ pub fn delete_orig_files(dir: &Path) -> Vec<String> {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn config_get_reads_an_empty_autocrlf_as_false() {
+        // An empty value still overrides the system config, so it must not look unset (#68).
+        let repo = tempfile::tempdir().unwrap();
+        assert!(std::process::Command::new("git").arg("init").arg("-q").arg(repo.path()).status().unwrap().success());
+        let keys = ["core.autocrlf".to_string()];
+        assert_eq!(config_get(Some(repo.path()), "local", &keys)["core.autocrlf"], "", "an absent value stays empty");
+        fs::write(repo.path().join(".git/config"), "[core]\n\trepositoryformatversion = 0\n\tautocrlf =\n").unwrap();
+        assert_eq!(config_get(Some(repo.path()), "local", &keys)["core.autocrlf"], "false");
+    }
 
     #[test]
     fn repository_encodings_round_trip() {
