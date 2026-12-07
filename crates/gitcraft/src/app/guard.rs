@@ -125,7 +125,7 @@ impl App {
             };
             if self.dialog.is_some() {
                 let file = unsaved(r).into_iter().next().map(|(_, f)| f).unwrap_or_default();
-                self.toast(false, format!("Save or discard the changes to {file} first."));
+                self.toast(false, tr!("app-save-or-discard-the-changes-to", file = file));
                 continue;
             }
             self.ask_unsaved(vec![tab], true, Box::new(move |app: &mut App| {
@@ -162,19 +162,19 @@ impl App {
             return false;
         }
         if pending.iter().any(|(id, ..)| self.repos.get(id).is_some_and(|r| r.diff_ui.saving || r.conflict_ui.saving)) || self.leaving.is_some() {
-            self.toast(false, "Wait for the file to finish saving.");
+            self.toast(false, tr!("app-wait-for-the-file-to-finish"));
             return true;
         }
         let files: Vec<&str> = pending.iter().map(|(.., f)| f.as_str()).collect();
-        let title = if pending.len() == 1 { "Save changes before leaving?" } else { "Save changes before closing?" };
-        let text = format!("{}\n\nYour changes are lost if you don't save them.", files.join("\n"));
+        let title = if pending.len() == 1 { tr!("app-save-changes-before-leaving") } else { tr!("app-save-changes-before-closing") };
+        let text = tr!("app-your-changes-are-lost-if-you", files = files.join("\n"));
         let then: Then = Rc::new(RefCell::new(Some(then)));
         let (discard_then, save_then) = (then.clone(), then);
         let discard_tabs: Vec<u64> = pending.iter().map(|(id, ..)| *id).collect();
         let waiting: Vec<(u64, Editor)> = pending.iter().map(|(id, e, _)| (*id, *e)).collect();
         self.dialog = Some(
             Dialog::new(title, Body::Text(text))
-                .choice("Discard", Kind::Danger, move |app, _| {
+                .choice(tr!("app-discard"), Kind::Danger, move |app, _| {
                     if clear {
                         for id in &discard_tabs {
                             if let Some(r) = app.repo_mut(*id) {
@@ -189,7 +189,7 @@ impl App {
                         f(app);
                     }
                 })
-                .choice("Save", Kind::Primary, move |app, _| {
+                .choice(tr!("app-save"), Kind::Primary, move |app, _| {
                     let Some(then) = save_then.borrow_mut().take() else { return };
                     app.leaving = Some(Leaving { waiting: waiting.clone(), then });
                     for (id, editor) in waiting {

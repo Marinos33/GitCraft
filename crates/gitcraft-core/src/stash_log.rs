@@ -18,7 +18,7 @@ impl Drop for StashRefLock {
 pub(crate) fn rename_stash(dir: &Path, index: usize, selected: Option<&str>, message: &str) -> Result<(), String> {
     let message = message.split_whitespace().collect::<Vec<_>>().join(" ");
     if message.contains('\0') {
-        return Err("The stash message contains an invalid character.".into());
+        return Err(tr!("core-system-the-stash-message-contains-an-invalid").into());
     }
     let message = if message.is_empty() { "Created via git stash store" } else { &message };
 
@@ -26,37 +26,37 @@ pub(crate) fn rename_stash(dir: &Path, index: usize, selected: Option<&str>, mes
         let out = git::run(dir, &["rev-parse", "--path-format=absolute", "--git-path", name]);
         if !out.ok { return Err(out.message()); }
         let path = PathBuf::from(out.stdout.trim_end_matches(['\r', '\n']));
-        if !path.is_absolute() { return Err("Git could not resolve the stash path.".into()); }
+        if !path.is_absolute() { return Err(tr!("core-system-git-could-not-resolve-the-stash").into()); }
         Ok(path)
     };
     let reflog = git_path("logs/refs/stash")?;
     if !reflog.symlink_metadata().is_ok_and(|meta| meta.is_file()) {
-        return Err("This repository does not have a file-backed stash log that GitCraft can edit safely.".into());
+        return Err(tr!("core-system-this-repository-does-not-have-a").into());
     }
     // Files-backend Git writers lock refs/stash before updating its reflog.
     let lock_path = git_path("refs/stash")?.with_extension("lock");
     let file = File::options().write(true).create_new(true).open(&lock_path)
-        .map_err(|error| format!("Could not lock the stash list: {error}"))?;
+        .map_err(|error| tr!("core-system-could-not-lock-the-stash-list", error = error))?;
     let _lock = StashRefLock { path: lock_path, file: Some(file) };
     let expected = git::run(dir, &["rev-parse", "--verify", &format!("stash@{{{index}}}")]);
-    if !expected.ok { return Err("That stash no longer exists.".into()); }
+    if !expected.ok { return Err(tr!("core-system-that-stash-no-longer-exists").into()); }
     if selected.is_some_and(|oid| expected.stdout.trim() != oid) {
-        return Err("The selected stash moved. Refresh and try again.".into());
+        return Err(tr!("core-system-the-selected-stash-moved-refresh-and").into());
     }
     let data = fs::read(&reflog).map_err(|error| error.to_string())?;
     let Some(before) = data.strip_suffix(b"\n") else {
-        return Err("The stash log is incomplete.".into());
+        return Err(tr!("core-system-the-stash-log-is-incomplete").into());
     };
     let Some(record) = before.rsplit(|byte| *byte == b'\n').nth(index) else {
-        return Err("That stash no longer exists.".into());
+        return Err(tr!("core-system-that-stash-no-longer-exists").into());
     };
     let start = record.as_ptr() as usize - data.as_ptr() as usize;
     let Some(tab) = record.iter().position(|byte| *byte == b'\t') else {
-        return Err("The stash log entry has no message field.".into());
+        return Err(tr!("core-system-the-stash-log-entry-has-no").into());
     };
     let recorded_oid = record[..tab].split(|byte| *byte == b' ').nth(1);
     if recorded_oid != Some(expected.stdout.trim().as_bytes()) {
-        return Err("The stash order changed. Refresh and try again.".into());
+        return Err(tr!("core-system-the-stash-order-changed-refresh-and").into());
     }
     let mut output = tempfile::NamedTempFile::new_in(reflog.parent().expect("resolved file has a parent"))
         .map_err(|error| error.to_string())?;

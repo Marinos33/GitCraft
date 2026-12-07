@@ -204,10 +204,10 @@ fn window_button(ui: &mut Ui, bar: Rect, x: f32, family: CaptionFamily, kind: Bu
         }
     }
     let tip = match kind {
-        Button::Minimize => "Minimize",
-        Button::Maximize if is_max => "Restore",
-        Button::Maximize => "Maximize",
-        Button::Close => "Close",
+        Button::Minimize => tr!("app-minimize"),
+        Button::Maximize if is_max => tr!("app-restore"),
+        Button::Maximize => tr!("app-maximize"),
+        Button::Close => tr!("app-close"),
     };
     let response = response.tip(tip);
     if response.clicked() {

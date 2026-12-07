@@ -335,7 +335,7 @@ impl App {
         match id {
             "term:new" => {
                 panel.next += 1;
-                panel.sessions.push(Session::new(format!("Terminal {}", panel.next), cwd, None, None));
+                panel.sessions.push(Session::new(tr!("agents-terminal", number = panel.next), cwd, None, None));
                 panel.active = panel.sessions.len() - 1;
             }
             "term:close" if n > 0 => {
@@ -405,7 +405,7 @@ impl App {
         let panel = self.term_panels.entry(tab).or_default();
         if panel.sessions.is_empty() {
             panel.next += 1;
-            panel.sessions.push(Session::new(format!("Terminal {}", panel.next), cwd.clone(), None, None));
+            panel.sessions.push(Session::new(tr!("agents-terminal", number = panel.next), cwd.clone(), None, None));
             panel.active = 0;
         }
         // Tabs.
@@ -455,40 +455,40 @@ impl App {
                 });
             });
         let plus = Rect::from_min_size(pos2((tabs_left + strip.content_size.x).min(tabs_right) + 2.0, bar.top() + 2.0), Vec2::splat(22.0));
-        let presp = ui.interact(plus, ui.scope_id().with("term_add"), Sense::click()).tip("New terminal");
+        let presp = ui.interact(plus, ui.scope_id().with("term_add"), Sense::click()).tip(tr!("agents-new-terminal"));
         icons::paint(ui, plus, Icon::Plus, 13.0, if presp.hovered() { c.white(1.0) } else { c.fg2 });
         if presp.clicked() {
             add = true;
         }
         // Kill the shown session, and minimize the panel to this bar (its sessions keep running).
         let kill = Rect::from_min_size(pos2(bar.right() - 98.0, bar.top() + 2.0), Vec2::splat(22.0));
-        let kresp = ui.interact(kill, ui.scope_id().with("term_kill"), Sense::click()).tip("Kill this terminal session");
+        let kresp = ui.interact(kill, ui.scope_id().with("term_kill"), Sense::click()).tip(tr!("agents-kill-this-terminal-session"));
         icons::paint(ui, kill, Icon::Trash2, 13.0, if kresp.hovered() { c.white(1.0) } else { c.fg2 });
         if kresp.clicked() {
             close = Some(panel.active.min(panel.sessions.len() - 1));
         }
         let minimized = self.settings.flag("terminalMinimized", false);
         let min = Rect::from_min_size(pos2(bar.right() - 74.0, bar.top() + 2.0), Vec2::splat(22.0));
-        let mresp = ui.interact(min, ui.scope_id().with("term_min"), Sense::click()).tip(if minimized { "Restore the terminal" } else { "Minimize the terminal" });
+        let mresp = ui.interact(min, ui.scope_id().with("term_min"), Sense::click()).tip(if minimized { tr!("agents-restore-the-terminal") } else { tr!("agents-minimize-the-terminal") });
         icons::paint(ui, min, if minimized { Icon::ChevronUp } else { Icon::Minus }, 13.0, if mresp.hovered() { c.white(1.0) } else { c.fg2 });
         if mresp.clicked() {
             later.push(Box::new(move |app| app.settings.set("terminalMinimized", !minimized)));
         }
         let find = Rect::from_min_size(pos2(bar.right() - 50.0, bar.top() + 2.0), Vec2::splat(22.0));
-        let fresp = ui.interact(find, ui.scope_id().with("term_find"), Sense::click()).tip("Find in terminal (Ctrl+Shift+F)");
+        let fresp = ui.interact(find, ui.scope_id().with("term_find"), Sense::click()).tip(tr!("agents-find-in-terminal-ctrl-shift-f"));
         icons::paint(ui, find, Icon::Search, 13.0, if fresp.hovered() || panel.find.is_some() { c.white(1.0) } else { c.fg2 });
         if fresp.clicked() {
             panel.find.get_or_insert_with(Find::default).focus = true;
         }
         let hide = Rect::from_min_size(pos2(bar.right() - 26.0, bar.top() + 2.0), Vec2::splat(22.0));
-        let hresp = ui.interact(hide, ui.scope_id().with("term_hide"), Sense::click()).tip("Hide the terminal (Ctrl+`)");
+        let hresp = ui.interact(hide, ui.scope_id().with("term_hide"), Sense::click()).tip(tr!("agents-hide-the-terminal-ctrl"));
         icons::paint(ui, hide, Icon::ChevronDown, 14.0, if hresp.hovered() { c.white(1.0) } else { c.fg2 });
         if hresp.clicked() {
             later.push(Box::new(|app| app.settings.set("showTerminal", false)));
         }
         if add {
             panel.next += 1;
-            panel.sessions.push(Session::new(format!("Terminal {}", panel.next), cwd.clone(), None, None));
+            panel.sessions.push(Session::new(tr!("agents-terminal", number = panel.next), cwd.clone(), None, None));
             panel.active = panel.sessions.len() - 1;
         }
         if let Some(i) = close {
@@ -776,11 +776,11 @@ impl App {
             }
         }
         if let Some(e) = &s.error {
-            painter.text(screen.left_top() + vec2(4.0, 4.0), Align2::LEFT_TOP, format!("The terminal could not start: {e}"), FontId::proportional(12.0), super::widgets::REMOVED);
+            painter.text(screen.left_top() + vec2(4.0, 4.0), Align2::LEFT_TOP, tr!("agents-the-terminal-could-not-start", error = e), FontId::proportional(12.0), super::widgets::REMOVED);
         } else if s.exited {
-            painter.text(pos2(screen.left() + 4.0, screen.bottom() - 4.0), Align2::LEFT_BOTTOM, "The shell has exited. Open a new terminal with +.", FontId::proportional(12.0), c.fg3);
+            painter.text(pos2(screen.left() + 4.0, screen.bottom() - 4.0), Align2::LEFT_BOTTOM, tr!("agents-the-shell-has-exited-open-a"), FontId::proportional(12.0), c.fg3);
         } else if let Some(e) = &s.input_error {
-            painter.text(pos2(screen.left() + 4.0, screen.bottom() - 4.0), Align2::LEFT_BOTTOM, format!("Input not sent: {e}"), FontId::proportional(12.0), super::widgets::REMOVED);
+            painter.text(pos2(screen.left() + 4.0, screen.bottom() - 4.0), Align2::LEFT_BOTTOM, tr!("agents-input-not-sent", error = e), FontId::proportional(12.0), super::widgets::REMOVED);
         }
         // Ctrl+click opens a link.
         if resp.clicked() && ui.input(|i| i.modifiers.command)
@@ -796,23 +796,23 @@ impl App {
         let tid = s.id;
         let mut open_find = false;
         resp.context_menu(|ui| {
-            if ui.button("Copy").clicked() {
+            if ui.button(tr!("agents-copy")).clicked() {
                 if let Some(text) = s.term.selection_to_string() {
                     ui.ctx().copy_text(text);
                 }
                 ui.close();
             }
-            if ui.button("Paste").clicked() {
+            if ui.button(tr!("agents-paste")).clicked() {
                 if tid.is_some() {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::RequestPaste);
                 }
                 ui.close();
             }
-            if ui.button("Clear").clicked() {
+            if ui.button(tr!("agents-clear")).clicked() {
                 s.term.grid_mut().clear_history();
                 ui.close();
             }
-            if ui.button("Find in terminal").clicked() {
+            if ui.button(tr!("agents-find-in-terminal")).clicked() {
                 open_find = true;
                 ui.close();
             }
@@ -829,7 +829,7 @@ impl App {
             ui.painter().rect_filled(field, CornerRadius::same(2), c.field);
             let edit = ui.put(
                 field.shrink2(vec2(4.0, 0.0)),
-                egui::TextEdit::singleline(&mut f.needle).id(ui.scope_id().with(("term_find_edit", tab))).frame(egui::Frame::NONE).font(FontId::proportional(12.0)).hint_text("Find in terminal").align(Align2::LEFT_CENTER),
+                egui::TextEdit::singleline(&mut f.needle).id(ui.scope_id().with(("term_find_edit", tab))).frame(egui::Frame::NONE).font(FontId::proportional(12.0)).hint_text(tr!("agents-find-in-terminal")).align(Align2::LEFT_CENTER),
             );
             if std::mem::take(&mut f.focus) {
                 edit.request_focus();
@@ -847,7 +847,7 @@ impl App {
                 close_find = true;
             }
             if f.missing {
-                ui.painter().text(pos2(field.right() + 8.0, bar_rect.center().y), Align2::LEFT_CENTER, "No match", FontId::proportional(12.0), c.fg3);
+                ui.painter().text(pos2(field.right() + 8.0, bar_rect.center().y), Align2::LEFT_CENTER, tr!("agents-no-match"), FontId::proportional(12.0), c.fg3);
             }
             let button = |i: f32, icon: Icon, tip: &str| {
                 let r = Rect::from_min_size(pos2(bar_rect.right() - 6.0 - (3.0 - i) * 24.0, bar_rect.top() + 3.0), Vec2::splat(22.0));
@@ -858,13 +858,13 @@ impl App {
                 icons::paint(ui, r, icon, 14.0, if resp.hovered() { c.white(1.0) } else { c.fg2 });
                 resp.clicked()
             };
-            if button(0.0, Icon::ChevronUp, "Previous match (Shift+Enter)") {
+            if button(0.0, Icon::ChevronUp, tr!("agents-previous-match-shift-enter")) {
                 step = Some(true);
             }
-            if button(1.0, Icon::ChevronDown, "Next match (Enter)") {
+            if button(1.0, Icon::ChevronDown, tr!("agents-next-match-enter")) {
                 step = Some(false);
             }
-            if button(2.0, Icon::X, "Close terminal search (Esc)") {
+            if button(2.0, Icon::X, tr!("agents-close-terminal-search-esc")) {
                 close_find = true;
             }
             if let Some(back) = step {

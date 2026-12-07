@@ -14,11 +14,11 @@ pub const EDITORS: [(&str, &str); 11] = [
     ("webstorm", "WebStorm"),
     ("rider", "Rider"),
     ("vs", "Visual Studio"),
-    ("custom", "Other (custom)"),
+    ("custom", msg!("prefs-other-custom")),
 ];
 
 pub fn editor_name(tool: &str) -> &'static str {
-    EDITORS.iter().find(|(id, _)| *id == tool).map_or("External Editor", |(_, n)| n)
+    EDITORS.iter().find(|(id, _)| *id == tool).map_or(tr!("prefs-external-editor"), |(_, n)| gitcraft_l10n::text(n))
 }
 
 impl App {
@@ -50,7 +50,7 @@ impl App {
 
     pub(crate) fn open_default(&mut self, tab: u64, file: &str) {
         let Some(path) = self.tab_path(tab) else { return };
-        let result = gitcraft_core::files::repo_file(Path::new(&path), file).and_then(|p| if p.exists() { gitcraft_core::shell::open_path(&p) } else { Err(gitcraft_core::shell::OPEN_PATH_FAILED.into()) });
+        let result = gitcraft_core::files::repo_file(Path::new(&path), file).and_then(|p| if p.exists() { gitcraft_core::shell::open_path(&p) } else { Err(gitcraft_l10n::text(gitcraft_core::shell::OPEN_PATH_FAILED).into()) });
         if let Err(e) = result {
             self.toast(false, e);
         }

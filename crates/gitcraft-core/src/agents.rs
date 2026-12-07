@@ -142,7 +142,7 @@ fn parse_session(file: &Path, agent: &str, fallback: Option<&str>) -> Option<Age
     let now = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs() as i64;
     Some(AgentSession {
         id, agent: agent.into(), path: cwd,
-        title: if title.is_empty() { "(untitled session)".into() } else { title },
+        title: if title.is_empty() { tr!("core-ai-untitled-session").into() } else { title },
         modified, messages,
         status: if finished && meta.len() <= 32 * 1024 * 1024 { "finished" } else if now.saturating_sub(modified) < 120 { "recent" } else { "idle" }.into(),
     })

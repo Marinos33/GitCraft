@@ -80,67 +80,76 @@ struct PrefSection {
 }
 
 const GENERAL_SECTIONS: [PrefSection; 14] = [
-    PrefSection { id: "general", label: "General", icon: Icon::Cog, tasks: "Auto-fetch interval, prune deleted branches, default clone folder and branch, submodules, Git executable, long paths and line-ending defaults, updates, language, dates" },
-    PrefSection { id: "profiles", label: "Profiles", icon: Icon::Users, tasks: "Profile preferences, Git author name and email, global .gitconfig sync, accounts" },
-    PrefSection { id: "ssh", label: "SSH", icon: Icon::ShieldCheck, tasks: "SSH agent, SSH keys, authentication, private and public keys" },
-    PrefSection { id: "integrations", label: "Integrations", icon: Icon::Plug, tasks: "Connect a hosting account, GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Forgejo, Codeberg, Jira, Trello" },
-    PrefSection { id: "gpg", label: "Commit Signing", icon: Icon::FileSignature, tasks: "Sign commits, GPG keys, SSH signing key, verified signatures" },
-    PrefSection { id: "ui", label: "UI Customization", icon: Icon::Paintbrush, tasks: "Theme, zoom, title bar menus, graph columns, toolbar labels, avatars, worktree tabs" },
-    PrefSection { id: "notifications", label: "Notifications", icon: Icon::Bell, tasks: "Desktop notifications, success toasts, notification location" },
-    PrefSection { id: "editor", label: "Editor", icon: Icon::Code, tasks: "Fonts, line numbers, syntax highlighting, whitespace, word wrap, tabs, line endings, spelling" },
-    PrefSection { id: "cli", label: "In-App Terminal", icon: Icon::SquareTerminal, tasks: "Shell, terminal font, line height, cursor, dim inactive sessions" },
-    PrefSection { id: "tools", label: "External Tools", icon: Icon::Wrench, tasks: "Open in editor, test external editor, diff tool, merge tool, external terminal, coding agent" },
-    PrefSection { id: "ai", label: "AI", icon: Icon::Sparkles, tasks: "Commit message generation, model, provider, GitHub Copilot, explain changes, conflict resolution" },
-    PrefSection { id: "agents", label: "Agents", icon: Icon::Bot, tasks: "Agent sidebar, worktree activity, background sessions" },
-    PrefSection { id: "commit", label: "Commit", icon: Icon::GitCommitHorizontal, tasks: "Commit template, summary, description, hooks, signing preferences" },
-    PrefSection { id: "experimental", label: "Experimental", icon: Icon::FlaskConical, tasks: "Preview features, experimental settings" },
+    PrefSection { id: "general", label: msg!("prefs-general"), icon: Icon::Cog, tasks: msg!("prefs-auto-fetch-interval-prune-deleted-branches") },
+    PrefSection { id: "profiles", label: msg!("prefs-profiles"), icon: Icon::Users, tasks: msg!("prefs-profile-preferences-git-author-name-and") },
+    PrefSection { id: "ssh", label: "SSH", icon: Icon::ShieldCheck, tasks: msg!("prefs-ssh-agent-ssh-keys-authentication-private") },
+    PrefSection { id: "integrations", label: msg!("prefs-integrations"), icon: Icon::Plug, tasks: msg!("prefs-connect-a-hosting-account-github-gitlab") },
+    PrefSection { id: "gpg", label: msg!("prefs-commit-signing"), icon: Icon::FileSignature, tasks: msg!("prefs-sign-commits-gpg-keys-ssh-signing") },
+    PrefSection { id: "ui", label: msg!("prefs-ui-customization"), icon: Icon::Paintbrush, tasks: msg!("prefs-theme-zoom-title-bar-menus-graph") },
+    PrefSection { id: "notifications", label: msg!("prefs-notifications"), icon: Icon::Bell, tasks: msg!("prefs-desktop-notifications-success-toasts-notificatio") },
+    PrefSection { id: "editor", label: msg!("prefs-editor"), icon: Icon::Code, tasks: msg!("prefs-fonts-line-numbers-syntax-highlighting-whitespac") },
+    PrefSection { id: "cli", label: msg!("prefs-in-app-terminal"), icon: Icon::SquareTerminal, tasks: msg!("prefs-shell-terminal-font-line-height-cursor") },
+    PrefSection { id: "tools", label: msg!("prefs-external-tools"), icon: Icon::Wrench, tasks: msg!("prefs-open-in-editor-test-external-editor") },
+    PrefSection { id: "ai", label: msg!("prefs-ai"), icon: Icon::Sparkles, tasks: msg!("prefs-commit-message-generation-model-provider-github") },
+    PrefSection { id: "agents", label: msg!("prefs-agents"), icon: Icon::Bot, tasks: msg!("prefs-agent-sidebar-worktree-activity-background-sessi") },
+    PrefSection { id: "commit", label: msg!("prefs-commit"), icon: Icon::GitCommitHorizontal, tasks: msg!("prefs-commit-template-summary-description-hooks-signin") },
+    PrefSection { id: "experimental", label: msg!("prefs-experimental"), icon: Icon::FlaskConical, tasks: msg!("prefs-preview-features-experimental-settings") },
 ];
 
 const REPO_SECTIONS: [PrefSection; 9] = [
-    PrefSection { id: "gitflow", label: "Gitflow", icon: Icon::ArrowLeftRight, tasks: "Production and development branches, feature prefixes, release branches" },
-    PrefSection { id: "githooks", label: "Git Hooks", icon: Icon::Brackets, tasks: "Hook folder, hook paths, Git scripts, pre-commit" },
-    PrefSection { id: "lfs", label: "LFS", icon: Icon::FileText, tasks: "Large File Storage, track large files, locks, fetch LFS files" },
-    PrefSection { id: "encoding", label: "Encoding", icon: Icon::Type, tasks: "Character encoding, UTF-8, Unicode, file encodings" },
-    PrefSection { id: "conflict", label: "Conflict Prevention", icon: Icon::GitMerge, tasks: "Detect conflicts before merging, conflict base branches" },
-    PrefSection { id: "issues", label: "Issue Tracker", icon: Icon::ListTodo, tasks: "Issue tracker, repository project, Jira, Trello" },
-    PrefSection { id: "sparse", label: "Sparse Checkout", icon: Icon::FolderTree, tasks: "Select folders and paths in the working copy, sparse patterns" },
-    PrefSection { id: "pull", label: "Pull and Checkout", icon: Icon::GitMerge, tasks: "Default pull strategy, fast-forward, rebase autostash, checkout with local changes" },
-    PrefSection { id: "submodules", label: "Submodules", icon: Icon::Layers, tasks: "Initialize and update dependencies after pull or checkout, recursion" },
+    PrefSection { id: "gitflow", label: "Gitflow", icon: Icon::ArrowLeftRight, tasks: msg!("prefs-production-and-development-branches-feature-pref") },
+    PrefSection { id: "githooks", label: msg!("prefs-git-hooks"), icon: Icon::Brackets, tasks: msg!("prefs-hook-folder-hook-paths-git-scripts") },
+    PrefSection { id: "lfs", label: "LFS", icon: Icon::FileText, tasks: msg!("prefs-large-file-storage-track-large-files") },
+    PrefSection { id: "encoding", label: msg!("prefs-encoding"), icon: Icon::Type, tasks: msg!("prefs-character-encoding-utf-8-unicode-file") },
+    PrefSection { id: "conflict", label: msg!("prefs-conflict-prevention"), icon: Icon::GitMerge, tasks: msg!("prefs-detect-conflicts-before-merging-conflict-base") },
+    PrefSection { id: "issues", label: msg!("prefs-issue-tracker"), icon: Icon::ListTodo, tasks: msg!("prefs-issue-tracker-repository-project-jira-trello") },
+    PrefSection { id: "sparse", label: msg!("prefs-sparse-checkout"), icon: Icon::FolderTree, tasks: msg!("prefs-select-folders-and-paths-in-the") },
+    PrefSection { id: "pull", label: msg!("prefs-pull-and-checkout"), icon: Icon::GitMerge, tasks: msg!("prefs-default-pull-strategy-fast-forward-rebase") },
+    PrefSection { id: "submodules", label: msg!("prefs-submodules"), icon: Icon::Layers, tasks: msg!("prefs-initialize-and-update-dependencies-after-pull") },
 ];
 
 fn preference_matches(section: &PrefSection, scope: &str, query: &str) -> bool {
-    let text = format!("{} {} {}", section.label, section.tasks, scope).to_lowercase().replace(['-', '.'], " ");
+    // English names and tasks match too, as English guides call the settings.
+    let text = format!("{} {} {scope} {} {}", gitcraft_l10n::text(section.label), gitcraft_l10n::text(section.tasks), gitcraft_l10n::english(section.label), gitcraft_l10n::english(section.tasks))
+        .to_lowercase()
+        .replace(['-', '.'], " ");
     query.to_lowercase().replace(['-', '.'], " ").split_whitespace().all(|term| text.contains(term))
 }
 
 const EDITORS: [(&str, &str); 11] = super::external_tools::EDITORS;
-const AGENTS: [(&str, &str); 7] = [("claude", "Claude Code"), ("codex", "Codex"), ("copilot", "Copilot CLI"), ("opencode", "OpenCode"), ("gemini", "Gemini CLI"), ("cursor", "Cursor CLI"), ("none", "None")];
+
+/// A table of (value, label) choices, its labels in the interface language (labels that are
+/// names, such as a product's, stay as they are).
+fn texts(options: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'static str)> {
+    options.iter().map(|(value, label)| (*value, gitcraft_l10n::text(label))).collect()
+}
+const AGENTS: [(&str, &str); 7] = [("claude", "Claude Code"), ("codex", "Codex"), ("copilot", "Copilot CLI"), ("opencode", "OpenCode"), ("gemini", "Gemini CLI"), ("cursor", "Cursor CLI"), ("none", msg!("prefs-none"))];
 const DIFF_TOOLS: [&str; 19] = ["vscode", "meld", "kdiff3", "bc", "p4merge", "winmerge", "tortoisemerge", "vimdiff", "araxis", "deltawalker", "diffmerge", "ecmerge", "emerge", "examdiff", "guiffy", "opendiff", "smerge", "tkdiff", "xxdiff"];
 const MONO_FONTS: [&str; 11] = ["Cascadia Code", "Cascadia Mono", "Consolas", "Courier New", "Fira Code", "JetBrains Mono", "Lucida Console", "Menlo", "Monaco", "Source Code Pro", "Ubuntu Mono"];
 const OTHER_FONTS: [&str; 6] = ["Arial", "Calibri", "Open Sans", "Segoe UI", "Tahoma", "Verdana"];
 const ENCODINGS: [(&str, &str); 14] = [
-    ("", "Default (UTF-8)"),
+    ("", msg!("prefs-default-utf-8")),
     ("utf-8", "UTF-8"),
     ("utf-16le", "UTF-16 LE"),
     ("utf-16be", "UTF-16 BE"),
-    ("windows-1252", "Western (Windows 1252)"),
-    ("iso-8859-1", "Western (ISO 8859-1)"),
-    ("iso-8859-2", "Central European (ISO 8859-2)"),
-    ("windows-1251", "Cyrillic (Windows 1251)"),
-    ("koi8-r", "Cyrillic (KOI8-R)"),
-    ("shift_jis", "Japanese (Shift JIS)"),
-    ("euc-jp", "Japanese (EUC-JP)"),
-    ("gbk", "Chinese Simplified (GBK)"),
-    ("big5", "Chinese Traditional (Big5)"),
-    ("euc-kr", "Korean (EUC-KR)"),
+    ("windows-1252", msg!("prefs-western-windows-1252")),
+    ("iso-8859-1", msg!("prefs-western-iso-8859-1")),
+    ("iso-8859-2", msg!("prefs-central-european-iso-8859-2")),
+    ("windows-1251", msg!("prefs-cyrillic-windows-1251")),
+    ("koi8-r", msg!("prefs-cyrillic-koi8-r")),
+    ("shift_jis", msg!("prefs-japanese-shift-jis")),
+    ("euc-jp", msg!("prefs-japanese-euc-jp")),
+    ("gbk", msg!("prefs-chinese-simplified-gbk")),
+    ("big5", msg!("prefs-chinese-traditional-big5")),
+    ("euc-kr", msg!("prefs-korean-euc-kr")),
 ];
 const AI_FEATURES: [(&str, &str, &str); 6] = [
-    ("commit", "Commit Message Generation", "The model GitCraft will use to generate commit messages."),
-    ("compose", "Commit Composer", "The model GitCraft will use to compose commits."),
-    ("stash", "Stash Message Generation", "The model GitCraft will use to generate stash messages."),
-    ("explain", "Explain Changes", "The model GitCraft will use to explain changes."),
-    ("pr", "Pull Request", "The model GitCraft will use to generate Pull Request title and description."),
-    ("conflict", "Conflict Resolution", "The model GitCraft will use to auto-resolve conflicts."),
+    ("commit", msg!("prefs-commit-message-generation"), msg!("prefs-the-model-gitcraft-will-use-to")),
+    ("compose", msg!("prefs-commit-composer"), msg!("prefs-the-model-gitcraft-will-use-to-2")),
+    ("stash", msg!("prefs-stash-message-generation"), msg!("prefs-the-model-gitcraft-will-use-to-3")),
+    ("explain", msg!("prefs-explain-changes"), msg!("prefs-the-model-gitcraft-will-use-to-4")),
+    ("pr", msg!("prefs-pull-request"), msg!("prefs-the-model-gitcraft-will-use-to-5")),
+    ("conflict", msg!("prefs-conflict-resolution"), msg!("prefs-the-model-gitcraft-will-use-to-6")),
 ];
 
 /// One service of Preferences > Integrations.
@@ -157,20 +166,20 @@ pub struct Service {
 }
 
 pub const SERVICES: [Service; 14] = [
-    Service { id: "github", label: "GitHub", hosting: true, browser: true, gh: true, fields: &[], needs: &[], token_help: "A classic token with the repo scope (write:public_key lets GitCraft add SSH keys)." },
-    Service { id: "github-enterprise", label: "GitHub Enterprise Server", hosting: true, browser: false, gh: false, fields: &[("githubEnterpriseHost", "Host Domain", "github.mycompany.com", "")], needs: &["githubEnterpriseHost"], token_help: "A personal access token with the repo scope." },
-    Service { id: "gitlab", label: "GitLab", hosting: true, browser: true, gh: false, fields: &[], needs: &[], token_help: "A personal access token with the api and read_user scopes." },
-    Service { id: "gitlab-self", label: "GitLab Self-Managed", hosting: true, browser: false, gh: false, fields: &[("gitlabHost", "Host Domain", "gitlab.mycompany.com", "")], needs: &["gitlabHost"], token_help: "A personal access token with the api and read_user scopes." },
-    Service { id: "bitbucket", label: "Bitbucket", hosting: true, browser: true, gh: false, fields: &[("bitbucketUser", "Atlassian account email", "you@example.com", "Enter your Atlassian account email for a scoped API token. Leave blank for a bearer token or browser sign-in.")], needs: &[], token_help: "Use a scoped Bitbucket API token. Creating repositories requires workspace read and repository admin access. Pushing requires repository read and write access." },
-    Service { id: "bitbucket-server", label: "Bitbucket Data Center", hosting: true, browser: false, gh: false, fields: &[("bitbucketServerHost", "Host Domain", "bitbucket.mycompany.com", ""), ("bitbucketServerUser", "Username", "for pushing over HTTPS", "")], needs: &["bitbucketServerHost"], token_help: "An HTTP access token with Project (Admin) and Repositories (Admin) permissions." },
-    Service { id: "azure", label: "Azure DevOps", hosting: true, browser: true, gh: false, fields: &[("azureOrg", "Azure Organization", "mycompany", "")], needs: &["azureOrg"], token_help: "A personal access token with Code (read, write & manage), Work Items (read & write), Project and Team (read), Identity (read)." },
-    Service { id: "azure-server", label: "Azure DevOps Server 2022", hosting: true, browser: false, gh: false, fields: &[("azureServerCollection", "Collection URL", "https://dev.example.com/tfs/DefaultCollection", "")], needs: &["azureServerCollection"], token_help: "A collection personal access token with Code and Project permissions." },
-    Service { id: "gitea", label: "Gitea", hosting: true, browser: false, gh: false, fields: &[("giteaHost", "HTTPS host", "git.example.com", ""), ("giteaUser", "Username", "", "Used for Git over HTTPS.")], needs: &["giteaHost"], token_help: "A personal access token with repository, issue, user and organization permissions for the operations you need." },
-    Service { id: "forgejo", label: "Forgejo (Self-Hosted)", hosting: true, browser: false, gh: false, fields: &[("forgejoHost", "Instance URL", "https://git.example.com/forgejo", "Enter your instance's public HTTPS URL, including its port or path if it has one."), ("forgejoUser", "Username", "", "Used for Git over HTTPS.")], needs: &["forgejoHost"], token_help: "A personal access token with repository, issue, user and organization permissions for the operations you need." },
-    Service { id: "codeberg", label: "Codeberg", hosting: true, browser: false, gh: false, fields: &[("codebergUser", "Username", "", "Used for Git over HTTPS.")], needs: &[], token_help: "A personal access token with repository, issue, user and organization permissions for the operations you need." },
-    Service { id: "jira", label: "Jira Cloud", hosting: false, browser: false, gh: false, fields: &[("jiraSite", "Site", "mycompany.atlassian.net", ""), ("jiraEmail", "Account email", "", "")], needs: &["jiraSite", "jiraEmail"], token_help: "An Atlassian API token for the email above." },
-    Service { id: "jira-server", label: "Jira Data Center", hosting: false, browser: false, gh: false, fields: &[("jiraServerHost", "Host Domain", "jira.mycompany.com", "")], needs: &["jiraServerHost"], token_help: "A personal access token (Profile > Personal Access Tokens)." },
-    Service { id: "trello", label: "Trello", hosting: false, browser: false, gh: false, fields: &[("trelloKey", "API key", "from trello.com/power-ups/admin", "Create a Power-Up to get an API key.")], needs: &["trelloKey"], token_help: "Press the link to authorise GitCraft on Trello, then paste the token it shows." },
+    Service { id: "github", label: "GitHub", hosting: true, browser: true, gh: true, fields: &[], needs: &[], token_help: msg!("prefs-a-classic-token-with-the-repo") },
+    Service { id: "github-enterprise", label: "GitHub Enterprise Server", hosting: true, browser: false, gh: false, fields: &[("githubEnterpriseHost", msg!("prefs-host-domain"), "github.mycompany.com", "")], needs: &["githubEnterpriseHost"], token_help: msg!("prefs-a-personal-access-token-with-the") },
+    Service { id: "gitlab", label: "GitLab", hosting: true, browser: true, gh: false, fields: &[], needs: &[], token_help: msg!("prefs-a-personal-access-token-with-the-2") },
+    Service { id: "gitlab-self", label: "GitLab Self-Managed", hosting: true, browser: false, gh: false, fields: &[("gitlabHost", msg!("prefs-host-domain"), "gitlab.mycompany.com", "")], needs: &["gitlabHost"], token_help: msg!("prefs-a-personal-access-token-with-the-2") },
+    Service { id: "bitbucket", label: "Bitbucket", hosting: true, browser: true, gh: false, fields: &[("bitbucketUser", msg!("prefs-atlassian-account-email"), "you@example.com", msg!("prefs-enter-your-atlassian-account-email-for"))], needs: &[], token_help: msg!("prefs-use-a-scoped-bitbucket-api-token") },
+    Service { id: "bitbucket-server", label: "Bitbucket Data Center", hosting: true, browser: false, gh: false, fields: &[("bitbucketServerHost", msg!("prefs-host-domain"), "bitbucket.mycompany.com", ""), ("bitbucketServerUser", msg!("prefs-username"), msg!("prefs-for-pushing-over-https"), "")], needs: &["bitbucketServerHost"], token_help: msg!("prefs-an-http-access-token-with-project") },
+    Service { id: "azure", label: "Azure DevOps", hosting: true, browser: true, gh: false, fields: &[("azureOrg", msg!("prefs-azure-organization"), "mycompany", "")], needs: &["azureOrg"], token_help: msg!("prefs-a-personal-access-token-with-code") },
+    Service { id: "azure-server", label: "Azure DevOps Server 2022", hosting: true, browser: false, gh: false, fields: &[("azureServerCollection", msg!("prefs-collection-url"), "https://dev.example.com/tfs/DefaultCollection", "")], needs: &["azureServerCollection"], token_help: msg!("prefs-a-collection-personal-access-token-with") },
+    Service { id: "gitea", label: "Gitea", hosting: true, browser: false, gh: false, fields: &[("giteaHost", msg!("prefs-https-host"), "git.example.com", ""), ("giteaUser", msg!("prefs-username"), "", msg!("prefs-used-for-git-over-https"))], needs: &["giteaHost"], token_help: msg!("prefs-a-personal-access-token-with-repository") },
+    Service { id: "forgejo", label: "Forgejo (Self-Hosted)", hosting: true, browser: false, gh: false, fields: &[("forgejoHost", msg!("prefs-instance-url"), "https://git.example.com/forgejo", msg!("prefs-enter-your-instances-public-https-url")), ("forgejoUser", msg!("prefs-username"), "", msg!("prefs-used-for-git-over-https"))], needs: &["forgejoHost"], token_help: msg!("prefs-a-personal-access-token-with-repository") },
+    Service { id: "codeberg", label: "Codeberg", hosting: true, browser: false, gh: false, fields: &[("codebergUser", msg!("prefs-username"), "", msg!("prefs-used-for-git-over-https"))], needs: &[], token_help: msg!("prefs-a-personal-access-token-with-repository") },
+    Service { id: "jira", label: "Jira Cloud", hosting: false, browser: false, gh: false, fields: &[("jiraSite", msg!("prefs-site"), "mycompany.atlassian.net", ""), ("jiraEmail", msg!("prefs-account-email"), "", "")], needs: &["jiraSite", "jiraEmail"], token_help: msg!("prefs-an-atlassian-api-token-for-the") },
+    Service { id: "jira-server", label: "Jira Data Center", hosting: false, browser: false, gh: false, fields: &[("jiraServerHost", msg!("prefs-host-domain"), "jira.mycompany.com", "")], needs: &["jiraServerHost"], token_help: msg!("prefs-a-personal-access-token-profile-personal") },
+    Service { id: "trello", label: "Trello", hosting: false, browser: false, gh: false, fields: &[("trelloKey", msg!("prefs-api-key"), msg!("prefs-from-trello-com-power-ups-admin"), msg!("prefs-create-a-power-up-to-get"))], needs: &["trelloKey"], token_help: msg!("prefs-press-the-link-to-authorise-gitcraft") },
 ];
 
 fn host(h: &str) -> String {
@@ -227,34 +236,34 @@ fn default_of(key: &str) -> Value {
 
 fn effective_preference(ui: &mut Ui, value: &str, source: &str) {
     ui.horizontal_wrapped(|ui| {
-        ui.label(egui::RichText::new(format!("Effective · {value}")).size(11.5).strong());
+        ui.label(egui::RichText::new(tr!("prefs-effective", value = value)).size(11.5).strong());
         ui.label(egui::RichText::new(source).size(11.5).color(p().fg2));
     });
 }
 
 fn enabled_label(enabled: bool) -> &'static str {
-    if enabled { "Enabled" } else { "Disabled" }
+    if enabled { tr!("prefs-enabled") } else { tr!("prefs-disabled") }
 }
 
 const PULL_MODES: [(&str, &str); 4] = [
-    ("ff", "Fast-forward if possible"), ("ffonly", "Fast-forward only"),
-    ("rebase", "Rebase"), ("fetch", "Fetch only"),
+    ("ff", msg!("prefs-fast-forward-if-possible")), ("ffonly", msg!("prefs-fast-forward-only")),
+    ("rebase", msg!("prefs-rebase")), ("fetch", msg!("prefs-fetch-only")),
 ];
 
 fn pull_mode_label(mode: &str) -> &str {
-    PULL_MODES.iter().find_map(|(value, label)| (*value == mode).then_some(*label)).unwrap_or(PULL_MODES[0].1)
+    gitcraft_l10n::text(PULL_MODES.iter().find_map(|(value, label)| (*value == mode).then_some(*label)).unwrap_or(PULL_MODES[0].1))
 }
 
 fn inherited_autostash(pull: Option<&str>, rebase: Option<&str>) -> (&'static str, &'static str) {
-    let (setting, source) = if let Some(pull) = pull { (pull, "Git · pull.autoStash") }
-        else if let Some(rebase) = rebase { (rebase, "Git · rebase.autoStash") }
-        else { return ("Disabled", "Git default") };
+    let (setting, source) = if let Some(pull) = pull { (pull, tr!("prefs-git-pull-autostash")) }
+        else if let Some(rebase) = rebase { (rebase, tr!("prefs-git-rebase-autostash")) }
+        else { return (tr!("prefs-disabled"), tr!("prefs-git-default")) };
     let value = match setting.to_ascii_lowercase().as_str() {
-        "true" | "yes" | "on" => "Enabled",
-        "" | "false" | "no" | "off" => "Disabled",
+        "true" | "yes" | "on" => tr!("prefs-enabled"),
+        "" | "false" | "no" | "off" => tr!("prefs-disabled"),
         number => match number.parse::<i64>() {
             Ok(number) => enabled_label(number != 0),
-            Err(_) => "Check Git configuration",
+            Err(_) => tr!("prefs-check-git-configuration"),
         },
     };
     (value, source)
@@ -270,16 +279,16 @@ fn a_present_empty_pull_autostash_overrides_rebase_autostash() {
 impl App {
     fn profile_preference_source(&self, key: &str) -> &'static str {
         if self.settings.get::<Value>(key).is_some_and(|value| !value.is_null()) {
-            "Profile"
+            tr!("prefs-profile")
         } else {
-            "Application default"
+            tr!("prefs-application-default")
         }
     }
 
     fn profile_preference_details(&mut self, ui: &mut Ui, key: &str, value: &str) {
         let source = self.profile_preference_source(key);
         effective_preference(ui, value, source);
-        if source == "Profile" && widgets::link(ui, "Use Application Default", 11.5).clicked() {
+        if source == tr!("prefs-profile") && widgets::link(ui, tr!("prefs-use-application-default"), 11.5).clicked() {
             self.settings.clear(key);
         }
     }
@@ -360,8 +369,8 @@ impl App {
                 app.prefs_data.account = None;
                 app.invalidate_commit_identities();
                 match r {
-                    Ok(()) => app.toast(true, "GPG Key Created Successfully"),
-                    Err(e) => app.toast(false, format!("The GPG key was created but is not active: {e}")),
+                    Ok(()) => app.toast(true, tr!("prefs-gpg-key-created-successfully")),
+                    Err(e) => app.toast(false, tr!("prefs-the-gpg-key-was-created-but", error = e)),
                 }
             }))
         });
@@ -531,22 +540,22 @@ impl App {
         }
         let busy = self.prefs_data.busy.iter().any(|job| job == "editor_sample");
         let (help, warning) = match prefs.editor_launcher.as_ref().map(|(_, _, result)| result) {
-            Some(Loaded::Ready(launcher)) => (format!("Launcher: {launcher}"), None),
+            Some(Loaded::Ready(launcher)) => (tr!("prefs-launcher", launcher = launcher), None),
             Some(Loaded::Failed(error)) => (String::new(), Some(error.clone())),
-            _ => ("Finding the configured editor…".to_owned(), None),
+            _ => (tr!("prefs-finding-the-configured-editor").to_owned(), None),
         };
-        row(ui, "Test external editor", &help, warning.as_deref(), None, false, |ui| {
+        row(ui, tr!("prefs-test-external-editor"), &help, warning.as_deref(), None, false, |ui| {
             ui.horizontal_wrapped(|ui| {
-                if pbutton(ui, if busy { "Opening…" } else { "Open sample" }, Kind::Default, !busy) {
+                if pbutton(ui, if busy { tr!("prefs-opening") } else { tr!("prefs-open-sample") }, Kind::Default, !busy) {
                     let args = self.settings.string("editorFileArgs", "");
                     self.prefs_task("editor_sample",
                         move || gitcraft_core::external::open_editor_sample(&tool, &path, &args),
                         |app, sample| {
-                            app.toast(true, "Sent a temporary sample file to the configured editor.");
+                            app.toast(true, tr!("prefs-sent-a-temporary-sample-file-to"));
                             app.editor_samples.push(sample);
                         });
                 }
-                if widgets::link(ui, "Check again", 12.0).clicked() {
+                if widgets::link(ui, tr!("prefs-check-again"), 12.0).clicked() {
                     prefs.editor_launcher = None;
                 }
             });
@@ -583,14 +592,14 @@ impl App {
                     ui.painter().rect_filled(exit, CornerRadius::ZERO, c.hoverrow);
                 }
                 icons::paint(ui, Rect::from_min_size(pos2(exit.left() + 12.0, exit.center().y - 8.0), Vec2::splat(16.0)), Icon::ArrowLeft, 16.0, c.white(1.0));
-                ui.painter().text(pos2(exit.left() + 36.0, exit.center().y), Align2::LEFT_CENTER, "Exit Preferences", FontId::proportional(15.0), c.white(1.0));
-                if resp.tip("Exit Preferences (Esc)").clicked() {
+                ui.painter().text(pos2(exit.left() + 36.0, exit.center().y), Align2::LEFT_CENTER, tr!("prefs-exit-preferences"), FontId::proportional(15.0), c.white(1.0));
+                if resp.tip(tr!("prefs-exit-preferences-esc")).clicked() {
                     close = true;
                 }
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     ui.add_space(12.0);
-                    let search = widgets::field(ui, &mut pui.search, "Search preferences", 224.0, 30.0, 13.0);
+                    let search = widgets::field(ui, &mut pui.search, tr!("prefs-search-preferences"), 224.0, 30.0, 13.0);
                     if search.has_focus() || search.lost_focus() {
                         enter = ctx.input(|input| input.key_pressed(egui::Key::Enter));
                         if !pui.search.is_empty() && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
@@ -608,12 +617,12 @@ impl App {
                     });
                     ui.add_space(4.0);
                 };
-                heading(ui, "Current profile", 4.0);
+                heading(ui, tr!("prefs-current-profile"), 4.0);
                 let (prow, _) = ui.allocate_exact_size(vec2(250.0, 32.0), Sense::hover());
                 ui.painter().rect_filled(prow, CornerRadius::ZERO, c.white(0.04));
                 icons::paint(ui, Rect::from_min_size(pos2(prow.left() + 16.0, prow.center().y - 7.5), Vec2::splat(15.0)), Icon::Users, 15.0, c.white(0.7));
                 ui.painter().text(pos2(prow.left() + 42.0, prow.center().y), Align2::LEFT_CENTER, self.settings.active_profile().0, FontId::proportional(13.0), c.white(1.0));
-                heading(ui, "Preferences", 16.0);
+                heading(ui, tr!("prefs-preferences"), 16.0);
                 let item = |ui: &mut Ui, id: &str, label: &str, icon: Icon, pui: &mut PrefsUi| {
                     let (r, resp) = ui.allocate_exact_size(vec2(250.0, 32.0), Sense::click());
                     let on = pui.section == id;
@@ -630,19 +639,19 @@ impl App {
                     }
                 };
                 for PrefSection { id, label, icon, .. } in GENERAL_SECTIONS {
-                    item(ui, id, label, icon, &mut pui);
+                    item(ui, id, gitcraft_l10n::text(label), icon, &mut pui);
                 }
                 if tab_path.is_some() {
-                    heading(ui, "Repo-Specific Preferences", 20.0);
+                    heading(ui, tr!("prefs-repo-specific-preferences"), 20.0);
                     ui.horizontal(|ui| {
                         ui.add_space(12.0);
                         let (r, _) = ui.allocate_exact_size(Vec2::splat(12.0), Sense::hover());
                         icons::paint(ui, r, Icon::Folder, 12.0, c.fg2);
-                        ui.label(egui::RichText::new(format!("Repo: {tab_title}")).size(12.0).color(c.fg2));
+                        ui.label(egui::RichText::new(tr!("prefs-repo", name = tab_title)).size(12.0).color(c.fg2));
                     });
                     ui.add_space(4.0);
                     for PrefSection { id, label, icon, .. } in REPO_SECTIONS {
-                        item(ui, id, label, icon, &mut pui);
+                        item(ui, id, gitcraft_l10n::text(label), icon, &mut pui);
                     }
                 }
                 ui.add_space(16.0);
@@ -662,19 +671,19 @@ impl App {
                     if !pui.search.trim().is_empty() {
                         let mut results: Vec<_> = GENERAL_SECTIONS.iter().map(|section| {
                             let scope = match section.id {
-                                "general" => "Application and global Git",
-                                "gpg" => "Global Git",
-                                "profiles" => "Profile and global Git",
-                                _ => "Application",
+                                "general" => tr!("prefs-application-and-global-git"),
+                                "gpg" => tr!("prefs-global-git"),
+                                "profiles" => tr!("prefs-profile-and-global-git"),
+                                _ => tr!("prefs-application"),
                             };
                             (section, scope)
-                        }).chain(REPO_SECTIONS.iter().filter(|_| tab_path.is_some()).map(|section| (section, "Repository")))
+                        }).chain(REPO_SECTIONS.iter().filter(|_| tab_path.is_some()).map(|section| (section, tr!("prefs-repository"))))
                             .filter(|(section, scope)| preference_matches(section, scope, &pui.search))
                             .collect();
-                        results.sort_by_key(|(section, _)| !section.label.eq_ignore_ascii_case(pui.search.trim()));
-                        h(ui, "Search preferences");
+                        results.sort_by_key(|(section, _)| !(gitcraft_l10n::text(section.label).eq_ignore_ascii_case(pui.search.trim()) || gitcraft_l10n::english(section.label).eq_ignore_ascii_case(pui.search.trim())));
+                        h(ui, tr!("prefs-search-preferences"));
                         if results.is_empty() {
-                            ui.label(egui::RichText::new("No matching preferences.").color(c.fg3));
+                            ui.label(egui::RichText::new(tr!("prefs-no-matching-preferences")).color(c.fg3));
                         }
                         for (index, (section, scope)) in results.into_iter().enumerate() {
                             if enter && index == 0 {
@@ -683,13 +692,13 @@ impl App {
                             egui::Frame::new().fill(c.panel).stroke(Stroke::new(1.0, c.line))
                                 .corner_radius(5.0).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
                                     ui.horizontal_wrapped(|ui| {
-                                        if widgets::link(ui, section.label, 14.0).clicked() {
+                                        if widgets::link(ui, gitcraft_l10n::text(section.label), 14.0).clicked() {
                                             jump = Some(section.id);
                                         }
                                         ui.label(egui::RichText::new(scope).size(11.5).color(c.fg3));
                                     });
                                     ui.add_space(4.0);
-                                    ui.add(egui::Label::new(egui::RichText::new(section.tasks).size(12.5).color(c.fg2)).wrap());
+                                    ui.add(egui::Label::new(egui::RichText::new(gitcraft_l10n::text(section.tasks)).size(12.5).color(c.fg2)).wrap());
                                 });
                             ui.add_space(8.0);
                         }
@@ -758,8 +767,8 @@ fn controls_indent(w: f32) -> f32 {
 fn global_default_help(key: &str, global: &Value, system: &Value) -> String {
     let set = |v: &Value| v.as_str().filter(|s| !s.is_empty()).map(str::to_owned);
     match (set(global), set(system)) {
-        (None, Some(value)) => format!("Sets {key} in your global Git Config. It isn't set there, so Git uses \"{value}\" from your system Git Config."),
-        _ => format!("Sets {key} in your global Git Config."),
+        (None, Some(value)) => tr!("prefs-sets-in-your-global-git-config", key = key, value = value),
+        _ => tr!("prefs-sets-in-your-global-git-config-2", key = key),
     }
 }
 
@@ -960,7 +969,7 @@ impl App {
         let browse_w = 84.0;
         let w = ui.available_width() - browse_w - 8.0;
         ui.allocate_ui(vec2(w, 28.0), |ui| self.text(ui, pui, t.clone(), placeholder, true));
-        if widgets::button(ui, Kind::Default, Some(Icon::FolderOpen), "Browse", 28.0, true).clicked() {
+        if widgets::button(ui, Kind::Default, Some(Icon::FolderOpen), tr!("prefs-browse"), 28.0, true).clicked() {
             let dialog = if folder { craft_dialogs::FileDialog::folder() } else { craft_dialogs::FileDialog::open() }.title(title);
             self.pickers.ask(dialog, super::dialogs::Pick::Pref(t));
         }
@@ -980,16 +989,16 @@ impl App {
             });
         }
 
-        let mut options = vec![("", "Use Git on PATH")];
+        let mut options = vec![("", tr!("prefs-use-git-on-path"))];
         if let Some(Loaded::Ready(installations)) = &pui.git_installations {
             options.extend(installations.iter().map(|path| (path.as_str(), path.as_str())));
         }
-        row(ui, "Git Executable", "Choose an installed Git or browse to git.exe. For shell-based hooks, choose the full Git for Windows installation that supplies sh.exe.", None, None, false, |ui| {
+        row(ui, tr!("prefs-git-executable"), tr!("prefs-choose-an-installed-git-or-browse"), None, None, false, |ui| {
             let target = Target::Setting("gitPath".into());
             let dropdown_w = (ui.available_width() - 100.0).max(60.0);
             ui.allocate_ui(vec2(dropdown_w, 28.0), |ui| self.select(ui, target.clone(), &options));
-            if widgets::button(ui, Kind::Default, Some(Icon::FolderOpen), "Browse", 28.0, true).clicked() {
-                let dialog = craft_dialogs::FileDialog::open().title("Git executable").filter("Executable", &["exe"]);
+            if widgets::button(ui, Kind::Default, Some(Icon::FolderOpen), tr!("prefs-browse"), 28.0, true).clicked() {
+                let dialog = craft_dialogs::FileDialog::open().title(tr!("prefs-git-executable-2")).filter(tr!("prefs-executable"), &["exe"]);
                 self.pickers.ask(dialog, super::dialogs::Pick::Pref(target));
             }
         });
@@ -1000,75 +1009,74 @@ impl App {
         let c = p();
         match section {
             "general" => {
-                h(ui, "General");
+                h(ui, tr!("prefs-general"));
                 self.want_config("global", None, &["core.autocrlf", "core.longpaths"]);
                 self.want_config("system", None, &["core.autocrlf"]);
-                row(ui, "Auto-Fetch Interval", "Fetches when a repository opens, then at this interval in minutes. Short intervals use more network and CPU time when several repositories are open. Set to 0 to disable auto-fetch.", None, None, false, |ui| self.num(ui, pui, s("autoFetchMin"), 0.0, 60.0, 90.0));
-                row(ui, "Auto-Prune", "", None, None, false, |ui| self.toggle(ui, s("autoPrune"), true));
-                row(ui, "Keep submodules up to date", "Automatically update all submodules after performing a Git action", None, None, false, |ui| {
+                row(ui, tr!("prefs-auto-fetch-interval"), tr!("prefs-fetches-when-a-repository-opens-then"), None, None, false, |ui| self.num(ui, pui, s("autoFetchMin"), 0.0, 60.0, 90.0));
+                row(ui, tr!("prefs-auto-prune"), "", None, None, false, |ui| self.toggle(ui, s("autoPrune"), true));
+                row(ui, tr!("prefs-keep-submodules-up-to-date"), tr!("prefs-automatically-update-all-submodules-after-perfor"), None, None, false, |ui| {
                     ui.vertical(|ui| {
                         self.toggle(ui, s("autoUpdateSubmodules"), true);
                         self.profile_preference_details(ui, "autoUpdateSubmodules", enabled_label(self.settings.flag("autoUpdateSubmodules", true)));
                     });
                 });
                 let b = self.settings.string("defaultBranch", "main");
-                let bad = b.chars().any(|ch| ch.is_whitespace() || "~^:?*[\\".contains(ch)).then_some("That isn't a valid branch name.");
-                row(ui, "Default Branch Name", "Sets the default branch name when initializing new repositories.", None, bad, false, |ui| self.text(ui, pui, s("defaultBranch"), "main", false));
-                row(ui, "Delete \".orig\" files after merging", "", None, None, false, |ui| self.toggle(ui, s("deleteOrigAfterMerge"), true));
+                let bad = b.chars().any(|ch| ch.is_whitespace() || "~^:?*[\\".contains(ch)).then_some(tr!("prefs-that-isnt-a-valid-branch-name"));
+                row(ui, tr!("prefs-default-branch-name"), tr!("prefs-sets-the-default-branch-name-when"), None, bad, false, |ui| self.text(ui, pui, s("defaultBranch"), "main", false));
+                row(ui, tr!("prefs-delete-orig-files-after-merging"), "", None, None, false, |ui| self.toggle(ui, s("deleteOrigAfterMerge"), true));
                 #[cfg(windows)]
                 self.git_installation_picker(ui, pui);
                 let autocrlf = |scope: &str| Target::Config(scope.into(), None, "core.autocrlf".into());
                 let autocrlf_help = global_default_help("core.autocrlf", &self.pref(&autocrlf("global")), &self.pref(&autocrlf("system")));
-                row(ui, "Git Config Default: core.autocrlf", &autocrlf_help, None, None, false, |ui| self.select(ui, autocrlf("global"), &[("", "(not set)"), ("true", "true"), ("input", "input"), ("false", "false")]));
+                row(ui, tr!("prefs-git-config-default-core-autocrlf"), &autocrlf_help, None, None, false, |ui| self.select(ui, autocrlf("global"), &[("", tr!("prefs-not-set")), ("true", "true"), ("input", "input"), ("false", "false")]));
                 if cfg!(windows) {
-                    row(ui, "Longpaths", "Sets core.longpaths in your global Git Config. By default, Windows only supports file paths less than 260 characters. Enable support for longer file paths.", None, None, false, |ui| self.toggle(ui, Target::Config("global".into(), None, "core.longpaths".into()), true));
+                    row(ui, tr!("prefs-longpaths"), tr!("prefs-sets-core-longpaths-in-your-global"), None, None, false, |ui| self.toggle(ui, Target::Config("global".into(), None, "core.longpaths".into()), true));
                 }
-                row(ui, "Use In-App Terminal Instead", "Use the built-in terminal for Open External Terminal (Alt+T). The toolbar Terminal button always opens the terminal panel.", None, None, false, |ui| self.toggle(ui, s("useInAppTerminal"), true));
-                row(ui, "Remember tabs", "", None, None, false, |ui| self.toggle(ui, s("rememberTabs"), true));
-                row(ui, "Initial Commits in Graph", "Minimum 500. Higher values use more memory and can slow down opening a large repository. With lazy loading, the graph loads older commits as you scroll.", None, None, false, |ui| self.num(ui, pui, s("initialCommits"), 500.0, 100000.0, 90.0));
-                row(ui, "Lazy Load Commits in Graph", "", None, None, false, |ui| self.toggle(ui, s("lazyLoad"), true));
-                row(ui, "Show All Commits in Graph", "Loading the entire history can use more memory and slow down large repositories.", None, None, false, |ui| self.toggle(ui, s("showAllCommits"), true));
-                row(ui, "Use extended logging in activity log", "The activity log keeps Git's full output (standard output and errors) for every command.", None, None, false, |ui| self.toggle(ui, s("extendedLog"), true));
-                row(ui, "Enable proactive conflict detection with target branch", "Unchecking this will disable proactive conflict detection for all repositories. You can disable an individual repository from Repo-Specific Preferences > Conflict Prevention.", None, None, false, |ui| {
+                row(ui, tr!("prefs-use-in-app-terminal-instead"), tr!("prefs-use-the-built-in-terminal-for"), None, None, false, |ui| self.toggle(ui, s("useInAppTerminal"), true));
+                row(ui, tr!("prefs-remember-tabs"), "", None, None, false, |ui| self.toggle(ui, s("rememberTabs"), true));
+                row(ui, tr!("prefs-initial-commits-in-graph"), tr!("prefs-minimum-500-higher-values-use-more"), None, None, false, |ui| self.num(ui, pui, s("initialCommits"), 500.0, 100000.0, 90.0));
+                row(ui, tr!("prefs-lazy-load-commits-in-graph"), "", None, None, false, |ui| self.toggle(ui, s("lazyLoad"), true));
+                row(ui, tr!("prefs-show-all-commits-in-graph"), tr!("prefs-loading-the-entire-history-can-use"), None, None, false, |ui| self.toggle(ui, s("showAllCommits"), true));
+                row(ui, tr!("prefs-use-extended-logging-in-activity-log"), tr!("prefs-the-activity-log-keeps-gits-full"), None, None, false, |ui| self.toggle(ui, s("extendedLog"), true));
+                row(ui, tr!("prefs-enable-proactive-conflict-detection-with-target"), tr!("prefs-unchecking-this-will-disable-proactive-conflict"), None, None, false, |ui| {
                     ui.vertical(|ui| {
                         self.toggle(ui, s("conflictDetection"), true);
                         self.profile_preference_details(ui, "conflictDetection", enabled_label(self.settings.flag("conflictDetection", true)));
                     });
                 });
-                let locale = self.locale();
-                row(ui, locale.text("Automatically download GitCraft updates"), locale.text("Checks GitHub Releases and installs on restart."), None, None, false, |ui| self.toggle(ui, s("autoUpdate"), true));
-                row(ui, "Default folder for clone and init", "", None, None, false, |ui| self.path(ui, pui, s("defaultCloneFolder"), "", true, "Default folder"));
-                row(ui, "Default pull behaviour", "", None, None, false, |ui| {
+                row(ui, tr!("prefs-automatically-download-gitcraft-updates"), tr!("prefs-checks-github-releases-and-installs-on"), None, None, false, |ui| self.toggle(ui, s("autoUpdate"), true));
+                row(ui, tr!("prefs-default-folder-for-clone-and-init"), "", None, None, false, |ui| self.path(ui, pui, s("defaultCloneFolder"), "", true, tr!("prefs-default-folder")));
+                row(ui, tr!("prefs-default-pull-behaviour"), "", None, None, false, |ui| {
                     ui.vertical(|ui| {
-                        self.select(ui, s("pullMode"), &PULL_MODES);
+                        self.select(ui, s("pullMode"), &texts(&PULL_MODES));
                         let key = self.settings.string("pullMode", "ff");
                         self.profile_preference_details(ui, "pullMode", pull_mode_label(&key));
                     });
                 });
                 self.credential_cleanup(ui, pui);
-                row(ui, "Usage data and bug reports", "GitCraft doesn't send usage data or bug reports anywhere.", None, None, false, |ui| {
-                    ui.label(egui::RichText::new("Nothing is sent").size(12.5).color(c.fg3));
+                row(ui, tr!("prefs-usage-data-and-bug-reports"), tr!("prefs-gitcraft-doesnt-send-usage-data-or"), None, None, false, |ui| {
+                    ui.label(egui::RichText::new(tr!("prefs-nothing-is-sent")).size(12.5).color(c.fg3));
                 });
             }
             "profiles" => self.profiles_section(ui, pui),
             "ssh" => {
                 h(ui, "SSH");
-                note(ui, "Used when a remote's address starts with git@ or ssh://. With the local SSH agent, Git uses your system's SSH setup (~/.ssh/config and the agent); otherwise it uses the key below.");
+                note(ui, tr!("prefs-used-when-a-remotes-address-starts"));
                 self.want_account();
                 let acc = match &self.prefs_data.account {
                     Some(Loaded::Ready(a)) => Some((a.ssh_keygen, a.gcm, a.credential_helper.clone(), a.email.clone(), a.ssh_keys.iter().map(|k| (k.path.clone(), k.kind.clone(), k.public.clone())).collect::<Vec<_>>())),
                     _ => None,
                 };
-                row(ui, "Use local SSH agent", "", None, None, false, |ui| self.toggle(ui, s("sshUseAgent"), true));
-                row(ui, "SSH Private Key", "", None, None, false, |ui| self.path(ui, pui, s("sshPrivateKey"), "~/.ssh/id_ed25519", false, "SSH Private Key"));
-                row(ui, "SSH Public Key", "", None, None, false, |ui| self.path(ui, pui, s("sshPublicKey"), "~/.ssh/id_ed25519.pub", false, "SSH Public Key"));
-                row(ui, "Generate new Private/Public key", "This will create new keys and configure GitCraft to use them. Add the public key to your services under Integrations.", None, None, false, |ui| {
-                    if pbutton(ui, "Generate", Kind::Default, acc.as_ref().is_some_and(|a| a.0)) {
+                row(ui, tr!("prefs-use-local-ssh-agent"), "", None, None, false, |ui| self.toggle(ui, s("sshUseAgent"), true));
+                row(ui, tr!("prefs-ssh-private-key"), "", None, None, false, |ui| self.path(ui, pui, s("sshPrivateKey"), "~/.ssh/id_ed25519", false, tr!("prefs-ssh-private-key")));
+                row(ui, tr!("prefs-ssh-public-key"), "", None, None, false, |ui| self.path(ui, pui, s("sshPublicKey"), "~/.ssh/id_ed25519.pub", false, tr!("prefs-ssh-public-key")));
+                row(ui, tr!("prefs-generate-new-private-public-key"), tr!("prefs-this-will-create-new-keys-and"), None, None, false, |ui| {
+                    if pbutton(ui, tr!("prefs-generate"), Kind::Default, acc.as_ref().is_some_and(|a| a.0)) {
                         let email = acc.as_ref().map(|a| a.3.clone()).filter(|e| !e.is_empty()).unwrap_or_else(|| "gitcraft".into());
                         self.ssh_key_dialog(email);
                     }
                 });
-                row(ui, "Use default Git Credential Manager", "Select this to have Git use the credential manager in your Git config to access repositories over HTTPS.", None, None, false, |ui| {
+                row(ui, tr!("prefs-use-default-git-credential-manager"), tr!("prefs-select-this-to-have-git-use"), None, None, false, |ui| {
                     let mut on = acc.as_ref().is_some_and(|a| a.2 == "manager");
                     let enabled = acc.as_ref().is_some_and(|a| a.1);
                     if ui.add_enabled_ui(enabled, |ui| widgets::checkbox(ui, &mut on, "", 13.0)).inner.clicked() && enabled {
@@ -1076,17 +1084,17 @@ impl App {
                     }
                 });
                 if let Some(keys) = acc.as_ref().map(|a| a.4.clone()).filter(|k| !k.is_empty()) {
-                    row(ui, "Keys on this computer", "", None, None, true, |ui| {
+                    row(ui, tr!("prefs-keys-on-this-computer"), "", None, None, true, |ui| {
                         ui.vertical(|ui| {
                             for (path, kind, public) in keys {
                                 ui.horizontal(|ui| {
                                     ui.label(egui::RichText::new(&path).monospace().size(12.5).color(c.fg));
                                     ui.label(egui::RichText::new(kind).size(12.5).color(c.fg3));
-                                    if pbutton(ui, "Copy public key", Kind::Default, true) {
+                                    if pbutton(ui, tr!("prefs-copy-public-key"), Kind::Default, true) {
                                         self.ctx.copy_text(public.clone());
-                                        self.toast(true, "Public key copied");
+                                        self.toast(true, tr!("prefs-public-key-copied"));
                                     }
-                                    if pbutton(ui, "Use", Kind::Default, true) {
+                                    if pbutton(ui, tr!("prefs-use"), Kind::Default, true) {
                                         let private = path.trim_end_matches(".pub").to_owned();
                                         let public_path = if path.ends_with(".pub") { path.clone() } else { format!("{path}.pub") };
                                         self.settings.set("sshUseAgent", false);
@@ -1102,36 +1110,38 @@ impl App {
             "integrations" => self.integrations_section(ui, pui),
             "gpg" => self.signing_section(ui, pui),
             "ui" => {
-                h(ui, "UI Customization");
+                h(ui, tr!("prefs-ui-customization"));
                 let themes: Vec<(&str, &str)> = super::theme::Theme::ALL.iter().map(|t| (t.id(), t.label())).collect();
-                row(ui, "Theme", "", None, None, false, |ui| self.select(ui, s("theme"), &themes));
+                row(ui, tr!("prefs-theme"), "", None, None, false, |ui| self.select(ui, s("theme"), &themes));
                 theme_preview(ui, &mut pui.theme_preview);
-                row(ui, "Notification Location", "", None, None, false, |ui| self.select(ui, s("notificationLocation"), &[("top-left", "Top Left"), ("top-right", "Top Right"), ("bottom-left", "Bottom Left"), ("bottom-right", "Bottom Right")]));
-                let es = self.settings.string("language", "en") == "es";
-                row(ui, "Language", if es { "Las pantallas traducidas se muestran en español." } else { "Spanish is available for the main navigation and start screen." }, None, None, false, |ui| self.select(ui, s("language"), &[("en", "English"), ("es", "Español")]));
-                sub(ui, "Date/Time");
+                row(ui, tr!("prefs-notification-location"), "", None, None, false, |ui| self.select(ui, s("notificationLocation"), &[("top-left", tr!("prefs-top-left")), ("top-right", tr!("prefs-top-right")), ("bottom-left", tr!("prefs-bottom-left")), ("bottom-right", tr!("prefs-bottom-right"))]));
+                // Each language is named in itself, so anyone can find their own.
+                let mut languages = vec![("system", tr!("prefs-language-system"))];
+                languages.extend(gitcraft_l10n::Language::OFFERED.iter().map(|language| (language.code(), language.name())));
+                row(ui, tr!("prefs-language"), tr!("prefs-language-help"), None, None, false, |ui| self.select(ui, s("language"), &languages));
+                sub(ui, tr!("prefs-date-time"));
                 let example = chrono::Local.with_ymd_and_hms(2026, 11, 9, 14, 23, 5).single().map(|d| d.timestamp()).unwrap_or(0);
-                for (k, label) in [("dateFormat", "Date Format"), ("dateTimeFormat", "Date/Time Format"), ("dateVerboseFormat", "Date verbose Format")] {
+                for (k, label) in [("dateFormat", tr!("prefs-date-format")), ("dateTimeFormat", tr!("prefs-date-time-format")), ("dateVerboseFormat", tr!("prefs-date-verbose-format"))] {
                     let fmt = self.pref(&s(k)).as_str().unwrap_or("").to_owned();
-                    let help = format!("Example: {}. Tokens: YYYY MM M DD D MMMM MMM dddd HH H hh h mm ss A; [text] is kept as written.", widgets::format_date(example, &fmt));
+                    let help = tr!("prefs-example-tokens-yyyy-mm-m-dd", example = widgets::format_date(example, &fmt));
                     row(ui, label, &help, None, None, false, |ui| self.text(ui, pui, s(k), "", true));
                 }
-                sub(ui, "Graph");
-                let mut visibility_help = "Smart Branch Visibility shows the checked-out branch, its upstream and the branch it will merge into.".to_owned();
+                sub(ui, tr!("prefs-graph"));
+                let mut visibility_help = tr!("prefs-smart-branch-visibility-shows-the-checked").to_owned();
                 if let Some(repo) = self.repo(self.active)
                     && let Some(smart) = super::graph::branch_visibility_override(&self.settings, &repo.path)
                 {
-                    visibility_help.push_str(if smart { " The active graph layout uses Smart Branch Visibility." } else { " The active graph layout shows all branches." });
+                    visibility_help.push_str(if smart { tr!("prefs-the-active-graph-layout-uses-smart") } else { tr!("prefs-the-active-graph-layout-shows-all") });
                 }
-                row(ui, "Default branch visibility", &visibility_help, None, None, false, |ui| {
+                row(ui, tr!("prefs-default-branch-visibility"), &visibility_help, None, None, false, |ui| {
                     let smart = self.settings.flag("smartBranches", false);
                     let mut chosen = None;
                     let w = ui.available_width();
-                    egui::ComboBox::from_id_salt("smart").selected_text(if smart { "Smart Branch Visibility" } else { "All" }).width(w - 8.0).show_ui(ui, |ui| {
-                        if ui.selectable_label(!smart, "All").clicked() {
+                    egui::ComboBox::from_id_salt("smart").selected_text(if smart { tr!("prefs-smart-branch-visibility") } else { tr!("prefs-all") }).width(w - 8.0).show_ui(ui, |ui| {
+                        if ui.selectable_label(!smart, tr!("prefs-all")).clicked() {
                             chosen = Some(false);
                         }
-                        if ui.selectable_label(smart, "Smart Branch Visibility").clicked() {
+                        if ui.selectable_label(smart, tr!("prefs-smart-branch-visibility")).clicked() {
                             chosen = Some(true);
                         }
                     });
@@ -1140,7 +1150,7 @@ impl App {
                         self.reload_all();
                     }
                 });
-                for (k, label) in [("refs", "Show branches and tags in graph"), ("graph", "Show commit tree in graph"), ("description", "Show commit description in graph"), ("author", "Show commit author in graph"), ("date", "Show commit date/time in graph"), ("sha", "Show commit sha in graph"), ("changes", "Show commit changes in graph")] {
+                for (k, label) in [("refs", tr!("prefs-show-branches-and-tags-in-graph")), ("graph", tr!("prefs-show-commit-tree-in-graph")), ("description", tr!("prefs-show-commit-description-in-graph")), ("author", tr!("prefs-show-commit-author-in-graph")), ("date", tr!("prefs-show-commit-date-time-in-graph")), ("sha", tr!("prefs-show-commit-sha-in-graph")), ("changes", tr!("prefs-show-commit-changes-in-graph"))] {
                     row(ui, label, "", None, None, false, |ui| {
                         let mut cols: Value = serde_json::to_value(self.settings.get::<super::graph::Columns>("columns").unwrap_or_default()).unwrap_or_default();
                         let mut on = cols[k].as_bool().unwrap_or(false);
@@ -1150,45 +1160,45 @@ impl App {
                         }
                     });
                 }
-                row(ui, "Compact Graph Column", "", None, None, false, |ui| {
-                    if pbutton(ui, "Reset columns to default layout", Kind::Default, true) {
+                row(ui, tr!("prefs-compact-graph-column"), "", None, None, false, |ui| {
+                    if pbutton(ui, tr!("prefs-reset-columns-to-default-layout"), Kind::Default, true) {
                         self.settings.set("columns", super::graph::Columns::default());
                     }
-                    if pbutton(ui, "Reset columns to compact layout", Kind::Default, true) {
+                    if pbutton(ui, tr!("prefs-reset-columns-to-compact-layout"), Kind::Default, true) {
                         self.settings.set("columns", super::graph::Columns { description: false, ..Default::default() });
                     }
                 });
-                row(ui, "Display author initials and generic remote icons instead of avatars", "", None, None, false, |ui| self.toggle(ui, s("authorInitials"), true));
-                row(ui, "Show ghost branch/tag when hovering over or selecting a commit", "", None, None, false, |ui| self.toggle(ui, s("ghostRefs"), true));
-                row(ui, "Highlight associated rows when hovering over a branch", "", None, None, false, |ui| self.toggle(ui, s("highlightRowsOnHover"), true));
-                row(ui, "Show markers beside the graph scrollbar", "Coloured ticks for branches, tags, the checked-out commit and the selection. Off by default.", None, None, false, |ui| self.toggle(ui, s("scrollMarkers"), true));
-                sub(ui, "Panels");
-                row(ui, "Show menus in the title bar", "As in VS Code: the title bar also holds the File, Edit, View and Help menus, saving a row of space. Needs the app's own title bar.", None, None, false, |ui| self.toggle(ui, s("menusInTitleBar"), true));
-                row(ui, "Show toolbar icon labels", "", None, None, false, |ui| self.toggle(ui, s("toolbarLabels"), true));
-                row(ui, "Show Agents view in left panel", "", None, None, false, |ui| {
+                row(ui, tr!("prefs-display-author-initials-and-generic-remote"), "", None, None, false, |ui| self.toggle(ui, s("authorInitials"), true));
+                row(ui, tr!("prefs-show-ghost-branch-tag-when-hovering"), "", None, None, false, |ui| self.toggle(ui, s("ghostRefs"), true));
+                row(ui, tr!("prefs-highlight-associated-rows-when-hovering-over"), "", None, None, false, |ui| self.toggle(ui, s("highlightRowsOnHover"), true));
+                row(ui, tr!("prefs-show-markers-beside-the-graph-scrollbar"), tr!("prefs-coloured-ticks-for-branches-tags-the"), None, None, false, |ui| self.toggle(ui, s("scrollMarkers"), true));
+                sub(ui, tr!("prefs-panels"));
+                row(ui, tr!("prefs-show-menus-in-the-title-bar"), tr!("prefs-as-in-vs-code-the-title"), None, None, false, |ui| self.toggle(ui, s("menusInTitleBar"), true));
+                row(ui, tr!("prefs-show-toolbar-icon-labels"), "", None, None, false, |ui| self.toggle(ui, s("toolbarLabels"), true));
+                row(ui, tr!("prefs-show-agents-view-in-left-panel"), "", None, None, false, |ui| {
                     self.toggle(ui, s("showAgentsView"), true);
                     if !self.settings.flag("showAgentsView", true) && self.settings.string("leftView", "list") != "list" {
                         self.settings.set("leftView", "list");
                     }
                 });
-                row(ui, "Automatically group worktree tabs together", "", None, None, false, |ui| self.toggle(ui, s("autogroupWorktreeTabs"), true));
-                row(ui, "Enable spell checking", "", None, None, false, |ui| self.toggle(ui, s("spellcheck"), true));
+                row(ui, tr!("prefs-automatically-group-worktree-tabs-together"), "", None, None, false, |ui| self.toggle(ui, s("autogroupWorktreeTabs"), true));
+                row(ui, tr!("prefs-enable-spell-checking"), "", None, None, false, |ui| self.toggle(ui, s("spellcheck"), true));
             }
             "notifications" => {
-                h(ui, "Notifications");
-                row(ui, "Enable Desktop Notifications", "Allow GitCraft to send desktop notifications.", None, None, false, |ui| {
+                h(ui, tr!("prefs-notifications"));
+                row(ui, tr!("prefs-enable-desktop-notifications"), tr!("prefs-allow-gitcraft-to-send-desktop-notifications"), None, None, false, |ui| {
                     let before = self.settings.flag("desktopNotifications", false);
                     self.toggle(ui, s("desktopNotifications"), true);
                     if !before && self.settings.flag("desktopNotifications", false) {
-                        super::platform::desktop_notification("GitCraft", "Desktop notifications enabled");
+                        super::platform::desktop_notification("GitCraft", tr!("prefs-desktop-notifications-enabled"));
                     }
                 });
-                row(ui, "Show a notice after successful actions", "Errors are always shown.", None, None, false, |ui| self.toggle(ui, s("notifySuccess"), true));
-                sub(ui, "Notification categories");
+                row(ui, tr!("prefs-show-a-notice-after-successful-actions"), tr!("prefs-errors-are-always-shown"), None, None, false, |ui| self.toggle(ui, s("notifySuccess"), true));
+                sub(ui, tr!("prefs-notification-categories"));
                 for (category, label, help) in [
-                    (super::NoticeCategory::Git, "Git job failures", "Record failed operations in the notification inbox and send desktop notices when enabled."),
-                    (super::NoticeCategory::Hosting, "Hosting errors", "Show when a connected provider cannot load Launchpad results."),
-                    (super::NoticeCategory::Updates, "Application updates", "Show update progress and errors in the notification inbox."),
+                    (super::NoticeCategory::Git, tr!("prefs-git-job-failures"), tr!("prefs-record-failed-operations-in-the-notification")),
+                    (super::NoticeCategory::Hosting, tr!("prefs-hosting-errors"), tr!("prefs-show-when-a-connected-provider-cannot")),
+                    (super::NoticeCategory::Updates, tr!("prefs-application-updates"), tr!("prefs-show-update-progress-and-errors-in")),
                 ] {
                     if let Some(key) = category.preference() {
                         row(ui, label, help, None, None, false, |ui| {
@@ -1201,100 +1211,100 @@ impl App {
                 }
             }
             "editor" => {
-                h(ui, "Editor");
+                h(ui, tr!("prefs-editor"));
                 let mono_only = self.settings.flag("monospaceOnly", true);
                 let mut fonts: Vec<&str> = MONO_FONTS.to_vec();
                 if !mono_only {
                     fonts.extend(OTHER_FONTS);
                 }
                 fonts.sort();
-                let mut options: Vec<(&str, &str)> = vec![("", "Default")];
+                let mut options: Vec<(&str, &str)> = vec![("", tr!("prefs-default"))];
                 options.extend(fonts.iter().map(|f| (*f, *f)));
-                row(ui, "Font", "", None, None, false, |ui| self.select(ui, s("editorFontFamily"), &options));
-                row(ui, "Show Only Monospace Fonts", "", None, None, false, |ui| self.toggle(ui, s("monospaceOnly"), true));
-                row(ui, "Font Size", "", None, None, false, |ui| self.num(ui, pui, s("editorFontSize"), 8.0, 32.0, 90.0));
-                row(ui, "Tab Size", "", None, None, false, |ui| self.num(ui, pui, s("editorTabSize"), 1.0, 16.0, 90.0));
-                row(ui, "End of Line Character", "Used for new lines you type in the file editor.", None, None, false, |ui| self.select(ui, s("editorEol"), &[("lf", "LF"), ("crlf", "CRLF")]));
-                row(ui, "Show Line Numbers", "", None, None, false, |ui| self.toggle(ui, s("editorLineNumbers"), true));
-                row(ui, "Syntax Highlighting", "", None, None, false, |ui| self.toggle(ui, s("editorSyntax"), true));
-                row(ui, "Word Wrap", "", None, None, false, |ui| self.toggle(ui, s("wordWrap"), true));
+                row(ui, tr!("prefs-font"), "", None, None, false, |ui| self.select(ui, s("editorFontFamily"), &options));
+                row(ui, tr!("prefs-show-only-monospace-fonts"), "", None, None, false, |ui| self.toggle(ui, s("monospaceOnly"), true));
+                row(ui, tr!("prefs-font-size"), "", None, None, false, |ui| self.num(ui, pui, s("editorFontSize"), 8.0, 32.0, 90.0));
+                row(ui, tr!("prefs-tab-size"), "", None, None, false, |ui| self.num(ui, pui, s("editorTabSize"), 1.0, 16.0, 90.0));
+                row(ui, tr!("prefs-end-of-line-character"), tr!("prefs-used-for-new-lines-you-type"), None, None, false, |ui| self.select(ui, s("editorEol"), &[("lf", "LF"), ("crlf", "CRLF")]));
+                row(ui, tr!("prefs-show-line-numbers"), "", None, None, false, |ui| self.toggle(ui, s("editorLineNumbers"), true));
+                row(ui, tr!("prefs-syntax-highlighting"), "", None, None, false, |ui| self.toggle(ui, s("editorSyntax"), true));
+                row(ui, tr!("prefs-word-wrap"), "", None, None, false, |ui| self.toggle(ui, s("wordWrap"), true));
             }
             "cli" => {
-                h(ui, "In-App Terminal");
+                h(ui, tr!("prefs-in-app-terminal"));
                 let shells: Vec<(&str, &str)> = if cfg!(windows) {
-                    vec![("powershell", "Windows PowerShell"), ("pwsh", "PowerShell 7"), ("cmd", "Command Prompt"), ("gitbash", "Git Bash"), ("wsl", "WSL")]
+                    vec![("powershell", "Windows PowerShell"), ("pwsh", "PowerShell 7"), ("cmd", tr!("prefs-command-prompt")), ("gitbash", "Git Bash"), ("wsl", "WSL")]
                 } else {
-                    vec![("default", "Default shell"), ("bash", "bash"), ("zsh", "zsh"), ("fish", "fish")]
+                    vec![("default", tr!("prefs-default-shell")), ("bash", "bash"), ("zsh", "zsh"), ("fish", "fish")]
                 };
-                row(ui, "Default In-App Terminal", "Changes to this setting will only apply to new tabs or after restarting GitCraft", None, None, false, |ui| self.select(ui, s("termShell"), &shells));
-                row(ui, "Tab moves focus out of the terminal", "Turn off to use Tab and Shift+Tab for shell-native completion and terminal key input.", None, None, false, |ui| self.toggle(ui, s("termTabMovesFocus"), true));
-                let mut options: Vec<(&str, &str)> = vec![("", "Default")];
+                row(ui, tr!("prefs-default-in-app-terminal"), tr!("prefs-changes-to-this-setting-will-only"), None, None, false, |ui| self.select(ui, s("termShell"), &shells));
+                row(ui, tr!("prefs-tab-moves-focus-out-of-the"), tr!("prefs-turn-off-to-use-tab-and"), None, None, false, |ui| self.toggle(ui, s("termTabMovesFocus"), true));
+                let mut options: Vec<(&str, &str)> = vec![("", tr!("prefs-default"))];
                 let mut fonts = MONO_FONTS.to_vec();
                 fonts.sort();
                 options.extend(fonts.iter().map(|f| (*f, *f)));
-                row(ui, "Font", "", None, None, false, |ui| self.select(ui, s("termFontFamily"), &options));
-                row(ui, "Font Size", "", None, None, false, |ui| self.num(ui, pui, s("termFontSize"), 8.0, 32.0, 90.0));
-                row(ui, "Line Height", "", None, None, false, |ui| self.num(ui, pui, s("termLineHeight"), 1.0, 2.0, 90.0));
-                row(ui, "Cursor Style", "", None, None, false, |ui| self.select(ui, s("termCursor"), &[("block", "Block"), ("underline", "Underline"), ("bar", "Bar")]));
-                row(ui, "Dim terminal when unfocused", "", None, None, false, |ui| self.toggle(ui, s("termDim"), true));
+                row(ui, tr!("prefs-font"), "", None, None, false, |ui| self.select(ui, s("termFontFamily"), &options));
+                row(ui, tr!("prefs-font-size"), "", None, None, false, |ui| self.num(ui, pui, s("termFontSize"), 8.0, 32.0, 90.0));
+                row(ui, tr!("prefs-line-height"), "", None, None, false, |ui| self.num(ui, pui, s("termLineHeight"), 1.0, 2.0, 90.0));
+                row(ui, tr!("prefs-cursor-style"), "", None, None, false, |ui| self.select(ui, s("termCursor"), &[("block", tr!("prefs-block")), ("underline", tr!("prefs-underline")), ("bar", tr!("prefs-bar"))]));
+                row(ui, tr!("prefs-dim-terminal-when-unfocused"), "", None, None, false, |ui| self.toggle(ui, s("termDim"), true));
             }
             "tools" => {
-                h(ui, "External Tools");
-                let mut tools: Vec<(&str, &str)> = vec![("", "Git's configured tool")];
+                h(ui, tr!("prefs-external-tools"));
+                let mut tools: Vec<(&str, &str)> = vec![("", tr!("prefs-gits-configured-tool"))];
                 tools.extend(DIFF_TOOLS.iter().map(|t| (*t, *t)));
-                sub(ui, "Merge Tool");
-                row(ui, "External Merge Tool", "Opened with Ctrl+D on a conflicted file (git mergetool).", None, None, false, |ui| self.select(ui, s("mergeTool"), &tools));
-                sub(ui, "Diff Tool");
-                row(ui, "External Diff Tool", "Opened with Ctrl+D on a changed file (git difftool).", None, None, false, |ui| self.select(ui, s("diffTool"), &tools));
-                sub(ui, "Editor");
-                row(ui, "External Editor", "File > Open Repo in … and Open file in external editor.", None, None, false, |ui| self.select(ui, s("externalEditor"), &EDITORS));
+                sub(ui, tr!("prefs-merge-tool"));
+                row(ui, tr!("prefs-external-merge-tool"), tr!("prefs-opened-with-ctrl-d-on-a"), None, None, false, |ui| self.select(ui, s("mergeTool"), &tools));
+                sub(ui, tr!("prefs-diff-tool"));
+                row(ui, tr!("prefs-external-diff-tool"), tr!("prefs-opened-with-ctrl-d-on-a-2"), None, None, false, |ui| self.select(ui, s("diffTool"), &tools));
+                sub(ui, tr!("prefs-editor"));
+                row(ui, tr!("prefs-external-editor"), tr!("prefs-file-open-repo-in-and-open"), None, None, false, |ui| self.select(ui, s("externalEditor"), &texts(&EDITORS)));
                 if self.settings.string("externalEditor", "vscode") == "custom" {
-                    row(ui, "Editor Executable", "", None, None, false, |ui| self.path(ui, pui, s("editorPath"), "", false, "Select an editor executable to use"));
-                    row(ui, "Open File Command", "Arguments; $FILE is the file, $REPO_PATH the repository folder.", None, None, false, |ui| self.text(ui, pui, s("editorFileArgs"), "\"$FILE\"", true));
-                    row(ui, "Open Repo Command", "Arguments; $REPO_PATH is the repository folder.", None, None, false, |ui| self.text(ui, pui, s("editorRepoArgs"), "\"$REPO_PATH\"", true));
+                    row(ui, tr!("prefs-editor-executable"), "", None, None, false, |ui| self.path(ui, pui, s("editorPath"), "", false, tr!("prefs-select-an-editor-executable-to-use")));
+                    row(ui, tr!("prefs-open-file-command"), tr!("prefs-arguments-file-is-the-file-repo"), None, None, false, |ui| self.text(ui, pui, s("editorFileArgs"), "\"$FILE\"", true));
+                    row(ui, tr!("prefs-open-repo-command"), tr!("prefs-arguments-repo-path-is-the-repository"), None, None, false, |ui| self.text(ui, pui, s("editorRepoArgs"), "\"$REPO_PATH\"", true));
                 }
                 self.external_editor_sample(ui, pui);
                 sub(ui, "Terminal");
                 let terms: Vec<(&str, &str)> = if cfg!(windows) {
-                    vec![("default", "Default (Windows Terminal if installed)"), ("wt", "Windows Terminal"), ("powershell", "Windows PowerShell"), ("pwsh", "PowerShell 7"), ("cmd", "Command Prompt"), ("gitbash", "Git Bash"), ("custom", "Other (custom)")]
+                    vec![("default", tr!("prefs-default-windows-terminal-if-installed")), ("wt", "Windows Terminal"), ("powershell", "Windows PowerShell"), ("pwsh", "PowerShell 7"), ("cmd", tr!("prefs-command-prompt")), ("gitbash", "Git Bash"), ("custom", tr!("prefs-other-custom"))]
                 } else if cfg!(target_os = "macos") {
-                    vec![("default", "Terminal"), ("iterm", "iTerm"), ("warp", "Warp"), ("ghostty", "Ghostty"), ("custom", "Other (custom)")]
+                    vec![("default", "Terminal"), ("iterm", "iTerm"), ("warp", "Warp"), ("ghostty", "Ghostty"), ("custom", tr!("prefs-other-custom"))]
                 } else {
-                    vec![("default", "Default"), ("custom", "Other (custom)")]
+                    vec![("default", tr!("prefs-default")), ("custom", tr!("prefs-other-custom"))]
                 };
-                row(ui, "External Terminal", "", None, None, false, |ui| self.select(ui, s("externalTerminal"), &terms));
+                row(ui, tr!("prefs-external-terminal"), "", None, None, false, |ui| self.select(ui, s("externalTerminal"), &terms));
                 if self.settings.string("externalTerminal", "default") == "custom" {
-                    row(ui, "Terminal Executable", "", None, None, false, |ui| self.path(ui, pui, s("terminalPath"), "", false, "Terminal executable"));
-                    row(ui, "Terminal Arguments", "$REPO_PATH is the repository folder.", None, None, false, |ui| self.text(ui, pui, s("terminalArgs"), "", true));
+                    row(ui, tr!("prefs-terminal-executable"), "", None, None, false, |ui| self.path(ui, pui, s("terminalPath"), "", false, tr!("prefs-terminal-executable-2")));
+                    row(ui, tr!("prefs-terminal-arguments"), tr!("prefs-repo-path-is-the-repository-folder"), None, None, false, |ui| self.text(ui, pui, s("terminalArgs"), "", true));
                 }
-                sub(ui, "Coding Agent");
-                row(ui, "Coding Agent", "Started from the Agents view in the in-app terminal.", None, None, false, |ui| self.select(ui, s("codingAgent"), &AGENTS));
+                sub(ui, tr!("prefs-coding-agent"));
+                row(ui, tr!("prefs-coding-agent"), tr!("prefs-started-from-the-agents-view-in"), None, None, false, |ui| self.select(ui, s("codingAgent"), &texts(&AGENTS)));
                 self.agent_hook_settings(ui);
             }
             "ai" => self.ai_section(ui, pui),
             "agents" => {
-                h(ui, "Agents");
+                h(ui, tr!("prefs-agents"));
                 self.agent_hook_settings(ui);
-                row(ui, "Setup commands (1 per line)", "Commands run in sequence when a new agent session starts in a worktree. Use this to install dependencies and prepare your environment. Put each command on a new line.", None, None, true, |ui| self.area(ui, pui, s("agentSetup"), "npm install\npnpm build", 4, true));
-                row(ui, "CLI arguments", "Arguments appended to the agent command when starting a session.", None, None, false, |ui| self.text(ui, pui, s("agentArgs"), "", true));
-                row(ui, "Show other worktrees' changes in the graph", "A pill on the commit each other worktree has checked out counts its uncommitted changes; click it to open that worktree.", None, None, false, |ui| self.toggle(ui, s("worktreeWipInGraph"), true));
+                row(ui, tr!("prefs-setup-commands"), tr!("prefs-setup-commands-help"), None, None, true, |ui| self.area(ui, pui, s("agentSetup"), "npm install\npnpm build", 4, true));
+                row(ui, tr!("prefs-cli-arguments"), tr!("prefs-arguments-appended-to-the-agent-command"), None, None, false, |ui| self.text(ui, pui, s("agentArgs"), "", true));
+                row(ui, tr!("prefs-show-other-worktrees-changes-in-the"), tr!("prefs-a-pill-on-the-commit-each"), None, None, false, |ui| self.toggle(ui, s("worktreeWipInGraph"), true));
             }
             "commit" => {
-                h(ui, "Commit");
-                note(ui, "Create and apply a default initial message for commits to maintain consistency in commit summaries and descriptions.");
-                row(ui, "Apply this template to commit messages", "", None, None, false, |ui| self.toggle(ui, s("useCommitTemplate"), true));
-                row(ui, "Summary", "", None, None, false, |ui| self.text(ui, pui, s("templateSummary"), "e.g. feat: ", false));
-                row(ui, "Description", "", None, None, true, |ui| self.area(ui, pui, s("templateDescription"), "", 4, false));
-                row(ui, "Remove comments from commit messages", "Lines starting with # are left out of the commit message.", None, None, false, |ui| self.toggle(ui, s("stripComments"), true));
-                row(ui, "Push after each commit", "", None, None, false, |ui| self.toggle(ui, s("pushAfterCommit"), true));
-                row(ui, "Skip git hooks by default when committing", "", None, None, false, |ui| self.toggle(ui, s("skipHooks"), true));
-                sub(ui, "Merge Behavior");
-                row(ui, "Squash", "When enabled, merging branches locally will stage all changes without creating a merge commit automatically. You will need to commit manually.", None, None, false, |ui| self.toggle(ui, s("squashMerge"), true));
+                h(ui, tr!("prefs-commit"));
+                note(ui, tr!("prefs-create-and-apply-a-default-initial"));
+                row(ui, tr!("prefs-apply-this-template-to-commit-messages"), "", None, None, false, |ui| self.toggle(ui, s("useCommitTemplate"), true));
+                row(ui, tr!("prefs-summary"), "", None, None, false, |ui| self.text(ui, pui, s("templateSummary"), "e.g. feat: ", false));
+                row(ui, tr!("prefs-description"), "", None, None, true, |ui| self.area(ui, pui, s("templateDescription"), "", 4, false));
+                row(ui, tr!("prefs-remove-comments-from-commit-messages"), tr!("prefs-lines-starting-with-are-left-out"), None, None, false, |ui| self.toggle(ui, s("stripComments"), true));
+                row(ui, tr!("prefs-push-after-each-commit"), "", None, None, false, |ui| self.toggle(ui, s("pushAfterCommit"), true));
+                row(ui, tr!("prefs-skip-git-hooks-by-default-when"), "", None, None, false, |ui| self.toggle(ui, s("skipHooks"), true));
+                sub(ui, tr!("prefs-merge-behavior"));
+                row(ui, tr!("prefs-squash"), tr!("prefs-when-enabled-merging-branches-locally-will"), None, None, false, |ui| self.toggle(ui, s("squashMerge"), true));
             }
             _ => {
-                h(ui, "Experimental");
-                note(ui, "GitCraft always uses the Git executable (it never had a separate Git library), so SSH commit signing and every advanced Git feature are available.");
-                sub(ui, "Git Executable");
+                h(ui, tr!("prefs-experimental"));
+                note(ui, tr!("prefs-gitcraft-always-uses-the-git-executable"));
+                sub(ui, tr!("prefs-git-executable"));
                 if pui.versions.is_none() {
                     pui.versions = Some(Loaded::Loading);
                     self.spawn(|| {
@@ -1310,21 +1320,21 @@ impl App {
                     Some(Loaded::Ready(v)) => {
                         let ver = v.git.split(|c: char| !c.is_ascii_digit() && c != '.').find(|s| s.matches('.').count() >= 2).unwrap_or("").to_owned();
                         let old = !ver.is_empty() && super::left::natural_cmp(&ver, "2.40.0") == std::cmp::Ordering::Less;
-                        let help = format!("The Git executable GitCraft will use to execute Git commands.\n{} · {}\nDetected OpenSSH version: {}", if v.git.is_empty() { "not found" } else { &v.git }, v.git_path, if v.ssh.is_empty() { "not found" } else { &v.ssh });
+                        let help = tr!("prefs-git-executable-details", git = if v.git.is_empty() { tr!("prefs-not-found") } else { &v.git }, path = v.git_path, ssh = if v.ssh.is_empty() { tr!("prefs-not-found") } else { &v.ssh });
                         let warning = if old {
-                            Some(format!("Selected Git Executable version is lower than recommended: {ver} < 2.40.0. Using this version of Git may produce unexpected results."))
+                            Some(tr!("prefs-selected-git-executable-version-is-lower", version = ver))
                         } else if v.ssh.is_empty() {
-                            Some("OpenSSH not detected. Interacting with SSH remotes while not using an SSH agent might fail.".into())
+                            Some(tr!("prefs-openssh-not-detected-interacting-with-ssh").into())
                         } else {
                             None
                         };
                         (help, warning)
                     }
-                    _ => ("Checking…".into(), None),
+                    _ => (tr!("prefs-checking").into(), None),
                 };
-                row(ui, "Git Executable", &help, warning.as_deref(), None, false, |ui| {
+                row(ui, tr!("prefs-git-executable"), &help, warning.as_deref(), None, false, |ui| {
                     let before = self.settings.string("gitPath", "");
-                    self.path(ui, pui, s("gitPath"), "git on your PATH", false, "Git executable");
+                    self.path(ui, pui, s("gitPath"), tr!("prefs-git-on-your-path"), false, tr!("prefs-git-executable-2"));
                     if self.settings.string("gitPath", "") != before {
                         pui.versions = None;
                     }
@@ -1358,22 +1368,22 @@ impl App {
         }
         let busy = self.prefs_data.busy.iter().any(|job| job == "forget");
         let (enabled, help) = match prefs.credential_presence.as_ref() {
-            Some(Loaded::Ready(Presence::Present)) => (true, "Asks the configured Git credential helper to forget saved HTTPS credentials for the services listed in Integrations."),
-            Some(Loaded::Ready(Presence::Empty)) => (false, "There are no saved HTTPS credentials to remove for these services."),
-            Some(Loaded::Ready(Presence::Unknown) | Loaded::Failed(_)) => (true, "GitCraft couldn't check your configured credential store. You can still ask Git to forget credentials for these services."),
-            _ => (false, "Checking for saved HTTPS credentials?"),
+            Some(Loaded::Ready(Presence::Present)) => (true, tr!("prefs-asks-the-configured-git-credential-helper")),
+            Some(Loaded::Ready(Presence::Empty)) => (false, tr!("prefs-there-are-no-saved-https-credentials")),
+            Some(Loaded::Ready(Presence::Unknown) | Loaded::Failed(_)) => (true, tr!("prefs-gitcraft-couldnt-check-your-configured-credentia")),
+            _ => (false, tr!("prefs-checking-for-saved-https-credentials")),
         };
-        row(ui, "Forget all Usernames and Passwords", help, None, None, false, |ui| {
-            if pbutton(ui, if busy { "Forgetting?" } else { "Forget All" }, Kind::Default, enabled && !busy) {
+        row(ui, tr!("prefs-forget-all-usernames-and-passwords"), help, None, None, false, |ui| {
+            if pbutton(ui, if busy { tr!("prefs-forgetting") } else { tr!("prefs-forget-all") }, Kind::Default, enabled && !busy) {
                 let hosts = hosts(&self.settings);
                 self.prefs_task("forget", move || Ok(gitcraft_core::prefs::forget_credentials(&hosts)), |app, processed| {
                     if let Some(prefs) = app.prefs.as_mut() {
                         prefs.credential_presence = None;
                     }
                     if processed == 0 {
-                        app.toast(false, "Git could not process the credential removal request.");
+                        app.toast(false, tr!("prefs-git-could-not-process-the-credential"));
                     } else {
-                        app.toast(true, format!("Asked Git to forget credentials for {processed} host{}.", if processed == 1 { "" } else { "s" }));
+                        app.toast(true, tr!("prefs-asked-git-to-forget-credentials", count = processed));
                     }
                 });
             }
@@ -1382,28 +1392,28 @@ impl App {
 
     fn profiles_section(&mut self, ui: &mut Ui, pui: &mut PrefsUi) {
         let c = p();
-        h(ui, "Profiles");
-        note(ui, "Profiles store preferences and Git author identities. Repository and worktree Git settings take precedence over the global Git configuration.");
+        h(ui, tr!("prefs-profiles"));
+        note(ui, tr!("prefs-profiles-store-preferences-and-git-author"));
         self.want_account();
         egui::Frame::new().fill(c.white(0.04)).corner_radius(CornerRadius::same(4)).inner_margin(egui::Margin::symmetric(16, 12)).show(ui, |ui| {
             ui.set_width(750.0_f32.min(ui.available_width()));
-            ui.label(egui::RichText::new("My Profiles").size(15.0).color(c.white(1.0)));
+            ui.label(egui::RichText::new(tr!("prefs-my-profiles")).size(15.0).color(c.white(1.0)));
             ui.add_space(4.0);
             let mut keep = self.settings.flag("keepGitconfigUpdated", true);
-            if widgets::checkbox(ui, &mut keep, "Keep my .gitconfig updated with my GitCraft Profile preferences", 12.5).clicked() {
+            if widgets::checkbox(ui, &mut keep, tr!("prefs-keep-my-gitconfig-updated-with-my"), 12.5).clicked() {
                 self.settings.set("keepGitconfigUpdated", keep);
             }
-            ui.label(egui::RichText::new("When enabled, switching to a profile updates the name and email in your global Git configuration. The profile you switch to controls whether syncing runs.").size(11.0).color(c.fg3));
+            ui.label(egui::RichText::new(tr!("prefs-when-enabled-switching-to-a-profile")).size(11.0).color(c.fg3));
         });
         ui.add_space(16.0);
-        if pbutton(ui, "+ Add a Profile", Kind::Default, true) {
+        if pbutton(ui, tr!("prefs-add-a-profile"), Kind::Default, true) {
             self.add_profile_dialog();
         }
         ui.add_space(16.0);
         let mut profiles: Vec<Value> = self.settings.get_root("profiles").unwrap_or_default();
         let active = self.settings.active_profile_index();
         if profiles.is_empty() {
-            profiles.push(json!({"name": "Default Profile", "icon": 0}));
+            profiles.push(json!({"name": tr!("prefs-default-profile"), "icon": 0}));
         }
         let mut sorted: Vec<(usize, Value)> = profiles.into_iter().enumerate().collect();
         sorted.sort_by(|a, b| a.1["name"].as_str().unwrap_or("").cmp(b.1["name"].as_str().unwrap_or("")));
@@ -1415,7 +1425,7 @@ impl App {
         let cols = [w * 0.4, w * 0.27, w * 0.27];
         let (head, _) = ui.allocate_exact_size(vec2(w, 26.0), Sense::hover());
         let mut x = head.left() + 12.0;
-        for (i, t) in ["Profile Name ▴", "Author Name", "Author Email"].iter().enumerate() {
+        for (i, t) in [tr!("prefs-profile-name"), tr!("prefs-author-name"), tr!("prefs-author-email")].iter().enumerate() {
             ui.painter().text(pos2(x, head.center().y), Align2::LEFT_CENTER, *t, FontId::proportional(12.0), c.fg2);
             x += cols[i];
         }
@@ -1432,12 +1442,12 @@ impl App {
             let mut x = r.left() + 12.0;
             let color = super::tabs::profile_color(prof["icon"].as_u64().unwrap_or(0) as usize);
             super::tabs::profile_mark(ui, Rect::from_min_size(pos2(x, r.center().y - 9.0), Vec2::splat(18.0)), color);
-            let name = prof["name"].as_str().unwrap_or("Profile").to_owned();
+            let name = prof["name"].as_str().unwrap_or(tr!("prefs-profile")).to_owned();
             let ng = ui.painter().layout_no_wrap(name.clone(), FontId::proportional(13.0), c.fg);
             let nw = ng.size().x;
             ui.painter().galley(pos2(x + 24.0, r.center().y - ng.size().y / 2.0), ng, c.fg);
             if is_active {
-                ui.painter().text(pos2(x + 30.0 + nw, r.center().y), Align2::LEFT_CENTER, "current", FontId::proportional(11.0), p().good_text());
+                ui.painter().text(pos2(x + 30.0 + nw, r.center().y), Align2::LEFT_CENTER, tr!("prefs-current-profile-marker"), FontId::proportional(11.0), p().good_text());
             }
             x += cols[0];
             let (gn, ge) = if is_active && account.is_some() { account.clone().unwrap_or_default() } else { (prof["gitName"].as_str().unwrap_or("").to_owned(), prof["gitEmail"].as_str().unwrap_or("").to_owned()) };
@@ -1448,29 +1458,29 @@ impl App {
             let m = ui.interact(mr, ui.scope_id().with(("profile_menu", index)), Sense::click());
             icons::paint(ui, mr, Icon::EllipsisVertical, 15.0, if m.hovered() { c.white(1.0) } else { c.fg2 });
             egui::Popup::menu(&m).show(|ui| {
-                if ui.button("Edit profile").clicked() {
+                if ui.button(tr!("prefs-edit-profile")).clicked() {
                     self.edit_profile_dialog(index);
                 }
-                if ui.add_enabled(!is_active, egui::Button::new("Switch to this profile")).clicked() {
+                if ui.add_enabled(!is_active, egui::Button::new(tr!("prefs-switch-to-this-profile"))).clicked() {
                     self.switch_profile(index);
                 }
-                if ui.add_enabled(!is_active && count > 1, egui::Button::new(egui::RichText::new("Delete profile").color(REMOVED))).clicked() {
+                if ui.add_enabled(!is_active && count > 1, egui::Button::new(egui::RichText::new(tr!("prefs-delete-profile")).color(REMOVED))).clicked() {
                     self.remove_profile(index);
                 }
             });
         }
         ui.add_space(24.0);
-        ui.label(egui::RichText::new("Current profile identity (global Git config)").size(12.0).color(c.fg2));
+        ui.label(egui::RichText::new(tr!("prefs-current-profile-identity-global-git-config")).size(12.0).color(c.fg2));
         ui.add_space(8.0);
         self.want_config("global", None, &["user.name", "user.email"]);
-        row(ui, "Author Name", "", None, None, false, |ui| self.text(ui, pui, Target::Config("global".into(), None, "user.name".into()), "", false));
-        row(ui, "Author Email", "", None, None, false, |ui| self.text(ui, pui, Target::Config("global".into(), None, "user.email".into()), "", false));
+        row(ui, tr!("prefs-author-name"), "", None, None, false, |ui| self.text(ui, pui, Target::Config("global".into(), None, "user.name".into()), "", false));
+        row(ui, tr!("prefs-author-email"), "", None, None, false, |ui| self.text(ui, pui, Target::Config("global".into(), None, "user.email".into()), "", false));
     }
 
     fn integrations_section(&mut self, ui: &mut Ui, pui: &mut PrefsUi) {
         let c = p();
-        h(ui, "Integrations");
-        note(ui, "Connect your services to see pull requests and issues in the left panel and the Launchpad, clone your repositories, create pull requests, add SSH keys, and let Git push and pull over HTTPS with the same sign-in. Tokens are kept in the system's credential store.");
+        h(ui, tr!("prefs-integrations"));
+        note(ui, tr!("prefs-connect-your-services-to-see-pull"));
         self.want_statuses();
         self.want_account();
         let statuses: Vec<gitcraft_core::hosting::ServiceStatus> = match &self.prefs_data.statuses {
@@ -1483,7 +1493,7 @@ impl App {
             ui.painter().rect(list, CornerRadius::same(4), c.white(0.02), Stroke::new(1.0, c.white(0.08)), StrokeKind::Inside);
             let mut y = list.top() + 4.0;
             for kind in [true, false] {
-                ui.painter().text(pos2(list.left() + 12.0, y + 12.0), Align2::LEFT_CENTER, if kind { "HOSTING SERVICES" } else { "ISSUE TRACKERS" }, super::fonts::semibold(11.0), c.fg3);
+                ui.painter().text(pos2(list.left() + 12.0, y + 12.0), Align2::LEFT_CENTER, if kind { tr!("prefs-hosting-services-heading") } else { tr!("prefs-issue-trackers-heading") }, super::fonts::semibold(11.0), c.fg3);
                 y += 24.0;
                 for s in SERVICES.iter().filter(|s| s.hosting == kind) {
                     let r = Rect::from_min_size(pos2(list.left() + 1.0, y), vec2(228.0, 30.0));
@@ -1525,11 +1535,11 @@ impl App {
                     if connection_error.is_some() { return; }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let (t, color) = if loading {
-                            ("Checking…".to_owned(), c.fg3)
+                            (tr!("prefs-checking").to_owned(), c.fg3)
                         } else {
                             match &st {
-                                Some(x) if x.connected => (format!("Connected{}", x.account.as_ref().map(|a| format!(" as {a}")).unwrap_or_default()), GOOD),
-                                _ => (format!("{} is not connected", svc.label), c.fg3),
+                                Some(x) if x.connected => (x.account.as_ref().map_or_else(|| tr!("prefs-connected").to_owned(), |account| tr!("prefs-connected-as", account = account)), GOOD),
+                                _ => (tr!("prefs-is-not-connected", service = svc.label), c.fg3),
                             }
                         };
                         ui.label(egui::RichText::new(t).size(12.0).color(color));
@@ -1540,71 +1550,72 @@ impl App {
                 }
                 ui.add_space(12.0);
                 for (k, label, placeholder, help) in svc.fields {
-                    let error = (*k == "forgejoHost" && invalid_forgejo_address).then_some("Enter an HTTPS URL without credentials, a query, or a fragment.");
+                    let error = (*k == "forgejoHost" && invalid_forgejo_address).then_some(tr!("prefs-enter-an-https-url-without-credentials"));
+                    let (label, placeholder, help) = (gitcraft_l10n::text(label), gitcraft_l10n::text(placeholder), gitcraft_l10n::text(help));
                     row(ui, label, help, None, error, false, |ui| self.text(ui, pui, Target::Integration(k.to_string()), placeholder, false));
                 }
                 let connected = st.as_ref().is_some_and(|x| x.connected);
                 let busy = !self.prefs_data.busy.is_empty();
                 if !connected && (svc.browser || svc.gh) {
-                    row(ui, "Connect", if svc.browser { "Opens your browser to sign in (through Git Credential Manager, which Git uses too)." } else { "" }, None, None, false, |ui| {
+                    row(ui, tr!("prefs-connect"), if svc.browser { tr!("prefs-opens-your-browser-to-sign-in") } else { "" }, None, None, false, |ui| {
                         let id = svc.id;
                         let label = svc.label;
-                        if svc.browser && pbutton(ui, &if self.prefs_data.busy.iter().any(|b| b == "browser") { "Waiting for the browser…".to_owned() } else { format!("Connect {label}") }, Kind::Primary, !busy && ready) {
+                        if svc.browser && pbutton(ui, &if self.prefs_data.busy.iter().any(|b| b == "browser") { tr!("prefs-waiting-for-the-browser").to_owned() } else { tr!("prefs-connect-2", service = label) }, Kind::Primary, !busy && ready) {
                             self.sign_in(id, "browser", label);
                         }
-                        if svc.gh && pbutton(ui, "Use GitHub CLI sign-in", Kind::Default, !busy) {
+                        if svc.gh && pbutton(ui, tr!("prefs-use-github-cli-sign-in"), Kind::Default, !busy) {
                             self.sign_in(id, "gh", label);
                         }
                     });
                 }
                 let token_id = format!("token:{}", svc.id);
                 let url = token_url(svc.id, &integrations);
-                row(ui, if connected { "Replace token" } else { "Personal Access Token" }, svc.token_help, None, None, false, |ui| {
+                row(ui, if connected { tr!("prefs-replace-token") } else { tr!("prefs-personal-access-token") }, gitcraft_l10n::text(svc.token_help), None, None, false, |ui| {
                     let buf = pui.buffers.entry(token_id.clone()).or_default();
                     let w = ui.available_width() - 110.0;
-                    field(ui, buf, "paste token", w, TextVisibility::Masked, FontId::proportional(13.0), &token_id);
+                    field(ui, buf, tr!("prefs-paste-token"), w, TextVisibility::Masked, FontId::proportional(13.0), &token_id);
                     let token = buf.trim().to_owned();
-                    if pbutton(ui, "Save Token", Kind::Default, !token.is_empty() && ready && !busy) {
+                    if pbutton(ui, tr!("prefs-save-token"), Kind::Default, !token.is_empty() && ready && !busy) {
                         pui.buffers.remove(&token_id);
                         let id = svc.id;
-                        self.set_token(id, token, "Token saved");
+                        self.set_token(id, token, tr!("prefs-token-saved"));
                     }
                 });
                 ui.horizontal(|ui| {
                     ui.add_space(controls_indent(ui.available_width()));
-                    if ui.add_enabled(ready, egui::Label::new(egui::RichText::new("Generate a token here. ↗").size(12.0).color(c.link)).sense(Sense::click())).clicked() {
+                    if ui.add_enabled(ready, egui::Label::new(egui::RichText::new(tr!("prefs-generate-a-token-here")).size(12.0).color(c.link)).sense(Sense::click())).clicked() {
                         self.open_url(&url);
                     }
                 });
                 ui.add_space(12.0);
                 if connected {
-                    row(ui, "Connection", "", None, None, false, |ui| {
-                        if pbutton(ui, "Disconnect", Kind::Danger, !busy) {
-                            self.set_token(svc.id, String::new(), &format!("Disconnected from {}", svc.label));
+                    row(ui, tr!("prefs-connection"), "", None, None, false, |ui| {
+                        if pbutton(ui, tr!("prefs-disconnect"), Kind::Danger, !busy) {
+                            self.set_token(svc.id, String::new(), &tr!("prefs-disconnected-from", service = svc.label));
                         }
                     });
                 }
                 if svc.hosting {
                     let key = self.public_key();
                     let help = match &key {
-                        Some((path, _)) => format!("This computer's key: {path}"),
-                        None => "No SSH settings detected. You can generate an SSH key in Preferences > SSH.".into(),
+                        Some((path, _)) => tr!("prefs-this-computers-key", path = path),
+                        None => tr!("prefs-no-ssh-settings-detected-you-can").into(),
                     };
-                    row(ui, "SSH Key", &help, None, None, true, |ui| {
+                    row(ui, tr!("prefs-ssh-key"), &help, None, None, true, |ui| {
                         let label = svc.label;
                         let id = svc.id;
-                        if pbutton(ui, &format!("Add key to {label}"), Kind::Default, connected && key.is_some() && !busy)
+                        if pbutton(ui, &tr!("prefs-add-key-to", service = label), Kind::Default, connected && key.is_some() && !busy)
                             && let Some((_, public)) = key.clone()
                         {
                             let title = format!("GitCraft ({})", std::env::consts::OS);
-                            self.prefs_task("ssh", move || gitcraft_core::hosting_api::add_ssh_key(id, &title, &public), move |app, ()| app.toast(true, format!("SSH Key added to {label}!")));
+                            self.prefs_task("ssh", move || gitcraft_core::hosting_api::add_ssh_key(id, &title, &public), move |app, ()| app.toast(true, tr!("prefs-ssh-key-added-to", service = label)));
                         }
-                        if pbutton(ui, &format!("Copy public key and open {label}"), Kind::Default, key.is_some() && ready)
+                        if pbutton(ui, &tr!("prefs-copy-public-key-and-open", service = label), Kind::Default, key.is_some() && ready)
                             && let Some((_, public)) = key.clone()
                         {
                             self.ctx.copy_text(public);
                             self.open_url(&gitcraft_core::hosting_api::ssh_keys_page(id));
-                            self.toast(true, "Public key copied - paste it on the page that opened");
+                            self.toast(true, tr!("prefs-public-key-copied-paste-it-on"));
                         }
                     });
                 }
@@ -1633,7 +1644,7 @@ impl App {
             gitcraft_core::hosting::sync_git_credentials("");
             gitcraft_core::hosting::whoami_id(id)
         }, move |app, _| {
-            app.toast(true, if method == "gh" { format!("Connected to {label} with the GitHub CLI sign-in") } else { format!("Connected to {label}") });
+            app.toast(true, if method == "gh" { tr!("prefs-connected-to-with-the-github-cli", service = label) } else { tr!("prefs-connected-to", service = label) });
             app.prefs_data.statuses = None;
             app.hosting_changed();
             app.refresh_init_connection(id);
@@ -1661,7 +1672,7 @@ impl App {
     }
 
     fn signing_section(&mut self, ui: &mut Ui, pui: &mut PrefsUi) {
-        h(ui, "Commit Signing");
+        h(ui, tr!("prefs-commit-signing"));
         let keys = ["gpg.program", "gpg.format", "user.signingkey", "commit.gpgsign", "tag.gpgSign", "gpg.ssh.program", "gpg.ssh.allowedSignersFile"];
         self.want_config("global", None, &keys);
         self.want_account();
@@ -1678,7 +1689,7 @@ impl App {
             Some(Loaded::Ready(a)) => Some((a.gpg, a.name.clone(), a.email.clone(), a.gpg_keys.iter().map(|k| (k.id.clone(), k.fingerprint.clone(), k.uid.clone())).collect::<Vec<_>>())),
             _ => None,
         };
-        row(ui, "GPG Format", "", None, None, false, |ui| {
+        row(ui, tr!("prefs-gpg-format"), "", None, None, false, |ui| {
             let mut chosen = None;
             let w = ui.available_width();
             egui::ComboBox::from_id_salt("gpg_format").selected_text(if ssh { "SSH" } else { "OPENPGP" }).width(w - 8.0).show_ui(ui, |ui| {
@@ -1694,11 +1705,11 @@ impl App {
             }
         });
         if !ssh {
-            let no_gpg = acc.as_ref().is_some_and(|a| !a.0).then_some("Select a GPG program to sign with.");
-            row(ui, "GPG Program", "This is usually \"gpg\" or \"gpg2\" depending on the version you are using.\nYou can also browse for the path directly.", no_gpg, None, false, |ui| self.path(ui, pui, g("gpg.program"), "gpg", false, "Path to gpg"));
-            let no_key = signing.is_empty().then_some("A key is required for GPG signing.");
-            row(ui, "Signing Key", "", no_key, None, false, |ui| {
-                let mut options: Vec<(String, String)> = vec![(String::new(), "Select...".into())];
+            let no_gpg = acc.as_ref().is_some_and(|a| !a.0).then_some(tr!("prefs-select-a-gpg-program-to-sign"));
+            row(ui, tr!("prefs-gpg-program"), tr!("prefs-this-is-usually-gpg-or-gpg2"), no_gpg, None, false, |ui| self.path(ui, pui, g("gpg.program"), "gpg", false, tr!("prefs-path-to-gpg")));
+            let no_key = signing.is_empty().then_some(tr!("prefs-a-key-is-required-for-gpg"));
+            row(ui, tr!("prefs-signing-key"), "", no_key, None, false, |ui| {
+                let mut options: Vec<(String, String)> = vec![(String::new(), tr!("prefs-select").into())];
                 if let Some(a) = &acc {
                     options.extend(a.3.iter().map(|(id, fpr, uid)| (if fpr.is_empty() { id.clone() } else { fpr.clone() }, format!("{uid} ({id})"))));
                 }
@@ -1718,24 +1729,24 @@ impl App {
                 if let Some(v) = chosen {
                     self.set_pref(&g("user.signingkey"), json!(v));
                 }
-                if pbutton(ui, "Reload GPG keys", Kind::Default, true) {
+                if pbutton(ui, tr!("prefs-reload-gpg-keys"), Kind::Default, true) {
                     self.prefs_data.account = None;
                 }
             });
-            row(ui, "Copy GPG Public Key", "", None, None, false, |ui| {
-                if pbutton(ui, "Copy", Kind::Default, !signing.is_empty()) {
+            row(ui, tr!("prefs-copy-gpg-public-key"), "", None, None, false, |ui| {
+                if pbutton(ui, tr!("prefs-copy"), Kind::Default, !signing.is_empty()) {
                     let (prog, key) = (program.clone(), signing.clone());
                     self.prefs_task("export", move || gitcraft_core::prefs::gpg_export(&prog, &key), |app, text| {
                         app.ctx.copy_text(text);
-                        app.toast(true, "Public GPG key copied successfully");
+                        app.toast(true, tr!("prefs-public-gpg-key-copied-successfully"));
                     });
                 }
             });
-            row(ui, "Generate new GPG Key", "This will create a 4096 bit key with the name and email in your current profile that expires in 2 years.\nThis will also be set as your active signing key.", None, None, false, |ui| {
+            row(ui, tr!("prefs-generate-new-gpg-key"), tr!("prefs-this-will-create-a-4096-bit"), None, None, false, |ui| {
                 let buf = pui.buffers.entry("gpg_pass".into()).or_default();
-                field(ui, buf, "Passphrase (optional)", 200.0, TextVisibility::Masked, FontId::proportional(13.0), "gpg_pass");
+                field(ui, buf, tr!("prefs-passphrase-optional"), 200.0, TextVisibility::Masked, FontId::proportional(13.0), "gpg_pass");
                 let busy = self.prefs_data.busy.iter().any(|b| b == "gpg");
-                if pbutton(ui, if busy { "Generating…" } else { "Generate" }, Kind::Default, !busy && acc.as_ref().is_some_and(|a| a.0)) {
+                if pbutton(ui, if busy { tr!("prefs-generating") } else { tr!("prefs-generate") }, Kind::Default, !busy && acc.as_ref().is_some_and(|a| a.0)) {
                     let pass = pui.buffers.remove("gpg_pass").unwrap_or_default();
                     let (prog, name, email) = (program.clone(), acc.as_ref().map(|a| a.1.clone()).unwrap_or_default(), acc.as_ref().map(|a| a.2.clone()).unwrap_or_default());
                     self.prefs_task("gpg", move || gitcraft_core::prefs::gpg_generate(&prog, &name, &email, &pass), |app, fpr| {
@@ -1745,21 +1756,21 @@ impl App {
                 }
             });
         } else {
-            let no_key = signing.is_empty().then_some("A key is required for SSH signing.");
-            row(ui, "Signing Key", "The private key will be used for signing (or the SSH agent, for a public key or key::).", no_key, None, false, |ui| self.path(ui, pui, g("user.signingkey"), "~/.ssh/id_ed25519.pub", false, "Path to signing Key"));
-            row(ui, "GPG SSH Program", "Usually empty (ssh-keygen).", None, None, false, |ui| self.path(ui, pui, g("gpg.ssh.program"), "", false, "Path to GPG SSH program"));
+            let no_key = signing.is_empty().then_some(tr!("prefs-a-key-is-required-for-ssh"));
+            row(ui, tr!("prefs-signing-key"), tr!("prefs-the-private-key-will-be-used"), no_key, None, false, |ui| self.path(ui, pui, g("user.signingkey"), "~/.ssh/id_ed25519.pub", false, tr!("prefs-path-to-signing-key")));
+            row(ui, tr!("prefs-gpg-ssh-program"), tr!("prefs-usually-empty-ssh-keygen"), None, None, false, |ui| self.path(ui, pui, g("gpg.ssh.program"), "", false, tr!("prefs-path-to-gpg-ssh-program")));
             let local = path.as_ref().map(|p| self.pref(&Target::Config("local".into(), Some(p.clone()), "gpg.ssh.allowedSignersFile".into()))).and_then(|v| v.as_str().map(str::to_owned)).filter(|v| !v.is_empty());
-            let w = local.map(|l| format!("A local 'gpg.ssh.allowedSignersFile' config value in this repository is overriding this setting. Local value: {l}"));
-            row(ui, "Allowed Signers File", "File used for SSH signature verification. If empty, it will use the global git configuration value.", w.as_deref(), None, false, |ui| self.path(ui, pui, g("gpg.ssh.allowedSignersFile"), "", false, "Path to allowed signers file"));
+            let w = local.map(|l| tr!("prefs-a-local-gpg-ssh-allowedsignersfile-config", value = l));
+            row(ui, tr!("prefs-allowed-signers-file"), tr!("prefs-file-used-for-ssh-signature-verification"), w.as_deref(), None, false, |ui| self.path(ui, pui, g("gpg.ssh.allowedSignersFile"), "", false, tr!("prefs-path-to-allowed-signers-file")));
         }
-        row(ui, "Sign Commits by Default", "", None, None, false, |ui| self.toggle(ui, g("commit.gpgsign"), true));
-        row(ui, "Sign Tags by Default", "", None, None, false, |ui| self.toggle(ui, g("tag.gpgSign"), true));
+        row(ui, tr!("prefs-sign-commits-by-default"), "", None, None, false, |ui| self.toggle(ui, g("commit.gpgsign"), true));
+        row(ui, tr!("prefs-sign-tags-by-default"), "", None, None, false, |ui| self.toggle(ui, g("tag.gpgSign"), true));
     }
 
     fn ai_section(&mut self, ui: &mut Ui, pui: &mut PrefsUi) {
         let c = p();
-        h(ui, "AI");
-        note(ui, "Use your ChatGPT, Claude, or GitHub Copilot subscription, a hosted API, or a local server for GitCraft’s AI helpers.");
+        h(ui, tr!("prefs-ai"));
+        note(ui, tr!("prefs-use-your-chatgpt-claude-or-github"));
         let ai = self.ai_config();
         let a = |k: &str| Target::Ai(k.into());
         let provider = ai.provider.clone();
@@ -1777,11 +1788,11 @@ impl App {
             "copilot" => "GitHub Copilot",
             "google" => "Google",
             "ollama" => "Ollama",
-            _ => "compatible server",
+            _ => tr!("prefs-compatible-server"),
         };
-        row(ui, "Enable AI", "Commit and stash messages, commit composition, change explanations, pull request drafts and conflict resolution all use this connection.", None, None, false, |ui| self.toggle(ui, a("enabled"), true));
-        row(ui, "Provider", "Requests go directly to this connection when you press an AI button. A local connection keeps your code on your server.", None, None, false, |ui| {
-            let options = [("anthropic", "Anthropic API (Claude)"), ("openai", "OpenAI API"), ("codex", "ChatGPT subscription (Codex CLI)"), ("claude_code", "Claude subscription (Claude Code)"), ("copilot", "GitHub Copilot subscription (Copilot CLI)"), ("google", "Google (Gemini)"), ("ollama", "Ollama (local AI)"), ("custom", "Local / OpenAI-compatible API")];
+        row(ui, tr!("prefs-enable-ai"), tr!("prefs-commit-and-stash-messages-commit-composition"), None, None, false, |ui| self.toggle(ui, a("enabled"), true));
+        row(ui, tr!("prefs-provider"), tr!("prefs-requests-go-directly-to-this-connection"), None, None, false, |ui| {
+            let options = [("anthropic", tr!("prefs-anthropic-api-claude")), ("openai", "OpenAI API"), ("codex", tr!("prefs-chatgpt-subscription-codex-cli")), ("claude_code", tr!("prefs-claude-subscription-claude-code")), ("copilot", tr!("prefs-github-copilot-subscription-copilot-cli")), ("google", tr!("prefs-google-gemini")), ("ollama", tr!("prefs-ollama-local-ai")), ("custom", tr!("prefs-local-openai-compatible-api"))];
             let shown = options.iter().find(|(v, _)| *v == provider).map(|(_, l)| *l).unwrap_or("");
             let mut chosen = None;
             let w = ui.available_width();
@@ -1797,7 +1808,7 @@ impl App {
                 pui.test = None;
             }
         });
-        row(ui, "Local AI presets", "Start your local server, select its preset here, then fetch its models below. Presets reset model overrides for the new server.", None, None, false, |ui| {
+        row(ui, tr!("prefs-local-ai-presets"), tr!("prefs-start-your-local-server-select-its"), None, None, false, |ui| {
             for (name, prov, url) in [("Ollama", "ollama", "http://localhost:11434/v1"), ("LM Studio", "custom", "http://localhost:1234/v1"), ("llama.cpp", "custom", "http://localhost:8080/v1")] {
                 if pbutton(ui, name, Kind::Default, true) {
                     self.choose_provider(prov, Some(url));
@@ -1806,40 +1817,40 @@ impl App {
         });
         if cli {
             let sign_in_help = if provider == "copilot" {
-                "Install GitHub Copilot CLI, then sign in with GitHub or reuse an existing Copilot CLI sign-in. AI requests use your Copilot allowance.".into()
+                tr!("prefs-install-github-copilot-cli-then-sign").into()
             } else {
-                format!("Install {cli_name}, then run {cli_login} in a terminal and sign in to your {label} account. Requests use that CLI’s allowance. GitCraft passes the context needed for the helper to {cli_name}.")
+                tr!("prefs-install-then-run-in-a-terminal", program = cli_name, command = cli_login, service = label)
             };
             row(ui, &format!("{label} sign-in"), &sign_in_help, None, None, false, |ui| {
                 if provider == "copilot" {
                     let waiting = self.prefs_data.busy.iter().any(|b| b == "copilot_sign_in");
-                    if pbutton(ui, if waiting { "Waiting for GitHub…" } else { "Sign in with GitHub" }, Kind::Primary, !waiting) {
+                    if pbutton(ui, if waiting { tr!("prefs-waiting-for-github") } else { tr!("prefs-sign-in-with-github") }, Kind::Primary, !waiting) {
                         let config = self.ai_config();
                         pui.test = None;
                         self.prefs_task("copilot_sign_in", move || gitcraft_core::ai_cli::sign_in_copilot(&config.cli_path, &config.cli_config_dir), |app, ()| {
-                            app.toast(true, "Signed in to GitHub Copilot.");
+                            app.toast(true, tr!("prefs-signed-in-to-github-copilot"));
                         });
                     }
                 }
-                if pbutton(ui, "Setup Guide", Kind::Default, true) {
+                if pbutton(ui, tr!("prefs-setup-guide"), Kind::Default, true) {
                     self.open_url(cli_docs);
                 }
             });
             let (help, err) = match &pui.program {
                 Some((pv, path, r)) if *pv == provider && *path == ai.cli_path => match r {
-                    Ok(v) => (format!("Found and verified: {v}"), None),
-                    Err(e) => (format!("Find {cli_name} on this computer or browse to its executable."), Some(e.clone())),
+                    Ok(v) => (tr!("prefs-found-and-verified", version = v), None),
+                    Err(e) => (tr!("prefs-find-on-this-computer-or-browse", program = cli_name), Some(e.clone())),
                 },
-                _ => (format!("Find {cli_name} on this computer or browse to its executable."), None),
+                _ => (tr!("prefs-find-on-this-computer-or-browse", program = cli_name), None),
             };
-            row(ui, "Program", &help, None, err.as_deref(), true, |ui| {
+            row(ui, tr!("prefs-program"), &help, None, err.as_deref(), true, |ui| {
                 let w = ui.available_width() - 150.0;
-                ui.allocate_ui(vec2(w, 28.0), |ui| self.path(ui, pui, a("cliPath"), "Program path", false, &format!("Choose the {cli_name} executable")));
+                ui.allocate_ui(vec2(w, 28.0), |ui| self.path(ui, pui, a("cliPath"), tr!("prefs-program-path"), false, &tr!("prefs-choose-the-executable", program = cli_name)));
                 let finding = self.prefs_data.busy.iter().any(|b| b == "find");
-                if pbutton(ui, if finding { "Finding…" } else { "Find Automatically" }, Kind::Default, !finding) {
+                if pbutton(ui, if finding { tr!("prefs-finding") } else { tr!("prefs-find-automatically") }, Kind::Default, !finding) {
                     let prov = provider.clone();
                     self.prefs_task("find", move || {
-                        let agent = gitcraft_core::ai_cli::Agent::from_provider(&prov).ok_or("This provider does not use a local program.")?;
+                        let agent = gitcraft_core::ai_cli::Agent::from_provider(&prov).ok_or(tr!("prefs-this-provider-does-not-use-a"))?;
                         gitcraft_core::ai_cli::detect_program(agent).map(|d| (prov, d.path, d.version))
                     }, |app, (prov, path, version)| {
                         // Saved only for the provider that was asked about: another one may be selected by now.
@@ -1852,7 +1863,7 @@ impl App {
                     });
                 }
             });
-            row(ui, &format!("{cli_name} folder"), &format!("Optional. Choose the folder you used when signing in with {cli_var}. Leave empty to use the CLI’s usual folder."), None, None, false, |ui| self.path(ui, pui, a("cliConfigDir"), cli_folder, true, &format!("Choose the {cli_name} config folder")));
+            row(ui, &tr!("prefs-cli-folder", program = cli_name), &tr!("prefs-optional-choose-the-folder-you-used", variable = cli_var), None, None, false, |ui| self.path(ui, pui, a("cliConfigDir"), cli_folder, true, &tr!("prefs-choose-the-config-folder", program = cli_name)));
         } else {
             let optional = matches!(provider.as_str(), "ollama" | "custom");
             let key_page = match provider.as_str() {
@@ -1861,37 +1872,37 @@ impl App {
                 "google" => Some("https://aistudio.google.com/app/apikey"),
                 _ => None,
             };
-            let help = if optional { "Leave empty for a local server without authentication, or save a key if your server requires one. Keys stay in the system credential store." } else { "Your API key stays in the system credential store." };
-            row(ui, if optional { "API Key (optional)" } else { "Provider API Key" }, help, None, None, false, |ui| {
+            let help = if optional { tr!("prefs-leave-empty-for-a-local-server") } else { tr!("prefs-your-api-key-stays-in-the") };
+            row(ui, if optional { tr!("prefs-api-key-optional") } else { tr!("prefs-provider-api-key") }, help, None, None, false, |ui| {
                 let buf = pui.buffers.entry("ai_key".into()).or_default();
                 let w = ui.available_width() - 190.0;
-                field(ui, buf, if optional { "optional key" } else { "paste key" }, w, TextVisibility::Masked, FontId::proportional(13.0), "ai_key");
+                field(ui, buf, if optional { tr!("prefs-optional-key") } else { tr!("prefs-paste-key") }, w, TextVisibility::Masked, FontId::proportional(13.0), "ai_key");
                 let key = buf.trim().to_owned();
                 let saving = self.prefs_data.busy.iter().any(|b| b == "key");
-                if pbutton(ui, "Save", Kind::Default, !key.is_empty() && !saving) {
+                if pbutton(ui, tr!("prefs-save"), Kind::Default, !key.is_empty() && !saving) {
                     pui.buffers.remove("ai_key");
                     self.save_ai_key(&provider, key);
                 }
-                if pbutton(ui, "Remove Key", Kind::Default, !saving) {
+                if pbutton(ui, tr!("prefs-remove-key"), Kind::Default, !saving) {
                     self.save_ai_key(&provider, String::new());
                 }
             });
             if let Some(page) = key_page {
                 ui.horizontal(|ui| {
                     ui.add_space(controls_indent(ui.available_width()));
-                    if widgets::link(ui, &format!("Get an API key for {label}."), 12.0).clicked() {
+                    if widgets::link(ui, &tr!("prefs-get-an-api-key-for", service = label), 12.0).clicked() {
                         self.open_url(page);
                     }
                 });
                 ui.add_space(8.0);
             }
-            let help = if provider == "anthropic" { "Optional API base or full Messages URL. Empty uses Anthropic." } else { "Enter a server address, a /v1 API base, or the full /chat/completions URL. Empty uses the provider default; a compatible server needs its own URL." };
+            let help = if provider == "anthropic" { tr!("prefs-optional-api-base-or-full-messages") } else { tr!("prefs-enter-a-server-address-a-v1") };
             let placeholder = match provider.as_str() {
                 "ollama" => "http://localhost:11434/v1",
                 "custom" => "http://localhost:1234/v1",
-                _ => "provider default",
+                _ => tr!("prefs-provider-default"),
             };
-            row(ui, "API Endpoint URL", help, None, None, false, |ui| self.text(ui, pui, a("endpoint"), placeholder, true));
+            row(ui, tr!("prefs-api-endpoint-url"), help, None, None, false, |ui| self.text(ui, pui, a("endpoint"), placeholder, true));
         }
         // Models.
         let source = format!("{}|{}|{}|{}", ai.provider, ai.endpoint, ai.cli_path, ai.cli_config_dir);
@@ -1901,15 +1912,15 @@ impl App {
             Some((s, Loaded::Loading)) if *s == source => (Vec::new(), None, true),
             _ => (Vec::new(), None, false),
         };
-        let fallback = if cli { format!("Use {cli_name} default") } else if provider == "anthropic" { "Use Anthropic default".into() } else { "Select a model".into() };
-        let mut model_help = "Fetch the models available on this connection. The default is used by every feature unless you choose an override.".to_owned();
+        let fallback = if cli { tr!("prefs-use-default", program = cli_name) } else if provider == "anthropic" { tr!("prefs-use-anthropic-default").into() } else { tr!("prefs-select-a-model").into() };
+        let mut model_help = tr!("prefs-fetch-the-models-available-on-this").to_owned();
         if matches!(&pui.models, Some((s, Loaded::Ready(_))) if *s == source) {
-            model_help += &if models.is_empty() { "\nNo models were listed. You can still enter a model ID.".to_owned() } else { format!("\n{} models found.", models.len()) };
+            model_help += &if models.is_empty() { format!("\n{}", tr!("prefs-no-models-were-listed")) } else { format!("\n{}", tr!("prefs-models-found", count = models.len())) };
         }
-        row(ui, if cli { "Default Model (optional)" } else { "Default Model" }, &model_help, None, models_err.as_deref(), true, |ui| {
+        row(ui, if cli { tr!("prefs-default-model-optional") } else { tr!("prefs-default-model") }, &model_help, None, models_err.as_deref(), true, |ui| {
             let w = ui.available_width() - 140.0;
             ui.allocate_ui(vec2(w, 28.0), |ui| self.model_field(ui, pui, a("defaultModel"), &models, &fallback));
-            if pbutton(ui, if models_loading { "Fetching…" } else if models.is_empty() { "Fetch Models" } else { "Refresh Models" }, Kind::Default, !models_loading) {
+            if pbutton(ui, if models_loading { tr!("prefs-fetching") } else if models.is_empty() { tr!("prefs-fetch-models") } else { tr!("prefs-refresh-models") }, Kind::Default, !models_loading) {
                 let config = self.ai_config();
                 pui.models = Some((source.clone(), Loaded::Loading));
                 let s2 = source.clone();
@@ -1927,17 +1938,17 @@ impl App {
             }
         });
         if provider != "anthropic" && !cli {
-            row(ui, "Response Mode", "Automatic tries structured output, then JSON mode, then a JSON prompt only if the server rejects the format. Every mode supports every feature; answers are validated before use.", None, None, false, |ui| self.select(ui, a("responseFormat"), &[("auto", "Automatic (recommended)"), ("json_schema", "Structured output"), ("json_object", "JSON mode"), ("text", "JSON prompt only (maximum compatibility)")]));
+            row(ui, tr!("prefs-response-mode"), tr!("prefs-automatic-tries-structured-output-then-json"), None, None, false, |ui| self.select(ui, a("responseFormat"), &[("auto", tr!("prefs-automatic-recommended")), ("json_schema", tr!("prefs-structured-output")), ("json_object", tr!("prefs-json-mode")), ("text", tr!("prefs-json-prompt-only-maximum-compatibility"))]));
         }
         // Settings as a value first, so equal settings always give the same text whatever order a map held its keys in.
         let signature = serde_json::to_value(&ai).and_then(|v| serde_json::to_string(&v)).unwrap_or_default();
         let (help, err) = match &pui.test {
-            Some((sig, ok, text)) if *sig == signature => (text.clone(), (!ok).then_some("Connection test failed. Check the settings above and try again.")),
-            _ => (if cli { "Checks your subscription sign-in and makes a short test request without repository data.".into() } else { "Tests the default model with the same connection and response mode used by AI features.".into() }, None),
+            Some((sig, ok, text)) if *sig == signature => (text.clone(), (!ok).then_some(tr!("prefs-connection-test-failed-check-the-settings"))),
+            _ => (if cli { tr!("prefs-checks-your-subscription-sign-in-and").into() } else { tr!("prefs-tests-the-default-model-with-the").into() }, None),
         };
-        row(ui, "Test Connection", &help, None, err, false, |ui| {
+        row(ui, tr!("prefs-test-connection"), &help, None, err, false, |ui| {
             let testing = self.prefs_data.busy.iter().any(|b| b == "test");
-            if pbutton(ui, if testing { "Testing…" } else { "Test Connection" }, Kind::Default, !testing && ai.enabled) {
+            if pbutton(ui, if testing { tr!("prefs-testing") } else { tr!("prefs-test-connection") }, Kind::Default, !testing && ai.enabled) {
                 let config = self.ai_config();
                 let sig = signature.clone();
                 self.prefs_task("test", move || Ok(gitcraft_core::ai::with_config(config, gitcraft_core::ai::test_connection)), move |app, r: Result<String, String>| {
@@ -1951,38 +1962,39 @@ impl App {
                     }
                 });
             }
-            if testing && pbutton(ui, "Stop AI", Kind::Default, true) {
+            if testing && pbutton(ui, tr!("prefs-stop-ai"), Kind::Default, true) {
                 self.stop_ai();
             }
         });
-        sub(ui, "Global Instructions");
-        row(ui, "Custom Instructions", "Applied to every AI feature, together with any feature instructions below.", None, None, true, |ui| self.area(ui, pui, a("instructions"), "", 3, false));
-        row(ui, "Review generated commit messages", "Show the suggested message before replacing the commit draft.", None, None, false, |ui| self.toggle(ui, a("reviewCommitMessage"), true));
+        sub(ui, tr!("prefs-global-instructions"));
+        row(ui, tr!("prefs-custom-instructions"), tr!("prefs-applied-to-every-ai-feature-together"), None, None, true, |ui| self.area(ui, pui, a("instructions"), "", 3, false));
+        row(ui, tr!("prefs-review-generated-commit-messages"), tr!("prefs-show-the-suggested-message-before-replacing"), None, None, false, |ui| self.toggle(ui, a("reviewCommitMessage"), true));
         let presets = self.ai_config().instruction_presets;
         for (id, title, help) in AI_FEATURES {
+            let (title, help) = (gitcraft_l10n::text(title), gitcraft_l10n::text(help));
             sub(ui, title);
-            row(ui, "Model Override (optional)", &format!("{help} Leave empty to use the Default Model."), None, None, true, |ui| {
+            row(ui, tr!("prefs-model-override-optional"), &tr!("prefs-leave-empty-to-use-the-default", help = help), None, None, true, |ui| {
                 let t = Target::Setting(format!("ai.models.{id}"));
-                self.model_field(ui, pui, t, &models, "Use Default Model");
+                self.model_field(ui, pui, t, &models, tr!("prefs-use-default-model"));
             });
-            row(ui, "Custom Instructions", "", None, None, true, |ui| {
+            row(ui, tr!("prefs-custom-instructions"), "", None, None, true, |ui| {
                 let t = Target::Setting(format!("ai.featureInstructions.{id}"));
                 self.area(ui, pui, t, "", 2, false);
             });
-            row(ui, "Instruction preset", "Adds the selected instructions for this feature.", None, None, true, |ui| {
+            row(ui, tr!("prefs-instruction-preset"), tr!("prefs-adds-the-selected-instructions-for-this"), None, None, true, |ui| {
                 ui.vertical(|ui| {
                     let t = Target::Setting(format!("ai.activeInstructionPresets.{id}"));
-                    let mut options = vec![("", "No preset")];
+                    let mut options = vec![("", tr!("prefs-no-preset"))];
                     if let Some(names) = presets.get(id) {
                         options.extend(names.keys().map(|name| (name.as_str(), name.as_str())));
                     }
                     self.select(ui, t.clone(), &options);
                     let active = self.pref(&t).as_str().filter(|active| !active.is_empty()).map(str::to_owned);
                     ui.horizontal_wrapped(|ui| {
-                        if pbutton(ui, "New Preset", Kind::Default, true) {
+                        if pbutton(ui, tr!("prefs-new-preset"), Kind::Default, true) {
                             self.edit_ai_instruction_preset(id, None);
                         }
-                        if pbutton(ui, "Edit Preset", Kind::Default, active.is_some()) {
+                        if pbutton(ui, tr!("prefs-edit-preset"), Kind::Default, active.is_some()) {
                             self.edit_ai_instruction_preset(id, active);
                         }
                     });
@@ -2001,7 +2013,7 @@ impl App {
             let mut options: Vec<(String, String)> = vec![(String::new(), fallback.to_owned())];
             options.extend(models.iter().map(|m| (m.id.clone(), if m.name == m.id { m.name.clone() } else { format!("{} ({})", m.name, m.id) })));
             if !current.is_empty() && !models.iter().any(|m| m.id == current) {
-                options.push((current.clone(), format!("{current} (saved)")));
+                options.push((current.clone(), tr!("prefs-saved-model", model = current)));
             }
             let shown = options.iter().find(|(v, _)| *v == current).map(|(_, l)| l.clone()).unwrap_or_default();
             let mut chosen = None;
@@ -2020,7 +2032,7 @@ impl App {
             let w = ui.available_width() - if models.is_empty() { 0.0 } else { 90.0 };
             ui.allocate_ui(vec2(w, 28.0), |ui| self.text(ui, pui, t.clone(), fallback, true));
         }
-        if !models.is_empty() && pbutton(ui, if manual { "Use List" } else { "Enter ID" }, Kind::Default, true) {
+        if !models.is_empty() && pbutton(ui, if manual { tr!("prefs-use-list") } else { tr!("prefs-enter-id") }, Kind::Default, true) {
             if manual {
                 pui.buffers.remove(&manual_id);
             } else {
@@ -2064,7 +2076,7 @@ impl App {
         let name = gitcraft_core::ai::key_name(provider).to_owned();
         let removed = value.is_empty();
         self.prefs_task("key", move || gitcraft_core::hosting::save_secret_manually(&name, value.trim()), move |app, ()| {
-            app.toast(true, if removed { "Saved API key removed" } else { "Saved to the system credential store" });
+            app.toast(true, if removed { tr!("prefs-saved-api-key-removed") } else { tr!("prefs-saved-to-the-system-credential-store") });
             if let Some(p) = app.prefs.as_mut() {
                 p.models = None;
             }
@@ -2073,18 +2085,18 @@ impl App {
 
     fn agent_hook_settings(&mut self, ui: &mut Ui) {
         let c = p();
-        sub(ui, "Live status hooks");
+        sub(ui, tr!("prefs-live-status-hooks"));
         // Hooks that let the agents report their status (and Claude Code its permission requests) to the Agents view.
         for (agent, label) in [("claude", "Claude Code"), ("codex", "Codex")] {
             let installed = if agent == "claude" { gitcraft_core::agent_status::claude_installed(None) } else { gitcraft_core::agent_status::codex_installed(None) };
             let help = if agent == "claude" {
-                "Adds GitCraft's hooks to Claude Code's settings, so the Agents view shows whether a session is running, waiting for you or done, and lets you allow or deny its permission requests. Your other hooks stay."
+                tr!("prefs-adds-gitcrafts-hooks-to-claude-codes")
             } else {
-                "Makes GitCraft Codex's notify program, so the Agents view shows when a session is waiting for you. Not changed if Codex already runs another notify program."
+                tr!("prefs-makes-gitcraft-codexs-notify-program-so")
             };
-            row(ui, &format!("{label} status"), help, None, None, false, |ui| {
-                ui.label(egui::RichText::new(if installed { "Reporting to GitCraft" } else { "Not set up" }).size(12.5).color(if installed { GOOD } else { c.fg3 }));
-                if pbutton(ui, if installed { "Remove" } else { "Set Up" }, Kind::Default, true) {
+            row(ui, &tr!("prefs-agent-status", agent = label), help, None, None, false, |ui| {
+                ui.label(egui::RichText::new(if installed { tr!("prefs-reporting-to-gitcraft") } else { tr!("prefs-not-set-up") }).size(12.5).color(if installed { GOOD } else { c.fg3 }));
+                if pbutton(ui, if installed { tr!("prefs-remove") } else { tr!("prefs-set-up") }, Kind::Default, true) {
                     let result = match (agent, installed) {
                         ("claude", false) => gitcraft_core::agent_status::install_claude(None),
                         ("claude", true) => gitcraft_core::agent_status::uninstall_claude(None),
@@ -2092,7 +2104,7 @@ impl App {
                         (_, true) => gitcraft_core::agent_status::uninstall_codex(None),
                     };
                     match result {
-                        Ok(()) => self.toast(true, if installed { format!("{label} no longer reports to GitCraft") } else { format!("{label} now reports its status to GitCraft; restart running sessions to start") }),
+                        Ok(()) => self.toast(true, if installed { tr!("prefs-no-longer-reports-to-gitcraft", agent = label) } else { tr!("prefs-now-reports-its-status-to-gitcraft", agent = label) }),
                         Err(e) => self.toast(false, e),
                     }
                 }
@@ -2108,55 +2120,55 @@ impl App {
         match section {
             "gitflow" => {
                 h(ui, "Gitflow");
-                note(ui, "Gitflow keeps feature, release and hotfix work on separate branches. GitCraft runs it itself, no extra tools needed.");
+                note(ui, tr!("prefs-gitflow-keeps-feature-release-and-hotfix"));
                 let cfg = pui.gitflow.get_or_insert_with(|| gitcraft_core::manage::gitflow_config(Path::new(&dir))).clone();
-                row(ui, "Status", "", None, None, false, |ui| {
-                    ui.label(egui::RichText::new(if cfg.initialized { "Initialized" } else { "Not initialized" }).size(13.0).color(if cfg.initialized { GOOD } else { c.fg3 }));
+                row(ui, tr!("prefs-status"), "", None, None, false, |ui| {
+                    ui.label(egui::RichText::new(if cfg.initialized { tr!("prefs-initialized") } else { tr!("prefs-not-initialized") }).size(13.0).color(if cfg.initialized { GOOD } else { c.fg3 }));
                 });
                 if cfg.initialized {
-                    for (l, v) in [("Production branch", &cfg.master), ("Development branch", &cfg.develop), ("Feature prefix", &cfg.feature), ("Release prefix", &cfg.release), ("Hotfix prefix", &cfg.hotfix), ("Version tag prefix", &cfg.versiontag)] {
+                    for (l, v) in [(tr!("prefs-production-branch"), &cfg.master), (tr!("prefs-development-branch"), &cfg.develop), (tr!("prefs-feature-prefix"), &cfg.feature), (tr!("prefs-release-prefix"), &cfg.release), (tr!("prefs-hotfix-prefix"), &cfg.hotfix), (tr!("prefs-version-tag-prefix"), &cfg.versiontag)] {
                         row(ui, l, "", None, None, false, |ui| {
-                            ui.label(egui::RichText::new(if v.is_empty() { "(none)" } else { v }).monospace().size(13.0).color(c.fg));
+                            ui.label(egui::RichText::new(if v.is_empty() { tr!("prefs-none-set") } else { v }).monospace().size(13.0).color(c.fg));
                         });
                     }
                 }
-                row(ui, if cfg.initialized { "Change the settings" } else { "Initialize Gitflow" }, "", None, None, false, |ui| {
-                    if pbutton(ui, if cfg.initialized { "Edit Gitflow" } else { "Initialize Gitflow" }, Kind::Primary, true) {
+                row(ui, if cfg.initialized { tr!("prefs-change-the-settings") } else { tr!("prefs-initialize-gitflow") }, "", None, None, false, |ui| {
+                    if pbutton(ui, if cfg.initialized { tr!("prefs-edit-gitflow") } else { tr!("prefs-initialize-gitflow") }, Kind::Primary, true) {
                         self.init_gitflow(tab);
                         pui.gitflow = None;
                     }
                 });
             }
             "githooks" => {
-                h(ui, "Git Hooks");
-                note(ui, "Git hooks are shell scripts that execute after an event such as a commit or push. Git for Windows runs them with its own sh, so no extra setup is needed.");
+                h(ui, tr!("prefs-git-hooks"));
+                note(ui, tr!("prefs-git-hooks-are-shell-scripts-that"));
                 self.want_config("local", Some(dir.clone()), &["core.hooksPath"]);
-                row(ui, "Git Hooks directory", "The directory that Git hooks will use for this repository and its linked worktrees. Empty = .git/hooks.", None, None, false, |ui| self.path(ui, pui, Target::Config("local".into(), Some(dir.clone()), "core.hooksPath".into()), ".git/hooks", true, "Select a directory to use"));
+                row(ui, tr!("prefs-git-hooks-directory"), tr!("prefs-the-directory-that-git-hooks-will"), None, None, false, |ui| self.path(ui, pui, Target::Config("local".into(), Some(dir.clone()), "core.hooksPath".into()), ".git/hooks", true, tr!("prefs-select-a-directory-to-use")));
             }
             "lfs" => {
                 h(ui, "LFS");
                 let info = pui.lfs.get_or_insert_with(|| gitcraft_core::manage::lfs_info(Path::new(&dir))).clone();
                 if !info.available {
-                    note(ui, "Git LFS isn't installed. Git for Windows includes it; elsewhere install git-lfs.");
+                    note(ui, tr!("prefs-git-lfs-isnt-installed-git-for"));
                     return;
                 }
-                row(ui, "Git LFS", &info.version, None, None, false, |ui| {
+                row(ui, tr!("prefs-git-lfs"), &info.version, None, None, false, |ui| {
                     if info.enabled {
-                        ui.label(egui::RichText::new("Initialized for this repository").size(13.0).color(GOOD));
-                    } else if pbutton(ui, "Initialize LFS", Kind::Primary, true) {
+                        ui.label(egui::RichText::new(tr!("prefs-initialized-for-this-repository")).size(13.0).color(GOOD));
+                    } else if pbutton(ui, tr!("prefs-initialize-lfs"), Kind::Primary, true) {
                         self.act(tab, Action::LfsInstall);
                         pui.lfs = None;
                     }
                 });
-                row(ui, "Tracked patterns", "", None, None, true, |ui| {
+                row(ui, tr!("prefs-tracked-patterns"), "", None, None, true, |ui| {
                     ui.vertical(|ui| {
                         if info.patterns.is_empty() {
-                            ui.label(egui::RichText::new("None").size(12.5).color(c.fg3));
+                            ui.label(egui::RichText::new(tr!("prefs-none")).size(12.5).color(c.fg3));
                         }
                         for pat in &info.patterns {
                             ui.horizontal(|ui| {
                                 ui.label(egui::RichText::new(pat).monospace().size(12.5).color(c.fg));
-                                if pbutton(ui, "Untrack", Kind::Default, true) {
+                                if pbutton(ui, tr!("prefs-untrack"), Kind::Default, true) {
                                     self.act(tab, Action::LfsUntrack { pattern: pat.clone() });
                                     pui.lfs = None;
                                 }
@@ -2164,7 +2176,7 @@ impl App {
                         }
                     });
                 });
-                row(ui, "Track a pattern", "", None, None, false, |ui| {
+                row(ui, tr!("prefs-track-a-pattern"), "", None, None, false, |ui| {
                     let buf = pui.buffers.entry("lfs_track".into()).or_default();
                     let w = ui.available_width();
                     let r = field(ui, buf, "*.psd", w, TextVisibility::Visible, FontId::monospace(12.5), "lfs_track");
@@ -2175,22 +2187,22 @@ impl App {
                         pui.lfs = None;
                     }
                 });
-                row(ui, "LFS files", "", None, None, false, |ui| {
-                    if pbutton(ui, "Pull LFS files", Kind::Default, true) {
+                row(ui, tr!("prefs-lfs-files"), "", None, None, false, |ui| {
+                    if pbutton(ui, tr!("prefs-pull-lfs-files"), Kind::Default, true) {
                         self.act(tab, Action::LfsPull);
                     }
                 });
             }
             "encoding" => {
-                h(ui, "Encoding");
-                row(ui, "Default encoding", "Default encoding when reading or writing files in this repo.", None, None, false, |ui| self.select(ui, rp("encoding"), &ENCODINGS));
+                h(ui, tr!("prefs-encoding"));
+                row(ui, tr!("prefs-default-encoding"), tr!("prefs-default-encoding-when-reading-or-writing"), None, None, false, |ui| self.select(ui, rp("encoding"), &texts(&ENCODINGS)));
             }
             "conflict" => {
-                h(ui, "Conflict Prevention");
-                note(ui, "GitCraft can automatically compare your branch against its \"Base\" branch to see if any conflicts arise while you're working.");
+                h(ui, tr!("prefs-conflict-prevention"));
+                note(ui, tr!("prefs-gitcraft-can-automatically-compare-your-branch"));
                 self.want_config("local", Some(dir.clone()), &["rerere.enabled"]);
                 self.want_config("global", None, &["rerere.enabled"]);
-                row(ui, "Reuse recorded conflict resolutions", "Remember how you resolve conflicts and reuse the same resolution when Git encounters it again.", None, None, false, |ui| {
+                row(ui, tr!("prefs-reuse-recorded-conflict-resolutions"), tr!("prefs-remember-how-you-resolve-conflicts-and"), None, None, false, |ui| {
                     let local = self.pref(&Target::Config("local".into(), Some(dir.clone()), "rerere.enabled".into()));
                     let global = self.pref(&Target::Config("global".into(), None, "rerere.enabled".into()));
                     let v = local.as_str().filter(|s| !s.is_empty()).or(global.as_str()).unwrap_or("").to_lowercase();
@@ -2200,7 +2212,7 @@ impl App {
                     }
                 });
                 let global = self.settings.flag("conflictDetection", true);
-                row(ui, "Enable proactive conflict detection with target branch", "Unchecking this will disable proactive conflict detection only for this repository.", (!global).then_some("Globally disabled for all repositories. To re-enable, go to Preferences > General."), None, false, |ui| {
+                row(ui, tr!("prefs-enable-proactive-conflict-detection-with-target"), tr!("prefs-unchecking-this-will-disable-proactive-conflict-2"), (!global).then_some(tr!("prefs-globally-disabled-for-all-repositories-to")), None, false, |ui| {
                     ui.vertical(|ui| {
                         let mut override_value = self.repo_pref(&dir, "conflictDetection").and_then(|v| v.as_bool());
                         let mut on = override_value.unwrap_or(true);
@@ -2208,25 +2220,25 @@ impl App {
                             self.set_pref(&rp("conflictDetection"), json!(on));
                             override_value = Some(on);
                         }
-                        let source = if global && override_value.is_some() { "Repository override" }
+                        let source = if global && override_value.is_some() { tr!("prefs-repository-override") }
                             else { self.profile_preference_source("conflictDetection") };
                         effective_preference(ui, enabled_label(global && on), source);
-                        if override_value.is_some() && widgets::link(ui, "Use Profile Default", 11.5).clicked() {
+                        if override_value.is_some() && widgets::link(ui, tr!("prefs-use-profile-default"), 11.5).clicked() {
                             self.set_pref(&rp("conflictDetection"), Value::Null);
                         }
                     });
                 });
-                row(ui, "Base branches", "One pattern per line. GitCraft compares your branch with the first branch that matches (the remote's default branch when empty).\norigin/main - include a single branch (main) on origin\norigin/** - include all branches on origin\norigin/feature/** - include branches on origin which begin with feature/\n!origin/abc - exclude a single branch (abc) on origin", None, None, true, |ui| self.area(ui, pui, rp("baseBranches"), "origin/main\norigin/develop", 4, true));
-                row(ui, "Branches Excluded from Conflict Prevention", "No conflict warnings while one of these branches is checked out (one per line, * allowed).", None, None, true, |ui| self.area(ui, pui, rp("excludedBranches"), "", 3, true));
+                row(ui, tr!("prefs-base-branches"), tr!("prefs-one-pattern-per-line-gitcraft-compares"), None, None, true, |ui| self.area(ui, pui, rp("baseBranches"), "origin/main\norigin/develop", 4, true));
+                row(ui, tr!("prefs-branches-excluded-from-conflict-prevention"), tr!("prefs-no-conflict-warnings-while-one-of"), None, None, true, |ui| self.area(ui, pui, rp("excludedBranches"), "", 3, true));
             }
             "issues" => {
-                h(ui, "Issue Tracker");
-                note(ui, "Which issues the ISSUES section shows for this repository. Connect the tracker first in Preferences > Integrations.");
+                h(ui, tr!("prefs-issue-tracker"));
+                note(ui, tr!("prefs-which-issues-the-issues-section-shows"));
                 let tracker = self.repo_pref(&dir, "tracker").unwrap_or_else(|| json!({"kind": "", "project": ""}));
                 let kind = tracker["kind"].as_str().unwrap_or("").to_owned();
                 let project = tracker["project"].as_str().unwrap_or("").to_owned();
-                row(ui, "Issue tracker", "", None, None, false, |ui| {
-                    let kinds = [("", "The repository's hosting service (GitHub / GitLab / Bitbucket / Azure DevOps)"), ("jira", "Jira Cloud"), ("jira-server", "Jira Data Center"), ("trello", "Trello"), ("azure", "Azure Boards (Azure DevOps)")];
+                row(ui, tr!("prefs-issue-tracker-2"), "", None, None, false, |ui| {
+                    let kinds = [("", tr!("prefs-the-repositorys-hosting-service-github-gitlab")), ("jira", "Jira Cloud"), ("jira-server", "Jira Data Center"), ("trello", "Trello"), ("azure", tr!("prefs-azure-boards-azure-devops"))];
                     let shown = kinds.iter().find(|(v, _)| *v == kind).map(|(_, l)| *l).unwrap_or("");
                     let mut chosen = None;
                     let w = ui.available_width();
@@ -2243,9 +2255,9 @@ impl App {
                 });
                 if !kind.is_empty() {
                     let (label, placeholder, help) = match kind.as_str() {
-                        "trello" => ("Board id", "abc123XY", "The id in the board's address (trello.com/b/<id>/...). Empty shows the cards assigned to you."),
-                        "azure" => ("Project", "MyProject", "Empty shows the issues assigned to you."),
-                        _ => ("Project key", "ABC", "Empty shows the issues assigned to you."),
+                        "trello" => (tr!("prefs-board-id"), "abc123XY", tr!("prefs-the-id-in-the-boards-address")),
+                        "azure" => (tr!("prefs-project"), "MyProject", tr!("prefs-empty-shows-the-issues-assigned-to")),
+                        _ => (tr!("prefs-project-key"), "ABC", tr!("prefs-empty-shows-the-issues-assigned-to")),
                     };
                     row(ui, label, help, None, None, false, |ui| {
                         // One draft per repository, so one repository's text is never shown or committed in another's.
@@ -2262,97 +2274,97 @@ impl App {
                 }
             }
             "sparse" => {
-                h(ui, "Sparse Checkout");
-                note(ui, "Keep only some folders of a big repository in your working folder.");
+                h(ui, tr!("prefs-sparse-checkout"));
+                note(ui, tr!("prefs-keep-only-some-folders-of-a"));
                 let info = pui.sparse.get_or_insert_with(|| gitcraft_core::manage::sparse_info(Path::new(&dir))).clone();
-                row(ui, "Status", "", None, None, false, |ui| {
+                row(ui, tr!("prefs-status"), "", None, None, false, |ui| {
                     if info.enabled {
-                        ui.label(egui::RichText::new(format!("On: {}", info.patterns.join(", "))).size(13.0).color(GOOD));
+                        ui.label(egui::RichText::new(tr!("prefs-on", patterns = info.patterns.join(", "))).size(13.0).color(GOOD));
                     } else {
-                        ui.label(egui::RichText::new("Off").size(13.0).color(c.fg3));
+                        ui.label(egui::RichText::new(tr!("prefs-off")).size(13.0).color(c.fg3));
                     }
                 });
-                row(ui, "Folders", "", None, None, false, |ui| {
-                    if pbutton(ui, "Choose folders…", Kind::Primary, true) {
+                row(ui, tr!("prefs-folders"), "", None, None, false, |ui| {
+                    if pbutton(ui, tr!("prefs-choose-folders"), Kind::Primary, true) {
                         self.sparse_dialog(tab);
                         pui.sparse = None;
                     }
-                    if info.enabled && pbutton(ui, "Turn off", Kind::Danger, true) {
+                    if info.enabled && pbutton(ui, tr!("prefs-turn-off"), Kind::Danger, true) {
                         self.act(tab, Action::SparseDisable);
                         pui.sparse = None;
                     }
                 });
             }
             "pull" => {
-                h(ui, "Pull and Checkout");
+                h(ui, tr!("prefs-pull-and-checkout"));
                 self.want_config("", Some(dir.clone()), &["pull.autoStash", "rebase.autoStash"]);
-                row(ui, "Pull mode", "", None, None, false, |ui| {
+                row(ui, tr!("prefs-pull-mode"), "", None, None, false, |ui| {
                     ui.vertical(|ui| {
-                        let mut modes = vec![("", "Inherit profile or application default")];
-                        modes.extend(PULL_MODES);
+                        let mut modes = vec![("", tr!("prefs-inherit-profile-or-application-default"))];
+                        modes.extend(texts(&PULL_MODES));
                         self.select(ui, rp("pullMode"), &modes);
                         let source = if self.repo_pref(&dir, "pullMode").is_some_and(|value| value.is_string()) {
-                            "Repository override"
+                            tr!("prefs-repository-override")
                         } else { self.profile_preference_source("pullMode") };
                         effective_preference(ui, pull_mode_label(&self.pull_mode(&dir)), source);
                     });
                 });
-                row(ui, "Autostash when rebasing a pull", "Temporarily stash tracked working changes and reapply them after the rebase. Git may report conflicts when reapplying.", None, None, false, |ui| {
+                row(ui, tr!("prefs-autostash-when-rebasing-a-pull"), tr!("prefs-temporarily-stash-tracked-working-changes-and"), None, None, false, |ui| {
                     ui.vertical(|ui| {
-                        self.select(ui, rp("pullAutostash"), &[("", "Use Git configuration"), ("true", "Enabled"), ("false", "Disabled")]);
+                        self.select(ui, rp("pullAutostash"), &[("", tr!("prefs-use-git-configuration")), ("true", tr!("prefs-enabled")), ("false", tr!("prefs-disabled"))]);
                         if let Some(override_value) = self.repo_pref(&dir, "pullAutostash").and_then(|value| value.as_bool()) {
-                            effective_preference(ui, enabled_label(override_value), "Repository override");
+                            effective_preference(ui, enabled_label(override_value), tr!("prefs-repository-override"));
                         } else if let Some(Loaded::Ready(values)) = self.prefs_data.config.get(&format!("|{dir}")) {
                             let get = |key| values.get(key).map(String::as_str);
                             let (value, source) = inherited_autostash(get("pull.autoStash"), get("rebase.autoStash"));
                             effective_preference(ui, value, source);
                         } else {
-                            effective_preference(ui, "Reading Git configuration…", "Git");
+                            effective_preference(ui, tr!("prefs-reading-git-configuration"), "Git");
                         }
                     });
                 });
-                row(ui, "Update submodules after pull or checkout", "", None, None, false, |ui| {
+                row(ui, tr!("prefs-update-submodules-after-pull-or-checkout"), "", None, None, false, |ui| {
                     ui.vertical(|ui| {
-                        self.select(ui, rp("pullCheckoutSubmodules"), &[("", "Inherit profile or application default"), ("true", "Initialize and update recursively"), ("false", "Disabled")]);
+                        self.select(ui, rp("pullCheckoutSubmodules"), &[("", tr!("prefs-inherit-profile-or-application-default")), ("true", tr!("prefs-initialize-and-update-recursively")), ("false", tr!("prefs-disabled"))]);
                         let (enabled, source) = self.update_submodules_override(&dir).map_or_else(
                             || (self.settings.flag("autoUpdateSubmodules", true), self.profile_preference_source("autoUpdateSubmodules")),
-                            |enabled| (enabled, "Repository override"),
+                            |enabled| (enabled, tr!("prefs-repository-override")),
                         );
                         effective_preference(ui, enabled_label(enabled), source);
                     });
                 });
             }
             _ => {
-                h(ui, "Submodules");
+                h(ui, tr!("prefs-submodules"));
                 let list = pui.submodules.get_or_insert_with(|| gitcraft_core::manage::submodules(Path::new(&dir))).clone();
                 if list.is_empty() {
-                    note(ui, "This repository has no submodules.");
+                    note(ui, tr!("prefs-this-repository-has-no-submodules"));
                 }
                 for m in &list {
                     let state = match m.state.as_str() {
-                        "in-sync" => "in sync",
-                        "out-of-sync" => "out of sync",
-                        "uninitialized" => "not initialized",
+                        "in-sync" => tr!("prefs-in-sync"),
+                        "out-of-sync" => tr!("prefs-out-of-sync"),
+                        "uninitialized" => tr!("prefs-not-initialized-2"),
                         _ => "conflict",
                     };
                     row(ui, &m.path, &m.url, None, None, false, |ui| {
                         ui.label(egui::RichText::new(state).size(12.5).color(c.fg2));
-                        if pbutton(ui, "Details", Kind::Default, true) {
+                        if pbutton(ui, tr!("prefs-details"), Kind::Default, true) {
                             self.inspect_submodule(tab, &m.path);
                         }
-                        if pbutton(ui, "Update", Kind::Default, true) {
+                        if pbutton(ui, tr!("prefs-update"), Kind::Default, true) {
                             self.act(tab, Action::SubmoduleUpdate { paths: vec![m.path.clone()] });
                         }
-                        if pbutton(ui, "Remove", Kind::Danger, true) {
+                        if pbutton(ui, tr!("prefs-remove"), Kind::Danger, true) {
                             self.act(tab, Action::SubmoduleRemove { path: m.path.clone() });
                         }
                     });
                 }
-                row(ui, "Submodules", "", None, None, false, |ui| {
-                    if pbutton(ui, "Add Submodule", Kind::Default, true) {
+                row(ui, tr!("prefs-submodules"), "", None, None, false, |ui| {
+                    if pbutton(ui, tr!("prefs-add-submodule"), Kind::Default, true) {
                         self.add_submodule(tab);
                     }
-                    if !list.is_empty() && pbutton(ui, "Update all", Kind::Default, true) {
+                    if !list.is_empty() && pbutton(ui, tr!("prefs-update-all"), Kind::Default, true) {
                         self.act(tab, Action::SubmoduleUpdate { paths: Vec::new() });
                     }
                 });
@@ -2373,10 +2385,10 @@ fn theme_preview(ui: &mut Ui, preview: &mut Option<super::theme::Theme>) {
     use super::theme::{Palette, Theme};
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
-        ui.label(egui::RichText::new("Theme preview").strong());
-        egui::ComboBox::from_id_salt("theme-preview").selected_text(preview.map_or("Current theme", Theme::label))
+        ui.label(egui::RichText::new(tr!("prefs-theme-preview")).strong());
+        egui::ComboBox::from_id_salt("theme-preview").selected_text(preview.map_or(tr!("prefs-current-theme"), Theme::label))
             .show_ui(ui, |ui| {
-                ui.selectable_value(preview, None, "Current theme");
+                ui.selectable_value(preview, None, tr!("prefs-current-theme"));
                 for theme in [Theme::Dark, Theme::Light, Theme::DarkHc, Theme::LightHc] {
                     ui.selectable_value(preview, Some(theme), theme.label());
                 }
@@ -2391,18 +2403,18 @@ fn theme_preview(ui: &mut Ui, preview: &mut Option<super::theme::Theme>) {
                 .inner_margin(egui::Margin::symmetric(8, 5)).show(ui, |ui| {
                     ui.set_min_width(ui.available_width());
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(egui::RichText::new("Selected commit").color(c.link).size(11.5).strong());
-                        ui.label(egui::RichText::new("Fix keyboard navigation").color(c.white(0.95)).size(13.0));
+                        ui.label(egui::RichText::new(tr!("prefs-selected-commit")).color(c.link).size(11.5).strong());
+                        ui.label(egui::RichText::new(tr!("prefs-fix-keyboard-navigation")).color(c.white(0.95)).size(13.0));
                     });
                 });
             ui.add_space(5.0);
             ui.horizontal_wrapped(|ui| {
                 let (warning, _) = ui.allocate_exact_size(Vec2::splat(15.0), Sense::hover());
                 icons::paint(ui, warning, Icon::AlertTriangle, 15.0, WARN);
-                ui.label(egui::RichText::new("Conflicts need attention").color(c.fg).size(12.0));
+                ui.label(egui::RichText::new(tr!("prefs-conflicts-need-attention")).color(c.fg).size(12.0));
                 egui::Frame::new().stroke(Stroke::new(1.0, REMOVED)).corner_radius(CornerRadius::same(4))
                     .inner_margin(egui::Margin::symmetric(8, 4)).show(ui, |ui| {
-                        ui.label(egui::RichText::new("Discard changes").color(c.fg).size(12.0));
+                        ui.label(egui::RichText::new(tr!("prefs-discard-changes")).color(c.fg).size(12.0));
                     });
             });
         });

@@ -6,6 +6,10 @@ This file records notable changes to GitCraft. It follows [Keep a Changelog](htt
 
 ### Added
 
+- GitCraft is available in Simplified Chinese (简体中文) and Traditional Chinese (繁體中文), with Traditional Chinese written as in Taiwan. **System language** picks Traditional Chinese for Taiwan, Hong Kong and Macau and Simplified Chinese elsewhere, unless the system names the script. ([#196](https://github.com/ThyMystifiedSky/GitCraft/pull/196))
+- GitCraft is available in Spanish. Choose **Español** under **Preferences > UI Customization > Language**, or keep **System language** to use it when Spanish is your system's preferred language. ([#195](https://github.com/ThyMystifiedSky/GitCraft/pull/195))
+- Choose the interface language under **Preferences > UI Customization > Language**. **System language** follows your system's preferred languages, and spell checking in the commit message follows the chosen language. `--language <code>` picks a language for one run, and `--language pseudo` marks every translated message so text that isn't translated yet stands out. ([#194](https://github.com/ThyMystifiedSky/GitCraft/pull/194))
+- Contributors add interface text to Fluent catalogs in `crates/gitcraft-l10n`. [docs/TRANSLATING.md](docs/TRANSLATING.md) explains how to add text, translate and add a language. The tests fail when a message is missing from English, unused, given the wrong values, or when English text is left in the code. ([#194](https://github.com/ThyMystifiedSky/GitCraft/pull/194))
 - Hovering an author picture or initials in the graph shows the author's name and email. ([#172](https://github.com/ThyMystifiedSky/GitCraft/pull/172))
 - Connect to self-hosted Forgejo instances using their full HTTPS URL, including a reverse-proxy path. Repository and branch links use the configured instance. ([#171](https://github.com/ThyMystifiedSky/GitCraft/pull/171))
 - Windows Preferences list detected Git installations and let you browse to another executable. ([#166](https://github.com/ThyMystifiedSky/GitCraft/pull/166))
@@ -143,6 +147,7 @@ This file records notable changes to GitCraft. It follows [Keep a Changelog](htt
 
 ### Changed
 
+- All interface text, including results and errors from Git operations, hosting services and AI providers, comes from translation catalogs. Spanish keeps its translations of the menus, toolbar and Start screen, and text that isn't translated yet shows in English. Commit and stash messages that GitCraft writes, AI prompts and terminal output stay in English. ([#194](https://github.com/ThyMystifiedSky/GitCraft/pull/194))
 - Checking out a remote branch links a same-named local branch that has no upstream and is at or behind it, then fast-forwards it, instead of asking you to set the upstream first. A local branch with its own commits, or tracking another branch, still needs an explicit choice. ([#143](https://github.com/MystifiedSky/GitCraft/pull/143))
 - The Workspaces tab lists workspaces on the left and shows the selected workspace's repositories, status and actions on the right. Create, import, export, or delete without leaving the page, and open a workspace without adding another tab. Narrow windows use a Back button between the list and the detail. The separate workspace badge is removed from the tab bar. Repository tabs show the workspace Layers logo in the colour of each workspace that contains them, and hovering the tab names those workspaces. Change a workspace colour from its logo in the workspace detail, and double-click a repository there to open it in its own tab. Repositories added from a hosting account can be cloned right away, and repositories that are not cloned can be removed from the workspace. ([#138](https://github.com/MystifiedSky/GitCraft/pull/138))
 - Selecting a branch, tag or stash in the sidebar, jumping to the pinned branch from the graph header or from the command palette, or Go to HEAD centres the target commit in the graph when it was off screen, instead of leaving it at the bottom edge. Moving with the arrow keys still scrolls just enough to keep the row in view. ([#141](https://github.com/MystifiedSky/GitCraft/pull/141))
@@ -207,6 +212,11 @@ This file records notable changes to GitCraft. It follows [Keep a Changelog](htt
 
 ### Fixed
 
+- Spell checking in the commit message no longer marks Chinese, Japanese or Korean text as misspelled, and still checks English words written next to it. ([#196](https://github.com/ThyMystifiedSky/GitCraft/pull/196))
+- The Stage All and Unstage All buttons no longer cover the Working Changes headings, and a long heading ends in an ellipsis. Compose with AI shows only its icon when its label would cover Commit options, and an agent card's status no longer runs into its session count. ([#195](https://github.com/ThyMystifiedSky/GitCraft/pull/195))
+- Preferences shows “Checking for saved HTTPS credentials…” and “Forgetting…” with an ellipsis instead of a question mark. ([#195](https://github.com/ThyMystifiedSky/GitCraft/pull/195))
+- Counts of one read in the singular, such as “Cloned 1 of 1 repository”, “Created 1 commit” and “1 file changed”. Gitflow errors name the branch type correctly in each sentence. ([#194](https://github.com/ThyMystifiedSky/GitCraft/pull/194))
+- Chinese, Japanese and Korean text in commit messages, file names and other repository content uses the regional character forms of your system's language, so Simplified and Traditional Chinese no longer mix in Japanese-style characters drawn on an uneven baseline. ([#193](https://github.com/ThyMystifiedSky/GitCraft/pull/193))
 - Hovering the first branch or tag label of a commit with several refs no longer shows a tooltip over the stack that lists the others. ([#173](https://github.com/ThyMystifiedSky/GitCraft/pull/173))
 - Linux CI and release builds use Ubuntu's HTTPS package archives directly, with a separate timeout for package setup when an archive is unavailable. ([#170](https://github.com/ThyMystifiedSky/GitCraft/pull/170))
 
@@ -346,6 +356,7 @@ This file records notable changes to GitCraft. It follows [Keep a Changelog](htt
 
 ### Security
 
+- Update the JSON parser to address two security advisories involving untrusted JSON. ([#198](https://github.com/ThyMystifiedSky/GitCraft/pull/198))
 - Verify Forgejo tokens before saving them and keep credentials out of hosting authentication errors. ([#171](https://github.com/ThyMystifiedSky/GitCraft/pull/171))
 - Update the Rust cookie and URL libraries to address two new security advisories.
 - Limit GitCraft hosting credentials to explicit network commands and refuse editor saves that resolve outside the repository.

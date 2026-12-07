@@ -162,7 +162,7 @@ impl App {
 
     pub(crate) fn plan_ready(&mut self, tab: u64, result: Result<RebasePlan, String>) {
         match result {
-            Ok(plan) if plan.items.is_empty() => self.toast(false, "There are no commits to rebase."),
+            Ok(plan) if plan.items.is_empty() => self.toast(false, tr!("repo-there-are-no-commits-to-rebase")),
             Ok(plan) => {
                 if let Some(r) = self.repo_mut(tab) {
                     r.ui.rebase = Some(plan);
@@ -182,7 +182,7 @@ impl App {
             .filter(|commit| shas.contains(&commit.sha))
             .partition(|commit| commit.parents.len() > 1);
         if regular.len() + merges.len() != shas.len() {
-            self.toast(false, "Some selected commits are no longer in the graph. Select them again.");
+            self.toast(false, tr!("repo-some-selected-commits-are-no-longer"));
             return;
         }
         let head = &v.data.head_sha;
@@ -195,7 +195,7 @@ impl App {
         let items: Vec<RebaseItem> = regular.into_iter().map(to_item).collect();
         let count = items.len();
         if count == 0 {
-            self.show_dialog(Dialog::info("No commits to review", "Cherry-pick a merge commit individually to choose the parent to compare it with."));
+            self.show_dialog(Dialog::info(tr!("repo-no-commits-to-review"), tr!("repo-cherry-pick-a-merge-commit-individually")));
             return;
         }
         let plan = RebasePlan { expected: Some(expected), mode: PlanMode::Cherry, base: String::new(), onto, original: items.clone(), items, focus: 0, editing: None, skip_hooks: false };
@@ -203,10 +203,12 @@ impl App {
             self.plan_ready(tab, Ok(plan));
         } else {
             let names = merges.iter().take(4).map(|commit| format!("{}  {}", &commit.sha[..7], commit.summary)).collect::<Vec<_>>().join("\n");
-            let remaining = if merges.len() > 4 { format!("\nAnd {} more.", merges.len() - 4) } else { String::new() };
-            let prompt = format!("Merge commits need an individual cherry-pick to choose a parent. Review the other selected commits?\n\nExcluded from the plan\n{names}{remaining}");
-            let label = if count == 1 { "Review 1 Commit".into() } else { format!("Review {count} Commits") };
-            self.show_dialog(Dialog::confirm_with("Review selected commits", &prompt, &label, false, move |app, _| app.plan_ready(tab, Ok(plan))));
+            let mut prompt = tr!("repo-merge-commits-excluded", names = names);
+            if merges.len() > 4 {
+                prompt = format!("{prompt}\n{}", tr!("repo-and-more", count = merges.len() - 4));
+            }
+            let label = tr!("repo-review-commits", count = count);
+            self.show_dialog(Dialog::confirm_with(tr!("repo-review-selected-commits"), &prompt, &label, false, move |app, _| app.plan_ready(tab, Ok(plan))));
         }
     }
 
@@ -257,16 +259,13 @@ impl App {
         let n = line.iter().position(|l| l == sha).map_or(1, |p| p + 1);
         let message = if c.body.is_empty() { c.summary.clone() } else { format!("{}\n\n{}", c.summary, c.body) };
         let base = base_for(v, sha);
-        let help = format!(
-            "Renaming changes this commit's ID{}. Review the message before saving. You can undo this with Undo.",
-            if n > 1 { format!(" and the IDs of {} newer commit{}", n - 1, if n == 2 { "" } else { "s" }) } else { String::new() }
-        );
+        let help = tr!("repo-renaming-changes-commit-ids", newer = n - 1);
         let sha = sha.to_owned();
-        let d = Dialog::new("Rename commit", Body::Form { intro: String::new(), fields: vec![Field::new("value", "Commit message (first line is the summary)", FieldKind::Multiline(8)).help(&help)], grid: false })
+        let d = Dialog::new(tr!("repo-rename-commit"), Body::Form { intro: String::new(), fields: vec![Field::new("value", tr!("repo-commit-message-first-line-is-the"), FieldKind::Multiline(8)).help(&help)], grid: false })
             .width(560.0)
             .text_value("value", &message)
             .checked(|v| v.text("value").trim().is_empty().then(String::new))
-            .choice("Rename commit", Kind::Primary, move |app, values| {
+            .choice(tr!("repo-rename-commit"), Kind::Primary, move |app, values| {
                 let msg = values.text("value");
                 app.quick(tab, base, Box::new(move |items| Some(items.into_iter().map(|mut i| {
                     if i.sha == sha {
@@ -284,8 +283,8 @@ impl App {
         let Some(old) = Self::oldest(v, &shas) else { return };
         let base = base_for(v, &old);
         let n = shas.len();
-        let title = if n == 1 { "Drop commit".to_owned() } else { format!("Drop {n} commits") };
-        let text = if n == 1 { "Are you sure you want to drop 1 commit?".to_owned() } else { format!("Are you sure you want to drop {n} commits?") };
+        let title = tr!("panels-drop-commits", count = n);
+        let text = tr!("repo-drop-commits-confirm", count = n);
         let Some(path) = self.repo(tab).map(|r| r.path.clone()) else { return };
         // The plan is read before asking, and what is confirmed is that plan: if the branch or HEAD moved after
         // the question, the rebase refuses (its expected state no longer matches) instead of dropping other commits.
@@ -313,7 +312,7 @@ impl App {
     pub(crate) fn squash_selected(&mut self, tab: u64, shas: Vec<String>) {
         let Some(v) = self.repo(tab).and_then(|r| r.view.as_ref()) else { return };
         if !adjacent_on_line(&head_line(v), &shas) {
-            return self.toast(false, "Pick commits next to each other on the checked-out branch to squash them.");
+            return self.toast(false, tr!("repo-pick-commits-next-to-each-other"));
         }
         let Some(old) = Self::oldest(v, &shas) else { return };
         let base = base_for(v, &old);
@@ -340,10 +339,10 @@ impl App {
         let mut at: Vec<usize> = shas.iter().filter_map(|s| line.iter().position(|l| l == s)).collect();
         at.sort_unstable();
         if at.len() != shas.len() || at.windows(2).any(|w| w[1] != w[0] + 1) {
-            return self.toast(false, "Pick commits next to each other to squash them.");
+            return self.toast(false, tr!("repo-pick-commits-next-to-each-other-2"));
         }
         let Some(target) = line.iter().position(|l| *l == old).and_then(|p| line.get(p + 1)).cloned() else {
-            return self.toast(false, "There is no older commit to squash into.");
+            return self.toast(false, tr!("repo-there-is-no-older-commit-to"));
         };
         let base = base_for(v, &target);
         self.quick(tab, base, Box::new(move |items| Some(items.into_iter().map(|mut i| {
@@ -425,12 +424,12 @@ mod tests {
 }
 
 const STEPS: [(Step, &str, &str, egui::Color32); 6] = [
-    (Step::Pick, "Pick", "P", egui::Color32::from_rgb(0x5c, 0xb8, 0x5c)),
-    (Step::Reword, "Reword", "R", egui::Color32::from_rgb(0x4d, 0x88, 0xff)),
-    (Step::Squash, "Squash", "S", egui::Color32::from_rgb(0xde, 0x9b, 0x43)),
-    (Step::Fixup, "Fixup", "F", egui::Color32::from_rgb(0xb1, 0x7b, 0xcb)),
-    (Step::Edit, "Edit", "E", egui::Color32::from_rgb(0x17, 0x8b, 0x8f)),
-    (Step::Drop, "Drop", "D", egui::Color32::from_rgb(0xd9, 0x41, 0x3d)),
+    (Step::Pick, msg!("repo-pick"), "P", egui::Color32::from_rgb(0x5c, 0xb8, 0x5c)),
+    (Step::Reword, msg!("repo-reword"), "R", egui::Color32::from_rgb(0x4d, 0x88, 0xff)),
+    (Step::Squash, msg!("repo-squash"), "S", egui::Color32::from_rgb(0xde, 0x9b, 0x43)),
+    (Step::Fixup, msg!("repo-fixup"), "F", egui::Color32::from_rgb(0xb1, 0x7b, 0xcb)),
+    (Step::Edit, msg!("repo-edit"), "E", egui::Color32::from_rgb(0x17, 0x8b, 0x8f)),
+    (Step::Drop, msg!("repo-drop"), "D", egui::Color32::from_rgb(0xd9, 0x41, 0x3d)),
 ];
 
 impl App {
@@ -476,21 +475,27 @@ impl App {
         let (bar, _) = ui.allocate_exact_size(vec2(w, 34.0), Sense::hover());
         ui.painter().rect_filled(bar, CornerRadius::ZERO, c.toolbar.gamma_multiply(0.6));
         ui.painter().line_segment([bar.left_bottom(), bar.right_bottom()], Stroke::new(1.0, c.black(0.3)));
-        let title = ui.painter().text(pos2(bar.left() + 12.0, bar.center().y), Align2::LEFT_CENTER, if cherry { "Interactive Cherry Pick" } else { "Interactive Rebase" }, super::fonts::semibold(13.5), c.white(1.0));
-        let detail = if cherry { format!("Cherry picking {n} commits onto {}", plan.onto) } else { format!("Rebasing {n} commits onto {}", if plan.onto == "--root" { "the start of history" } else { &plan.onto }) };
+        let title = ui.painter().text(pos2(bar.left() + 12.0, bar.center().y), Align2::LEFT_CENTER, if cherry { tr!("repo-interactive-cherry-pick") } else { tr!("repo-interactive-rebase") }, super::fonts::semibold(13.5), c.white(1.0));
+        let detail = if cherry {
+            tr!("repo-cherry-picking-commits-onto", count = n, onto = plan.onto)
+        } else if plan.onto == "--root" {
+            tr!("repo-rebasing-commits-onto-root", count = n)
+        } else {
+            tr!("repo-rebasing-commits-onto", count = n, onto = plan.onto)
+        };
         let g = widgets::fit(ui, &detail, FontId::proportional(12.5), c.fg2, bar.right() - title.right() - 50.0);
         ui.painter().galley(pos2(title.right() + 8.0, bar.center().y - g.size().y / 2.0), g, c.fg2);
         let xr = Rect::from_min_size(pos2(bar.right() - 32.0, bar.center().y - 12.0), Vec2::splat(24.0));
-        let xresp = ui.interact(xr, ui.scope_id().with("rebase_close"), Sense::click()).tip("Cancel (Esc)");
+        let xresp = ui.interact(xr, ui.scope_id().with("rebase_close"), Sense::click()).tip(tr!("repo-cancel-esc"));
         icons::paint(ui, xr, Icon::X, 16.0, if xresp.hovered() { c.white(1.0) } else { c.fg2 });
         if xresp.clicked() {
             close = true;
         }
         egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 6)).show(ui, |ui| {
             ui.set_width(w - 24.0);
-            ui.add(egui::Label::new(egui::RichText::new("Newest at the top. Drag rows or use Ctrl+↑ ↓ to reorder. Squash combines messages, Fixup keeps the earlier message, and Edit pauses for changes.").size(11.5).color(c.fg3)).wrap());
+            ui.add(egui::Label::new(egui::RichText::new(tr!("repo-newest-at-the-top-drag-rows")).size(11.5).color(c.fg3)).wrap());
             if plan.items.iter().any(|i| i.action == Step::Reword) {
-                widgets::checkbox(ui, &mut plan.skip_hooks, "Skip checks that Git allows rewording to bypass", 11.5);
+                widgets::checkbox(ui, &mut plan.skip_hooks, tr!("repo-skip-checks-that-git-allows-rewording"), 11.5);
             }
         });
         let (line, _) = ui.allocate_exact_size(vec2(w, 1.0), Sense::hover());
@@ -537,7 +542,7 @@ impl App {
                 for (k, (step, label, key, color)) in steps.iter().enumerate() {
                     let br = Rect::from_min_size(pos2(seg.left() + k as f32 * 22.0, seg.top()), vec2(22.0, 20.0));
                     let on = it.action == *step;
-                    let b = ui.interact(br, ui.scope_id().with(("step", i, k)), Sense::click()).tip(format!("{label} ({key})"));
+                    let b = ui.interact(br, ui.scope_id().with(("step", i, k)), Sense::click()).tip(format!("{} ({key})", gitcraft_l10n::text(label)));
                     if on {
                         ui.painter().rect_filled(br.shrink(1.0), CornerRadius::ZERO, *color);
                     }
@@ -549,7 +554,7 @@ impl App {
                 }
                 x = seg.right() + 8.0;
                 let (_, slabel, _, scolor) = STEPS.iter().find(|s| s.0 == it.action).cloned().unwrap_or(STEPS[0].clone());
-                ui.painter().text(pos2(x, top.center().y), Align2::LEFT_CENTER, slabel, super::fonts::semibold(11.0), scolor);
+                ui.painter().text(pos2(x, top.center().y), Align2::LEFT_CENTER, gitcraft_l10n::text(slabel), super::fonts::semibold(11.0), scolor);
                 x += 58.0;
                 widgets::paint_avatar(ui, pos2(x + 10.0, top.center().y), 20.0, &it.author, &it.email);
                 x += 28.0;
@@ -565,9 +570,9 @@ impl App {
                     ui.painter().line_segment([pos2(x, top.center().y), pos2(x + gw, top.center().y)], Stroke::new(1.0, c.fg3));
                 }
                 ui.painter().galley(pos2(sha_x, top.center().y - shag.size().y / 2.0), shag, c.fg3);
-                for (k, (icon, dir, tip)) in [(Icon::ArrowUp, -1isize, "Move up (Ctrl+↑)"), (Icon::ArrowDown, 1, "Move down (Ctrl+↓)")].into_iter().enumerate() {
+                for (k, (icon, dir, tip)) in [(Icon::ArrowUp, -1isize, tr!("repo-move-up-ctrl")), (Icon::ArrowDown, 1, tr!("repo-move-down-ctrl"))].into_iter().enumerate() {
                     let ar = Rect::from_min_size(pos2(top.right() - 12.0 - arrows_w + k as f32 * 20.0, top.center().y - 8.0), Vec2::splat(16.0));
-                    let a = ui.interact(ar, ui.scope_id().with(("mv", i, k)), if locked { Sense::hover() } else { Sense::click() }).tip(if locked { "Finish editing the message first" } else { tip });
+                    let a = ui.interact(ar, ui.scope_id().with(("mv", i, k)), if locked { Sense::hover() } else { Sense::click() }).tip(if locked { tr!("repo-finish-editing-the-message-first") } else { tip });
                     icons::paint(ui, ar, icon, 13.0, if locked { c.fg3.gamma_multiply(0.4) } else if a.hovered() { c.white(1.0) } else { c.fg3 });
                     if a.clicked() && !locked {
                         moves = Some((i, dir));
@@ -577,12 +582,12 @@ impl App {
                 if !cherry && !dropped && selected {
                     let rr = Rect::from_min_size(pos2(row.left() + 38.0, y), vec2(w - 50.0, 26.0));
                     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rr).layout(egui::Layout::left_to_right(egui::Align::Center)));
-                    child.label(egui::RichText::new("Run after this commit").size(11.5).color(c.fg3));
+                    child.label(egui::RichText::new(tr!("repo-run-after-this-commit")).size(11.5).color(c.fg3));
                     let fw = child.available_width();
-                    widgets::field(&mut child, &mut plan.items[i].command, "Optional shell command", fw, 24.0, 12.0);
+                    widgets::field(&mut child, &mut plan.items[i].command, tr!("repo-optional-shell-command"), fw, 24.0, 12.0);
                     y += 30.0;
                 } else if !cherry && !dropped && !it.command.trim().is_empty() {
-                    ui.painter().text(pos2(row.left() + 38.0, y + 9.0), Align2::LEFT_CENTER, format!("Run {}", it.command), FontId::monospace(11.5), c.fg3);
+                    ui.painter().text(pos2(row.left() + 38.0, y + 9.0), Align2::LEFT_CENTER, tr!("repo-run", command = it.command), FontId::monospace(11.5), c.fg3);
                     y += 22.0;
                 }
                 if editing {
@@ -598,12 +603,12 @@ impl App {
                     child.add_space(6.0);
                     let mut done_editing = false;
                     child.horizontal(|ui| {
-                        if widgets::button(ui, super::widgets::Kind::Primary, None, "Update Message", 24.0, !draft.trim().is_empty()).clicked() {
+                        if widgets::button(ui, super::widgets::Kind::Primary, None, tr!("repo-update-message"), 24.0, !draft.trim().is_empty()).clicked() {
                             plan.items[i].message = draft.trim().to_owned();
                             plan.editing = None;
                             done_editing = true;
                         }
-                        if widgets::small(ui, super::widgets::Kind::Default, "Cancel").clicked() {
+                        if widgets::small(ui, super::widgets::Kind::Default, tr!("repo-cancel")).clicked() {
                             plan.editing = None;
                             done_editing = true;
                         }
@@ -658,22 +663,22 @@ impl App {
         let mut fr = ui.new_child(egui::UiBuilder::new().max_rect(foot.shrink2(vec2(12.0, 0.0))).layout(egui::Layout::right_to_left(egui::Align::Center)));
         fr.spacing_mut().item_spacing.x = 8.0;
         let busy = self.repo(tab).is_some_and(|t| t.running.is_some());
-        if widgets::button(&mut fr, super::widgets::Kind::Success, None, if busy { "Working…" } else if cherry { "Start Cherry Pick" } else { "Start Rebase" }, 24.0, !busy && kept > 0 && plan.editing.is_none()).clicked() {
+        if widgets::button(&mut fr, super::widgets::Kind::Success, None, if busy { tr!("repo-working") } else if cherry { tr!("repo-start-cherry-pick") } else { tr!("repo-start-rebase") }, 24.0, !busy && kept > 0 && plan.editing.is_none()).clicked() {
             later.push(Box::new(move |app| app.run_plan(tab)));
         }
-        if widgets::small(&mut fr, super::widgets::Kind::Danger, if cherry { "Cancel Cherry Pick" } else { "Cancel Rebase" }).clicked() {
+        if widgets::small(&mut fr, super::widgets::Kind::Danger, if cherry { tr!("repo-cancel-cherry-pick") } else { tr!("repo-cancel-rebase") }).clicked() {
             close = true;
         }
-        if widgets::small(&mut fr, super::widgets::Kind::Default, "Reset").clicked() {
+        if widgets::small(&mut fr, super::widgets::Kind::Default, tr!("repo-reset")).clicked() {
             plan.items = plan.original.clone();
         }
         if !cherry {
             let can = !busy && plan.editing.is_none() && plan.items.iter().any(|i| i.summary.starts_with("fixup! ") || i.summary.starts_with("squash! "));
-            if widgets::button(&mut fr, super::widgets::Kind::Default, None, "Autosquash", 24.0, can).clicked() {
+            if widgets::button(&mut fr, super::widgets::Kind::Default, None, tr!("repo-autosquash"), 24.0, can).clicked() {
                 plan.items = autosquash(&plan.items);
             }
         }
-        let note = format!("{kept} of {n} commits kept{}", if bottom_squash { " · the first commit will be picked because it has no earlier commit to combine with" } else { "" });
+        let note = if bottom_squash { tr!("repo-commits-kept-first-picked", kept = kept, total = n) } else { tr!("repo-commits-kept", kept = kept, total = n) };
         let room = fr.available_width();
         let g = widgets::fit(ui, &note, FontId::proportional(12.0), c.fg3, room);
         ui.painter().galley(pos2(foot.left() + 12.0, foot.center().y - g.size().y / 2.0), g, c.fg3);

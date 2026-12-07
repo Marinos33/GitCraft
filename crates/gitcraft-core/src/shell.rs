@@ -12,9 +12,7 @@
 use std::path::Path;
 
 /// The answer when a path can't be opened.
-pub const OPEN_PATH_FAILED: &str = "Failed to open path";
-/// The prefix when a web link can't be opened.
-pub const OPEN_EXTERNAL_FAILED: &str = "Failed to open: ";
+pub const OPEN_PATH_FAILED: &str = msg!("core-system-failed-to-open-path");
 
 /// ShellExecuteEx flags and window state.
 pub const SEE_MASK_CLASSNAME: u32 = 0x1;
@@ -28,14 +26,14 @@ pub const SHELLEXECUTEINFO_SIZE: u32 = 0x70;
 pub fn open_path(p: &Path) -> Result<(), String> {
     #[cfg(windows)]
     {
-        let path = win::shell_path(p).map_err(|_| OPEN_PATH_FAILED.to_string())?;
+        let path = win::shell_path(p).map_err(|_| gitcraft_l10n::text(OPEN_PATH_FAILED).to_string())?;
         let ok = if p.is_dir() { win::shell_execute(&path, Some("explore"), Some("folder"), SEE_MASK_NOASYNC) } else { win::shell_execute(&path, None, None, SEE_MASK_NOASYNC) };
-        if ok.is_ok() { Ok(()) } else { Err(OPEN_PATH_FAILED.into()) }
+        if ok.is_ok() { Ok(()) } else { Err(gitcraft_l10n::text(OPEN_PATH_FAILED).into()) }
     }
     #[cfg(not(windows))]
     {
         let prog = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-        std::process::Command::new(prog).arg(p).spawn().map(|_| ()).map_err(|_| OPEN_PATH_FAILED.into())
+        std::process::Command::new(prog).arg(p).spawn().map(|_| ()).map_err(|_| gitcraft_l10n::text(OPEN_PATH_FAILED).into())
     }
 }
 
@@ -45,11 +43,11 @@ pub fn show_item_in_folder(p: &Path) -> Result<(), String> {
     {
         let file = p.to_path_buf();
         // On its own thread with COM set up for it.
-        std::thread::spawn(move || win::open_folder_and_select(&file)).join().map_err(|_| OPEN_PATH_FAILED.to_string())?
+        std::thread::spawn(move || win::open_folder_and_select(&file)).join().map_err(|_| gitcraft_l10n::text(OPEN_PATH_FAILED).to_string())?
     }
     #[cfg(target_os = "macos")]
     {
-        std::process::Command::new("open").arg("-R").arg(p).spawn().map(|_| ()).map_err(|_| OPEN_PATH_FAILED.into())
+        std::process::Command::new("open").arg("-R").arg(p).spawn().map(|_| ()).map_err(|_| gitcraft_l10n::text(OPEN_PATH_FAILED).into())
     }
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
@@ -72,12 +70,12 @@ pub fn show_item_in_folder(p: &Path) -> Result<(), String> {
 pub fn open_external(url: &str) -> Result<(), String> {
     #[cfg(windows)]
     {
-        win::shell_execute(std::ffi::OsStr::new(url), Some("open"), None, SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI).map_err(|code| format!("{OPEN_EXTERNAL_FAILED}{code}"))
+        win::shell_execute(std::ffi::OsStr::new(url), Some("open"), None, SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI).map_err(|code| tr!("core-system-failed-to-open", error = code))
     }
     #[cfg(not(windows))]
     {
         let prog = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-        std::process::Command::new(prog).arg(url).spawn().map(|_| ()).map_err(|e| format!("{OPEN_EXTERNAL_FAILED}{e}"))
+        std::process::Command::new(prog).arg(url).spawn().map(|_| ()).map_err(|e| tr!("core-system-failed-to-open", error = e))
     }
 }
 
@@ -146,19 +144,19 @@ mod win {
 
     /// Show an item in its folder (runs on a COM worker thread).
     pub fn open_folder_and_select(file: &Path) -> Result<(), String> {
-        let path = shell_path(file).map_err(|_| OPEN_PATH_FAILED.to_string())?;
+        let path = shell_path(file).map_err(|_| gitcraft_l10n::text(OPEN_PATH_FAILED).to_string())?;
         // SAFETY: plain COM calls on this thread; every item list is freed and COM is closed if it was opened here.
         unsafe {
             let com = CoInitializeEx(std::ptr::null(), (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as _);
             if com < 0 {
-                return Err(OPEN_PATH_FAILED.into());
+                return Err(gitcraft_l10n::text(OPEN_PATH_FAILED).into());
             }
             let item = parse_item(&path);
             let result = item.and_then(|item| {
                 // The single-item form accepts an absolute PIDL and selects it in its parent.
                 let hr = SHOpenFolderAndSelectItems(item, 0, std::ptr::null(), 0);
                 CoTaskMemFree(item.cast());
-                if hr >= 0 { Ok(()) } else { Err(OPEN_PATH_FAILED.to_string()) }
+                if hr >= 0 { Ok(()) } else { Err(gitcraft_l10n::text(OPEN_PATH_FAILED).to_string()) }
             });
             CoUninitialize();
             result
@@ -172,7 +170,7 @@ mod win {
         let hr = unsafe {
             SHParseDisplayName(path.as_ptr(), std::ptr::null_mut(), &mut item, 0, std::ptr::null_mut())
         };
-        if hr >= 0 { Ok(item) } else { Err(OPEN_PATH_FAILED.to_string()) }
+        if hr >= 0 { Ok(item) } else { Err(gitcraft_l10n::text(OPEN_PATH_FAILED).to_string()) }
     }
 
     #[cfg(test)]
@@ -210,6 +208,6 @@ mod tests {
         assert_eq!(std::mem::size_of::<windows_sys::Win32::UI::Shell::SHELLEXECUTEINFOW>() as u32, SHELLEXECUTEINFO_SIZE);
         assert_eq!(SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI, 0x500);
         assert_eq!(SEE_MASK_NOASYNC | SEE_MASK_CLASSNAME, 0x101);
-        assert_eq!(OPEN_PATH_FAILED, "Failed to open path");
+        assert_eq!(gitcraft_l10n::english(OPEN_PATH_FAILED), "Failed to open path");
     }
 }

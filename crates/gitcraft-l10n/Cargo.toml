@@ -1,0 +1,16 @@
+[package]
+name = "gitcraft-l10n"
+version.workspace = true
+edition = "2024"
+description = "GitCraft's interface text: the Fluent catalogs in locales/ and lookup in the chosen language"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+# Fluent (https://projectfluent.org), Mozilla's localization system: messages with plurals and
+# arguments in .ftl files. Apache-2.0 OR MIT. Only this crate uses it (see lib.rs).
+fluent-bundle = "0.16"
+# Fluent's syntax tree (already part of fluent-bundle): the message ids of a catalog, and in the
+# tests each message's variables.
+fluent-syntax = "0.12"
+unic-langid = "0.9"

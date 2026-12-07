@@ -388,10 +388,9 @@ pub fn check_version(program: &str) -> Result<(), String> {
     english_diagnostics(&mut command);
     #[cfg(windows)]
     command.creation_flags(0x0800_0000);
-    let output = crate::read_jobs::run_bounded(command, None, std::time::Duration::from_secs(5), "Git version check timed out.");
-    const REQUIREMENT: &str = "GitCraft requires Git 2.38 or newer.";
+    let output = crate::read_jobs::run_bounded(command, None, std::time::Duration::from_secs(5), tr!("core-system-git-version-check-timed-out"));
     if !output.ok {
-        return Err(format!("{REQUIREMENT} Git could not start. Check Preferences > Experimental > Git Executable."));
+        return Err(tr!("core-system-git-could-not-start-requirement").into());
     }
     let version = output.stdout.trim().strip_prefix("git version ").unwrap_or_default();
     let mut parts = version.split('.');
@@ -399,8 +398,8 @@ pub fn check_version(program: &str) -> Result<(), String> {
         .zip(parts.next().and_then(|minor| minor.parse::<u32>().ok()));
     match numbers {
         Some(installed) if installed >= (2, 38) => Ok(()),
-        Some(_) => Err(format!("{REQUIREMENT} The configured executable reports Git {version}.")),
-        None => Err(format!("{REQUIREMENT} The configured executable did not report a Git version.")),
+        Some(_) => Err(tr!("core-system-git-is-too-old", version = version)),
+        None => Err(tr!("core-system-git-reported-no-version").into()),
     }
 }
 
@@ -564,7 +563,7 @@ impl HistoryFilter {
     fn arguments(&self) -> Result<(Vec<String>, Option<&str>), String> {
         let mut options = Vec::new();
         if self.author.iter().chain(self.text.iter()).any(|value| value.contains('\0') || value.len() > 4096) {
-            return Err("History filters must be at most 4,096 bytes and cannot contain NUL characters.".into());
+            return Err(tr!("core-system-history-filters-must-be-at-most").into());
         }
         if let Some(author) = self.author.as_deref().filter(|value| !value.is_empty()) {
             options.extend(["--use-mailmap".into(), "--fixed-strings".into(), "--regexp-ignore-case".into()]);
@@ -573,12 +572,12 @@ impl HistoryFilter {
         let date = |value: Option<&str>| value.filter(|value| !value.is_empty()).map(|value| {
             chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d").ok()
                 .filter(|date| date.format("%Y-%m-%d").to_string() == value)
-                .ok_or_else(|| "Enter dates in YYYY-MM-DD format.".to_owned())
+                .ok_or_else(|| tr!("core-system-enter-dates-in-yyyy-mm-dd").to_owned())
         }).transpose();
         let from = date(self.from_date.as_deref())?;
         let through = date(self.through_date.as_deref())?;
         if let (Some(from), Some(through)) = (from, through) {
-            if from > through { return Err("The end date must be on or after the start date.".into()); }
+            if from > through { return Err(tr!("core-system-the-end-date-must-be-on").into()); }
         }
         if let Some(from) = from {
             options.push(format!("--since-as-filter={from}T00:00:00Z"));
@@ -590,7 +589,7 @@ impl HistoryFilter {
             let option = match self.mode.as_deref() {
                 Some("regex") => "-G",
                 None | Some("text") => "-S",
-                _ => return Err("Choose a supported content search mode.".into()),
+                _ => return Err(tr!("core-system-choose-a-supported-content-search-mode").into()),
             };
             options.push(format!("{option}{text}"));
             options.push("--no-textconv".into());
@@ -599,7 +598,7 @@ impl HistoryFilter {
         if let Some(path) = path {
             if Path::new(path).is_absolute() || path.split('/').any(|component| component == "..")
                 || path.contains(['\\', '\0']) || path.as_bytes().get(1) == Some(&b':') {
-                return Err("Enter a repository-relative path using forward slashes.".into());
+                return Err(tr!("core-system-enter-a-repository-relative-path-using").into());
             }
         }
         Ok((options, path))
@@ -771,9 +770,9 @@ pub fn load_view_checked(dir: &Path, max_commits: usize, view: &RefView) -> Resu
         let sm = s.spawn(crate::read_jobs::inherit(|| run(dir, &["config", "--file", ".gitmodules", "--get-regexp", "path"])));
         let remotes = s.spawn(crate::read_jobs::inherit(|| run(dir, &["remote"])));
         let gitdir = s.spawn(crate::read_jobs::inherit(|| run(dir, &["rev-parse", "--git-dir"])));
-        let j = |h: std::thread::ScopedJoinHandle<'_, GitOut>| h.join().unwrap_or_else(|_| GitOut::failed("a Git read stopped unexpectedly"));
-        let log = log.join().unwrap_or_else(|_| (Vec::new(), GitOut::failed("a Git read stopped unexpectedly"), true));
-        (log, j(refs), j(head), j(head_sha), j(st), j(wt), j(sm), j(remotes), work.join().unwrap_or_else(|_| Err("Git status read stopped unexpectedly".into())), j(gitdir))
+        let j = |h: std::thread::ScopedJoinHandle<'_, GitOut>| h.join().unwrap_or_else(|_| GitOut::failed(tr!("core-system-a-git-read-stopped-unexpectedly")));
+        let log = log.join().unwrap_or_else(|_| (Vec::new(), GitOut::failed(tr!("core-system-a-git-read-stopped-unexpectedly")), true));
+        (log, j(refs), j(head), j(head_sha), j(st), j(wt), j(sm), j(remotes), work.join().unwrap_or_else(|_| Err(tr!("core-system-git-status-read-stopped-unexpectedly").into())), j(gitdir))
     });
     d.history_revs = revs;
     d.history_date_order = date_order;
@@ -1025,7 +1024,7 @@ pub fn parse_diff(text: &str) -> Vec<DiffLine> {
             }
             if let (Some(old), Some(new)) = (old_mode, line.strip_prefix("new mode ")) {
                 old_mode = None;
-                out.push(DiffLine { kind: DiffLineKind::Meta, old_no: None, new_no: None, text: format!("File mode changed from {old} to {new}") });
+                out.push(DiffLine { kind: DiffLineKind::Meta, old_no: None, new_no: None, text: tr!("core-system-file-mode-changed", old = old, new = new) });
             }
             if line.starts_with("Binary files") {
                 out.push(DiffLine { kind: DiffLineKind::Meta, old_no: None, new_no: None, text: line.to_string() });
@@ -1098,7 +1097,7 @@ pub fn run_utf8(dir: &Path, args: &[&str]) -> Result<String, String> {
     let mut command = git_cmd(dir); command.args(args);
     let output = crate::read_jobs::run_bytes(command, 64 * 1024 * 1024, None);
     if !output.ok { return Err(String::from_utf8_lossy(&output.stderr).into_owned()); }
-    String::from_utf8(output.stdout).map_err(|_| "Partial changes and text patch export require UTF-8 patch contents. Stage the whole file to preserve its original bytes, or explicitly convert it to UTF-8 first.".into())
+    String::from_utf8(output.stdout).map_err(|_| tr!("core-system-partial-changes-and-text-patch-export").into())
 }
 
 pub fn diff_text(dir: &Path, src: &DiffSource, path: &str, parent: Option<&str>, ignore_ws: bool) -> String {
@@ -1159,7 +1158,7 @@ pub fn diff_within_budget(text: &str) -> bool {
 }
 fn diff_limit() -> Vec<DiffLine> {
     vec![DiffLine { kind: DiffLineKind::Limit, old_no: None, new_no: None,
-        text: "Large diff: use the virtualized comparison or full-file actions.".into() }]
+        text: tr!("core-system-large-diff-use-the-virtualized-comparison").into() }]
 }
 
 pub fn file_diff_opts(dir: &Path, src: &DiffSource, path: &str, untracked: bool, parent: Option<&str>, ignore_ws: bool) -> Vec<DiffLine> {
@@ -1172,7 +1171,7 @@ pub fn file_diff_opts(dir: &Path, src: &DiffSource, path: &str, untracked: bool,
             }
             if content.len() > 512 * 1024 || content.split(|b| *b == b'\n').take(5002).count() > 5000 { return diff_limit(); }
             if content.contains(&0) {
-                return vec![DiffLine { kind: DiffLineKind::Meta, old_no: None, new_no: None, text: "Binary file".into() }];
+                return vec![DiffLine { kind: DiffLineKind::Meta, old_no: None, new_no: None, text: tr!("core-system-binary-file").into() }];
             }
             let s = String::from_utf8_lossy(&content);
             let n = s.lines().count();
@@ -1275,7 +1274,7 @@ fn history_log(dir: &Path, revs: &[String], offset: usize, max: usize, filters: 
 #[allow(clippy::too_many_arguments)]
 pub fn history_page_in(dir: &Path, revs: &[String], offset: usize, max: usize, filter: &HistoryFilter, date_order: bool, seen: &mut std::collections::HashSet<u64>) -> Result<(Vec<Commit>, bool), String> {
     if revs.is_empty() || revs.iter().any(|r| !matches!(r.len(), 40 | 64) || !r.bytes().all(|b| b.is_ascii_hexdigit())) {
-        return Err("History changed; reload the repository to continue.".into());
+        return Err(tr!("core-system-history-changed-reload-the-repository-to").into());
     }
     let (filters, path) = filter.arguments()?;
     let output = history_log(dir, revs, offset, max, &filters, path, date_order);

@@ -282,7 +282,7 @@ pub(super) fn ruler(
         egui::WidgetInfo::slider(
             ui.is_enabled(),
             f64::from(viewport.0) * 100.0,
-            "Diff overview",
+            tr!("diff-diff-overview"),
         )
     });
     let thumb_top = y(viewport.0).min(rect.bottom() - 4.0);

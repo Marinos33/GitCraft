@@ -83,8 +83,11 @@ struct Correction {
 
 fn misspellings(dictionary: &Dictionary, text: &str) -> Vec<Range<usize>> {
     static WORDS: OnceLock<regex::Regex> = OnceLock::new();
+    // Chinese and Japanese don't separate words with spaces, and no dictionary here covers
+    // them or Korean, so their characters are never checked. They also end a word, as in
+    // "修复Git仓库", so the Latin text beside them is still checked.
     let words = WORDS.get_or_init(|| {
-        regex::Regex::new(r"https?://[^\s]+|[\p{L}\p{M}\p{N}_]+(?:['’][\p{L}\p{M}]+)*").unwrap()
+        regex::Regex::new(r"https?://[^\s]+|[[\p{L}\p{M}\p{N}_]--[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]]+(?:['’][\p{L}\p{M}--[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]]+)*").unwrap()
     });
     let text = &text[..text.floor_char_boundary(32 * 1024)];
     words
@@ -162,13 +165,13 @@ pub(super) fn edit(
     let mut out = match field {
         Field::Summary(width) => TextEdit::singleline(text)
             .frame(egui::Frame::NONE)
-            .hint_text(egui::RichText::new("Commit summary").color(p().white(0.7)))
+            .hint_text(egui::RichText::new(tr!("panels-commit-summary")).color(p().white(0.7)))
             .align(Align2::LEFT_CENTER)
             .min_size(vec2(width, 30.0))
             .desired_width(width),
         Field::Description(rows) => TextEdit::multiline(text)
             .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(10, 6)))
-            .hint_text(egui::RichText::new("Description").color(p().white(0.7)))
+            .hint_text(egui::RichText::new(tr!("panels-description")).color(p().white(0.7)))
             .desired_rows(rows)
             .desired_width(f32::INFINITY),
     }
@@ -211,7 +214,7 @@ pub(super) fn edit(
         let mut replacement = None;
         out.response.context_menu(|ui| {
             if correction.suggestions.is_empty() {
-                ui.label("No spelling suggestions");
+                ui.label(tr!("panels-no-spelling-suggestions"));
             }
             for suggestion in &correction.suggestions {
                 if ui.button(suggestion).clicked() {
@@ -251,6 +254,12 @@ fn headless_commit_spelling_preserves_unicode_and_suggests_corrections() {
         .map(|r| &text[r])
         .collect();
     assert_eq!(marked, ["teh"]);
+    let mixed = "修复Gti仓库的提交说明，そして변경 retry";
+    let marked: Vec<&str> = misspellings(&dictionary, mixed)
+        .into_iter()
+        .map(|r| &mixed[r])
+        .collect();
+    assert_eq!(marked, ["Gti"]);
     let mut suggestions = Vec::new();
     dictionary.suggest("teh", &mut suggestions);
     assert!(suggestions.contains(&"the".into()));

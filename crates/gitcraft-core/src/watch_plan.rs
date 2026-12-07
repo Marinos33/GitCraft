@@ -89,7 +89,7 @@ impl WatchPlan {
             let entries = match std::fs::read_dir(&directory) {
                 Ok(entries) => entries,
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-                Err(error) => return Err(format!("Cannot watch {}: {error}", directory.display())),
+                Err(error) => return Err(tr!("core-system-cannot-watch", directory = directory.display(), error = error)),
             };
             for entry in entries {
                 let entry = entry.map_err(|error| error.to_string())?;

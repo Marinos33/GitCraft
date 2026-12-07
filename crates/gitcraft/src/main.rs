@@ -3,6 +3,10 @@
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+// Interface text: `tr!` and `msg!` in every module (see crates/gitcraft-l10n).
+#[macro_use]
+extern crate gitcraft_l10n;
+
 mod app;
 mod instance;
 #[cfg(target_os = "macos")]
@@ -20,6 +24,8 @@ Options:
   --screenshot <file.png>   Start with default preferences, save the window as a PNG and exit
   --theme <name>            Use this theme for this run: system, dark, light, dark-hc, light-hc
   --shot-view <view>        With --screenshot: show diff, inline, split, history, blame or palette
+  --language <code>         Show the interface in this language for this run: en, es,
+                            zh-Hans or zh-Hant, or pseudo to find text that isn't translated
   --new-window              Open the repository in a window of its own
   --help                    Show this help
 ";
@@ -40,6 +46,10 @@ fn parse_args() -> Result<StartOptions, String> {
             "--screenshot" => o.screenshot = Some(PathBuf::from(it.next().ok_or("--screenshot needs a file name")?)),
             "--theme" => o.theme = Some(it.next().ok_or("--theme needs a name")?),
             "--shot-view" => o.shot_view = Some(it.next().ok_or("--shot-view needs a view")?),
+            "--language" => {
+                let code = it.next().ok_or("--language needs a language code")?;
+                o.language = Some(gitcraft_l10n::Language::from_code(&code).ok_or_else(|| format!("Unknown language {code}. Try --help."))?);
+            }
             "--help" | "-h" => {
                 print!("{HELP}");
                 std::process::exit(0);

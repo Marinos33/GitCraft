@@ -24,10 +24,10 @@ pub enum Group {
 impl Group {
     pub fn title(self) -> &'static str {
         match self {
-            Group::Repo => "Repo Actions",
-            Group::Navigation => "Navigation",
-            Group::Palette => "Command Palette",
-            Group::Ui => "UI",
+            Group::Repo => tr!("commands-repo-actions"),
+            Group::Navigation => tr!("commands-navigation"),
+            Group::Palette => tr!("commands-command-palette"),
+            Group::Ui => tr!("commands-ui"),
         }
     }
 }
@@ -88,110 +88,120 @@ const fn mac(mut cmd: Command, keys: &'static [&'static str]) -> Command {
 use Group::{Navigation as N, Palette as P, Repo as R, Ui as U};
 
 pub const COMMANDS: &[Command] = &[
-    c("repo:fetch", "Fetch All", R, &["Ctrl+L"], true),
-    c("repo:pull", "Pull", R, &[], true),
-    c("repo:push", "Push", R, &[], true),
-    c("repo:createBranch", "Create Branch", R, &["Ctrl+B"], true),
-    words(picker(c("repo:checkout", "Checkout", R, &[], true), Picker::Checkout), "switch branch"),
-    words(picker(c("repo:branchActions", "Branch Actions", R, &[], true), Picker::BranchSource), "merge rebase fast forward compare branches drag drop"),
-    c("repo:createTag", "Create Tag", R, &[], true),
-    c("repo:stash", "Stash", R, &[], true),
-    c("repo:stash-keep-index", "Stash and Keep Staged Changes", R, &[], true),
-    c("repo:stash-untracked", "Stash Untracked Files Only", R, &[], true),
-    c("repo:pop", "Pop Stash", R, &[], true),
-    c("repo:stageAll", "Stage all changes", R, &["Ctrl+Shift+S"], true),
-    c("repo:unstageAll", "Unstage all changes", R, &["Ctrl+Shift+U"], true),
-    words(c("repo:discardAll", "Discard all changes", R, &[], true), "reset hard all"),
-    c("repo:undo", "Undo", R, &["Ctrl+Z"], true),
-    c("repo:redo", "Redo", R, &["Ctrl+Y", "Ctrl+Shift+Z"], true),
-    words(inputs(c("repo:focusCommit", "Focus commit message", R, &["Ctrl+Shift+M"], true)), "view working directory changes wip"),
-    c("repo:searchCommits", "Search Commits", R, &["Ctrl+F"], true),
-    c("repo:reviewCommitAi", "Review Commit AI Context", R, &[], true),
-    words(picker(c("repo:history", "History", R, &["Ctrl+Shift+H"], true), Picker::History), "file history"),
-    picker(c("repo:blame", "Blame", R, &[], true), Picker::Blame),
-    c("repo:openInEditor", "Open Repo in VS Code", R, &["Ctrl+Shift+E"], true),
-    words(c("repo:terminal", "Open External Terminal", R, &["Alt+T"], true), "command line console"),
-    words(c("repo:fileManager", "Open in File Manager", R, &["Alt+O"], true), "folder explorer finder"),
-    c("repo:externalDiff", "Open in External Diff/Merge Tool", R, &["Ctrl+D"], true),
-    c("repo:gitflow", "Configure Gitflow", R, &[], true),
-    words(c("repo:lfs", "Initialize LFS on this repo", R, &[], true), "configure lfs"),
-    words(c("repo:lfs-cache", "Review Git LFS Cache Cleanup", R, &[], true), "prune lfs storage"),
-    words(c("repo:signing", "Configure Commit Signing", R, &[], false), "gpg ssh accounts identity"),
-    c("repo:addRemote", "Add Remote", R, &[], true),
-    c("repo:setUpstream", "Set Upstream", R, &[], true),
-    c("repo:addWorktree", "Add a new worktree", R, &[], true),
-    c("repo:addSubmodule", "Add Submodule", R, &[], true),
-    c("repo:rangeDiff", "Compare commit ranges", R, &[], true),
-    c("repo:maintenance", "Repository maintenance", R, &[], true),
-    c("repo:goToHead", "Go to HEAD", R, &["Ctrl+Alt+Home"], true),
-    c("repo:fetchHistory", "Fetch more repository history", R, &[], true),
-    c("repo:reflog", "Recover commits from reflog", R, &[], true),
-    c("repo:cleanup", "Clean Up Local Branches", R, &[], true),
-    words(c("ui:integrations", "Integrations", U, &[], false), "github gitlab bitbucket azure jira trello connect"),
-    c("repo:sparse", "Sparse Checkout", R, &[], true),
-    inputs(c("nav:newTab", "New Tab", N, &["Ctrl+T"], false)),
-    inputs(c("nav:closeTab", "Close Tab", N, &["Ctrl+W"], false)),
-    inputs(c("nav:reopenTab", "Reopen Closed Tab", N, &["Ctrl+Shift+T"], false)),
-    inputs(c("nav:tabsList", "Open Tabs List", N, &["Ctrl+Shift+A"], false)),
-    mac(inputs(c("nav:nextTab", "Jump to the next open tab", N, &["Ctrl+Tab"], false)), &["Ctrl+Tab", "Meta+Shift+]"]),
-    mac(inputs(c("nav:prevTab", "Jump to the previous open tab", N, &["Ctrl+Shift+Tab"], false)), &["Ctrl+Shift+Tab", "Meta+Shift+["]),
-    words(inputs(c("nav:moveTabLeft", "Move Tab Left", N, &["Ctrl+Shift+PageUp"], false)), "reorder rearrange"),
-    words(inputs(c("nav:moveTabRight", "Move Tab Right", N, &["Ctrl+Shift+PageDown"], false)), "reorder rearrange"),
-    inputs(c("nav:tab1", "Select Tab 1", N, &["Ctrl+1"], false)),
-    inputs(c("nav:tab2", "Select Tab 2", N, &["Ctrl+2"], false)),
-    inputs(c("nav:tab3", "Select Tab 3", N, &["Ctrl+3"], false)),
-    inputs(c("nav:tab4", "Select Tab 4", N, &["Ctrl+4"], false)),
-    inputs(c("nav:tab5", "Select Tab 5", N, &["Ctrl+5"], false)),
-    inputs(c("nav:tab6", "Select Tab 6", N, &["Ctrl+6"], false)),
-    inputs(c("nav:tab7", "Select Tab 7", N, &["Ctrl+7"], false)),
-    inputs(c("nav:tab8", "Select Tab 8", N, &["Ctrl+8"], false)),
-    inputs(c("nav:tab9", "Select Tab 9", N, &["Ctrl+9"], false)),
-    c("nav:openRepo", "Open Repo", N, &["Ctrl+O"], false),
-    picker(c("nav:openRepoPalette", "Search for a repository to open", N, &["Ctrl+Shift+O"], false), Picker::OpenRepo),
-    c("nav:clone", "Clone Repo", N, &["Ctrl+N"], false),
-    words(c("nav:init", "Init Repo", N, &["Ctrl+I"], false), "initialize create"),
-    picker(c("nav:workspaces", "Open Workspaces", N, &[], false), Picker::Workspace),
-    words(c("nav:workspaceManager", "Manage Workspaces", N, &[], false), "workspace group repositories create delete export"),
-    words(c("nav:repoManagement", "Open Repo Management", N, &["Ctrl+Alt+O"], false), "repositories favorites recent fetch all pull all"),
-    c("nav:favorite1", "Open Favorite Repo 1", N, &[], false),
-    c("nav:favorite2", "Open Favorite Repo 2", N, &[], false),
-    c("nav:favorite3", "Open Favorite Repo 3", N, &[], false),
-    c("nav:favorite4", "Open Favorite Repo 4", N, &[], false),
-    c("nav:favorite5", "Open Favorite Repo 5", N, &[], false),
-    c("nav:favorite6", "Open Favorite Repo 6", N, &[], false),
-    c("nav:favorite7", "Open Favorite Repo 7", N, &[], false),
-    c("nav:favorite8", "Open Favorite Repo 8", N, &[], false),
-    c("nav:favorite9", "Open Favorite Repo 9", N, &[], false),
-    inputs(c("palette:toggle", "Toggle Command Palette", P, &["Ctrl+Shift+P"], false)),
-    c("ui:leftPanel", "Toggle Left Panel", U, &["Ctrl+J"], false),
-    c("ui:detailPanel", "Toggle Commit Details Panel", U, &["Ctrl+K"], false),
-    mac(words(inputs(c("ui:terminalPanel", "Toggle Terminal Panel", U, &["Ctrl+`"], false)), "in-app terminal command line console"), &["Ctrl+`"]),
-    mac(inputs(c("term:new", "New Terminal Tab", U, &["Ctrl+Shift+N"], false)), &["Meta+Alt+N"]),
-    mac(inputs(c("term:close", "Close Terminal Tab", U, &["Ctrl+Shift+W"], false)), &["Meta+Alt+W"]),
-    mac(inputs(c("term:next", "Next Terminal Tab", U, &["Ctrl+PageDown"], false)), &["Meta+Alt+ArrowRight"]),
-    mac(inputs(c("term:prev", "Previous Terminal Tab", U, &["Ctrl+PageUp"], false)), &["Meta+Alt+ArrowLeft"]),
-    mac(inputs(c("term:tab1", "Select Terminal Tab 1", U, &["Ctrl+Shift+1"], false)), &["Meta+Alt+1"]),
-    mac(inputs(c("term:tab2", "Select Terminal Tab 2", U, &["Ctrl+Shift+2"], false)), &["Meta+Alt+2"]),
-    mac(inputs(c("term:tab3", "Select Terminal Tab 3", U, &["Ctrl+Shift+3"], false)), &["Meta+Alt+3"]),
-    mac(inputs(c("term:tab4", "Select Terminal Tab 4", U, &["Ctrl+Shift+4"], false)), &["Meta+Alt+4"]),
-    mac(inputs(c("term:tab5", "Select Terminal Tab 5", U, &["Ctrl+Shift+5"], false)), &["Meta+Alt+5"]),
-    mac(inputs(c("term:tab6", "Select Terminal Tab 6", U, &["Ctrl+Shift+6"], false)), &["Meta+Alt+6"]),
-    mac(inputs(c("term:tab7", "Select Terminal Tab 7", U, &["Ctrl+Shift+7"], false)), &["Meta+Alt+7"]),
-    mac(inputs(c("term:tab8", "Select Terminal Tab 8", U, &["Ctrl+Shift+8"], false)), &["Meta+Alt+8"]),
-    mac(inputs(c("term:tab9", "Select Terminal Tab 9", U, &["Ctrl+Shift+9"], false)), &["Meta+Alt+9"]),
-    inputs(c("ui:zoomIn", "Increase Zoom", U, &["Ctrl+="], false)),
-    inputs(c("ui:zoomOut", "Decrease Zoom", U, &["Ctrl+-"], false)),
-    inputs(c("ui:zoomReset", "Reset Zoom", U, &["Ctrl+0"], false)),
-    c("ui:toolbarLabels", "Toggle Toolbar Labels", U, &[], false),
-    c("ui:menusInTitleBar", "Toggle Menus in Title Bar", U, &[], false),
-    picker(c("ui:theme", "Switch Theme", U, &[], false), Picker::Theme),
-    picker(c("ui:profile", "Switch to Profile", U, &[], false), Picker::Profile),
-    c("ui:shortcuts", "Keyboard Shortcuts", U, &["Ctrl+/"], false),
-    words(c("ui:settings", "Settings", U, &["Ctrl+,"], false), "preferences options"),
-    words(c("ui:activityLog", "Activity Log", U, &[], false), "logs"),
-    inputs(c("ui:filterLeft", "Filter the left panel", U, &["Ctrl+Alt+F"], false)),
-    inputs(c("ui:fullscreen", "Toggle Full Screen", U, &["F11"], false)),
+    c("repo:fetch", msg!("commands-fetch-all"), R, &["Ctrl+L"], true),
+    c("repo:pull", msg!("commands-pull"), R, &[], true),
+    c("repo:push", msg!("commands-push"), R, &[], true),
+    c("repo:createBranch", msg!("commands-create-branch"), R, &["Ctrl+B"], true),
+    words(picker(c("repo:checkout", msg!("commands-checkout"), R, &[], true), Picker::Checkout), msg!("commands-switch-branch")),
+    words(picker(c("repo:branchActions", msg!("commands-branch-actions"), R, &[], true), Picker::BranchSource), msg!("commands-merge-rebase-fast-forward-compare-branches")),
+    c("repo:createTag", msg!("commands-create-tag"), R, &[], true),
+    c("repo:stash", msg!("commands-stash"), R, &[], true),
+    c("repo:stash-keep-index", msg!("commands-stash-and-keep-staged-changes"), R, &[], true),
+    c("repo:stash-untracked", msg!("commands-stash-untracked-files-only"), R, &[], true),
+    c("repo:pop", msg!("commands-pop-stash"), R, &[], true),
+    c("repo:stageAll", msg!("commands-stage-all-changes"), R, &["Ctrl+Shift+S"], true),
+    c("repo:unstageAll", msg!("commands-unstage-all-changes"), R, &["Ctrl+Shift+U"], true),
+    words(c("repo:discardAll", msg!("commands-discard-all-changes"), R, &[], true), msg!("commands-reset-hard-all")),
+    c("repo:undo", msg!("commands-undo"), R, &["Ctrl+Z"], true),
+    c("repo:redo", msg!("commands-redo"), R, &["Ctrl+Y", "Ctrl+Shift+Z"], true),
+    words(inputs(c("repo:focusCommit", msg!("commands-focus-commit-message"), R, &["Ctrl+Shift+M"], true)), msg!("commands-view-working-directory-changes-wip")),
+    c("repo:searchCommits", msg!("commands-search-commits"), R, &["Ctrl+F"], true),
+    c("repo:reviewCommitAi", msg!("commands-review-commit-ai-context"), R, &[], true),
+    words(picker(c("repo:history", msg!("commands-history"), R, &["Ctrl+Shift+H"], true), Picker::History), msg!("commands-file-history")),
+    picker(c("repo:blame", msg!("commands-blame"), R, &[], true), Picker::Blame),
+    c("repo:openInEditor", msg!("commands-open-repo-in-vs-code"), R, &["Ctrl+Shift+E"], true),
+    words(c("repo:terminal", msg!("commands-open-external-terminal"), R, &["Alt+T"], true), msg!("commands-command-line-console")),
+    words(c("repo:fileManager", msg!("commands-open-in-file-manager"), R, &["Alt+O"], true), msg!("commands-folder-explorer-finder")),
+    c("repo:externalDiff", msg!("commands-open-in-external-diff-merge-tool"), R, &["Ctrl+D"], true),
+    c("repo:gitflow", msg!("commands-configure-gitflow"), R, &[], true),
+    words(c("repo:lfs", msg!("commands-initialize-lfs-on-this-repo"), R, &[], true), msg!("commands-configure-lfs")),
+    words(c("repo:lfs-cache", msg!("commands-review-git-lfs-cache-cleanup"), R, &[], true), msg!("commands-prune-lfs-storage")),
+    words(c("repo:signing", msg!("commands-configure-commit-signing"), R, &[], false), msg!("commands-gpg-ssh-accounts-identity")),
+    c("repo:addRemote", msg!("commands-add-remote"), R, &[], true),
+    c("repo:setUpstream", msg!("commands-set-upstream"), R, &[], true),
+    c("repo:addWorktree", msg!("commands-add-a-new-worktree"), R, &[], true),
+    c("repo:addSubmodule", msg!("commands-add-submodule"), R, &[], true),
+    c("repo:rangeDiff", msg!("commands-compare-commit-ranges"), R, &[], true),
+    c("repo:maintenance", msg!("commands-repository-maintenance"), R, &[], true),
+    c("repo:goToHead", msg!("commands-go-to-head"), R, &["Ctrl+Alt+Home"], true),
+    c("repo:fetchHistory", msg!("commands-fetch-more-repository-history"), R, &[], true),
+    c("repo:reflog", msg!("commands-recover-commits-from-reflog"), R, &[], true),
+    c("repo:cleanup", msg!("commands-clean-up-local-branches"), R, &[], true),
+    words(c("ui:integrations", msg!("commands-integrations"), U, &[], false), msg!("commands-github-gitlab-bitbucket-azure-jira-trello")),
+    c("repo:sparse", msg!("commands-sparse-checkout"), R, &[], true),
+    inputs(c("nav:newTab", msg!("commands-new-tab"), N, &["Ctrl+T"], false)),
+    inputs(c("nav:closeTab", msg!("commands-close-tab"), N, &["Ctrl+W"], false)),
+    inputs(c("nav:reopenTab", msg!("commands-reopen-closed-tab"), N, &["Ctrl+Shift+T"], false)),
+    inputs(c("nav:tabsList", msg!("commands-open-tabs-list"), N, &["Ctrl+Shift+A"], false)),
+    mac(inputs(c("nav:nextTab", msg!("commands-jump-to-the-next-open-tab"), N, &["Ctrl+Tab"], false)), &["Ctrl+Tab", "Meta+Shift+]"]),
+    mac(inputs(c("nav:prevTab", msg!("commands-jump-to-the-previous-open-tab"), N, &["Ctrl+Shift+Tab"], false)), &["Ctrl+Shift+Tab", "Meta+Shift+["]),
+    words(inputs(c("nav:moveTabLeft", msg!("commands-move-tab-left"), N, &["Ctrl+Shift+PageUp"], false)), msg!("commands-reorder-rearrange")),
+    words(inputs(c("nav:moveTabRight", msg!("commands-move-tab-right"), N, &["Ctrl+Shift+PageDown"], false)), msg!("commands-reorder-rearrange")),
+    inputs(c("nav:tab1", msg!("commands-select-tab-1"), N, &["Ctrl+1"], false)),
+    inputs(c("nav:tab2", msg!("commands-select-tab-2"), N, &["Ctrl+2"], false)),
+    inputs(c("nav:tab3", msg!("commands-select-tab-3"), N, &["Ctrl+3"], false)),
+    inputs(c("nav:tab4", msg!("commands-select-tab-4"), N, &["Ctrl+4"], false)),
+    inputs(c("nav:tab5", msg!("commands-select-tab-5"), N, &["Ctrl+5"], false)),
+    inputs(c("nav:tab6", msg!("commands-select-tab-6"), N, &["Ctrl+6"], false)),
+    inputs(c("nav:tab7", msg!("commands-select-tab-7"), N, &["Ctrl+7"], false)),
+    inputs(c("nav:tab8", msg!("commands-select-tab-8"), N, &["Ctrl+8"], false)),
+    inputs(c("nav:tab9", msg!("commands-select-tab-9"), N, &["Ctrl+9"], false)),
+    c("nav:openRepo", msg!("commands-open-repo"), N, &["Ctrl+O"], false),
+    picker(c("nav:openRepoPalette", msg!("commands-search-for-a-repository-to-open"), N, &["Ctrl+Shift+O"], false), Picker::OpenRepo),
+    c("nav:clone", msg!("commands-clone-repo"), N, &["Ctrl+N"], false),
+    words(c("nav:init", msg!("commands-init-repo"), N, &["Ctrl+I"], false), msg!("commands-initialize-create")),
+    picker(c("nav:workspaces", msg!("commands-open-workspaces"), N, &[], false), Picker::Workspace),
+    words(c("nav:workspaceManager", msg!("commands-manage-workspaces"), N, &[], false), msg!("commands-workspace-group-repositories-create-delete-expor")),
+    words(c("nav:repoManagement", msg!("commands-open-repo-management"), N, &["Ctrl+Alt+O"], false), msg!("commands-repositories-favorites-recent-fetch-all-pull")),
+    c("nav:favorite1", msg!("commands-open-favorite-repo-1"), N, &[], false),
+    c("nav:favorite2", msg!("commands-open-favorite-repo-2"), N, &[], false),
+    c("nav:favorite3", msg!("commands-open-favorite-repo-3"), N, &[], false),
+    c("nav:favorite4", msg!("commands-open-favorite-repo-4"), N, &[], false),
+    c("nav:favorite5", msg!("commands-open-favorite-repo-5"), N, &[], false),
+    c("nav:favorite6", msg!("commands-open-favorite-repo-6"), N, &[], false),
+    c("nav:favorite7", msg!("commands-open-favorite-repo-7"), N, &[], false),
+    c("nav:favorite8", msg!("commands-open-favorite-repo-8"), N, &[], false),
+    c("nav:favorite9", msg!("commands-open-favorite-repo-9"), N, &[], false),
+    inputs(c("palette:toggle", msg!("commands-toggle-command-palette"), P, &["Ctrl+Shift+P"], false)),
+    c("ui:leftPanel", msg!("commands-toggle-left-panel"), U, &["Ctrl+J"], false),
+    c("ui:detailPanel", msg!("commands-toggle-commit-details-panel"), U, &["Ctrl+K"], false),
+    mac(words(inputs(c("ui:terminalPanel", msg!("commands-toggle-terminal-panel"), U, &["Ctrl+`"], false)), msg!("commands-in-app-terminal-command-line-console")), &["Ctrl+`"]),
+    mac(inputs(c("term:new", msg!("commands-new-terminal-tab"), U, &["Ctrl+Shift+N"], false)), &["Meta+Alt+N"]),
+    mac(inputs(c("term:close", msg!("commands-close-terminal-tab"), U, &["Ctrl+Shift+W"], false)), &["Meta+Alt+W"]),
+    mac(inputs(c("term:next", msg!("commands-next-terminal-tab"), U, &["Ctrl+PageDown"], false)), &["Meta+Alt+ArrowRight"]),
+    mac(inputs(c("term:prev", msg!("commands-previous-terminal-tab"), U, &["Ctrl+PageUp"], false)), &["Meta+Alt+ArrowLeft"]),
+    mac(inputs(c("term:tab1", msg!("commands-select-terminal-tab-1"), U, &["Ctrl+Shift+1"], false)), &["Meta+Alt+1"]),
+    mac(inputs(c("term:tab2", msg!("commands-select-terminal-tab-2"), U, &["Ctrl+Shift+2"], false)), &["Meta+Alt+2"]),
+    mac(inputs(c("term:tab3", msg!("commands-select-terminal-tab-3"), U, &["Ctrl+Shift+3"], false)), &["Meta+Alt+3"]),
+    mac(inputs(c("term:tab4", msg!("commands-select-terminal-tab-4"), U, &["Ctrl+Shift+4"], false)), &["Meta+Alt+4"]),
+    mac(inputs(c("term:tab5", msg!("commands-select-terminal-tab-5"), U, &["Ctrl+Shift+5"], false)), &["Meta+Alt+5"]),
+    mac(inputs(c("term:tab6", msg!("commands-select-terminal-tab-6"), U, &["Ctrl+Shift+6"], false)), &["Meta+Alt+6"]),
+    mac(inputs(c("term:tab7", msg!("commands-select-terminal-tab-7"), U, &["Ctrl+Shift+7"], false)), &["Meta+Alt+7"]),
+    mac(inputs(c("term:tab8", msg!("commands-select-terminal-tab-8"), U, &["Ctrl+Shift+8"], false)), &["Meta+Alt+8"]),
+    mac(inputs(c("term:tab9", msg!("commands-select-terminal-tab-9"), U, &["Ctrl+Shift+9"], false)), &["Meta+Alt+9"]),
+    inputs(c("ui:zoomIn", msg!("commands-increase-zoom"), U, &["Ctrl+="], false)),
+    inputs(c("ui:zoomOut", msg!("commands-decrease-zoom"), U, &["Ctrl+-"], false)),
+    inputs(c("ui:zoomReset", msg!("commands-reset-zoom"), U, &["Ctrl+0"], false)),
+    c("ui:toolbarLabels", msg!("commands-toggle-toolbar-labels"), U, &[], false),
+    c("ui:menusInTitleBar", msg!("commands-toggle-menus-in-title-bar"), U, &[], false),
+    picker(c("ui:theme", msg!("commands-switch-theme"), U, &[], false), Picker::Theme),
+    picker(c("ui:profile", msg!("commands-switch-to-profile"), U, &[], false), Picker::Profile),
+    c("ui:shortcuts", msg!("commands-keyboard-shortcuts"), U, &["Ctrl+/"], false),
+    words(c("ui:settings", msg!("commands-settings"), U, &["Ctrl+,"], false), msg!("commands-preferences-options")),
+    words(c("ui:activityLog", msg!("commands-activity-log"), U, &[], false), msg!("commands-logs")),
+    inputs(c("ui:filterLeft", msg!("commands-filter-the-left-panel"), U, &["Ctrl+Alt+F"], false)),
+    inputs(c("ui:fullscreen", msg!("commands-toggle-full-screen"), U, &["F11"], false)),
 ];
+
+/// What the palette searches besides a command's name: its group and keywords, and in another
+/// language also its English name and keywords, as English guides and habits call it.
+fn search_words(cmd: &Command) -> String {
+    let mut words = format!("{} {}", cmd.group.title(), gitcraft_l10n::text(cmd.keywords));
+    if gitcraft_l10n::language() != gitcraft_l10n::Language::English {
+        words = format!("{words} {} {}", gitcraft_l10n::english(cmd.label), gitcraft_l10n::english(cmd.keywords));
+    }
+    words
+}
 
 pub fn command(id: &str) -> Option<&'static Command> {
     COMMANDS.iter().find(|c| c.id == id)
@@ -207,9 +217,9 @@ enum ShortcutScope {
 impl ShortcutScope {
     fn label(self) -> &'static str {
         match self {
-            Self::Global => "Global",
-            Self::Repository => "Repository",
-            Self::Terminal => "Terminal",
+            Self::Global => tr!("commands-global"),
+            Self::Repository => tr!("commands-repository"),
+            Self::Terminal => tr!("commands-terminal"),
         }
     }
 }
@@ -325,7 +335,7 @@ impl App {
         let tab = self.active;
         let repo_tab = self.active_tab().and_then(|t| t.path()).is_some();
         if cmd.repo && !repo_tab {
-            return self.toast(false, "Open a repository first");
+            return self.toast(false, tr!("commands-open-a-repository-first"));
         }
         if let Some(p) = cmd.picker {
             return self.open_palette(p);
@@ -374,12 +384,12 @@ impl App {
                     return self.act(tab, Action::ExternalMerge { file, tool });
                 }
                 match r.ui.diff.clone() {
-                    None => self.toast(false, "Open a file's changes first"),
+                    None => self.toast(false, tr!("commands-open-a-files-changes-first")),
                     Some(d) if matches!(d.source, gitcraft_core::git::DiffSource::Staged | gitcraft_core::git::DiffSource::Unstaged) => {
                         let tool = self.settings.string("diffTool", "");
                         self.act(tab, Action::ExternalDiff { file: d.file, staged: d.source == gitcraft_core::git::DiffSource::Staged, tool })
                     }
-                    Some(_) => self.toast(false, "External comparison of saved commits, ranges and stashes is not available. Use the in-app diff for this selection."),
+                    Some(_) => self.toast(false, tr!("commands-external-comparison-of-saved-commits-ranges")),
                 }
             }
             "repo:gitflow" => self.init_gitflow(tab),
@@ -453,7 +463,7 @@ impl App {
                     let favorites: Vec<String> = self.settings.get("favorites").unwrap_or_default();
                     match favorites.get(n - 1) {
                         Some(path) => self.open_repo(&path.clone()),
-                        None => self.toast(false, format!("There is no favorite repository {n}.")),
+                        None => self.toast(false, tr!("commands-there-is-no-favorite-repository", number = n)),
                     }
                 }
             }
@@ -571,7 +581,7 @@ impl App {
         match pal.mode {
             Picker::Root => {
                 for cmd in COMMANDS.iter().filter(|c| !c.repo || path.is_some()) {
-                    let hint = format!("{} {}", cmd.group.title(), cmd.keywords);
+                    let hint = search_words(cmd);
                     let action = match cmd.picker {
                         Some(p) => PaletteAction::Picker(p),
                         None => PaletteAction::Command(cmd.id),
@@ -584,7 +594,7 @@ impl App {
                     let preferred = self.settings.string("externalEditor", "vscode");
                     for tool in installed_editors().iter().copied().filter(|t| *t != preferred) {
                         let name = super::external_tools::editor_name(tool);
-                        items.push((format!("open-in:{tool}"), format!("Open Repo in {name}"), format!("{} editor ide", Group::Repo.title()), String::new(), PaletteAction::OpenIn(tool)));
+                        items.push((format!("open-in:{tool}"), tr!("commands-open-repo-in", name = name), tr!("commands-editor-ide", group = Group::Repo.title()), String::new(), PaletteAction::OpenIn(tool)));
                     }
                 }
             }
@@ -603,7 +613,7 @@ impl App {
                 if let Some(v) = self.repo(tab).and_then(|r| r.view.as_ref()) {
                     for r in v.data.refs.iter().filter(|r| r.kind != gitcraft_core::git::RefKind::Tag && !(r.kind == gitcraft_core::git::RefKind::Local && Some(&r.name) == v.data.head_branch.as_ref())) {
                         let remote = r.kind == gitcraft_core::git::RefKind::Remote;
-                        items.push((r.full.clone(), r.name.clone(), if remote { "remote branch".into() } else { "local branch".into() }, String::new(), PaletteAction::Checkout(r.name.clone(), remote)));
+                        items.push((r.full.clone(), r.name.clone(), if remote { tr!("commands-remote-branch").into() } else { tr!("commands-local-branch").into() }, String::new(), PaletteAction::Checkout(r.name.clone(), remote)));
                     }
                 }
             }
@@ -622,9 +632,9 @@ impl App {
                             _ => continue,
                         };
                         let hint = match reference.kind {
-                            RefKind::Local => "local branch",
-                            RefKind::Remote => "remote branch",
-                            RefKind::Tag => "tag",
+                            RefKind::Local => tr!("commands-local-branch"),
+                            RefKind::Remote => tr!("commands-remote-branch"),
+                            RefKind::Tag => tr!("commands-tag"),
                         };
                         items.push((reference.full.clone(), reference.name.clone(), hint.into(), String::new(), action));
                     }
@@ -639,21 +649,21 @@ impl App {
             Picker::Theme => {
                 let current = self.settings.theme();
                 for t in super::theme::Theme::ALL {
-                    items.push((t.id().into(), t.label().into(), if current == t.id() { "current".into() } else { String::new() }, String::new(), PaletteAction::Theme(t.id())));
+                    items.push((t.id().into(), t.label().into(), if current == t.id() { tr!("commands-current-choice").into() } else { String::new() }, String::new(), PaletteAction::Theme(t.id())));
                 }
             }
             Picker::Profile => {
                 let active = self.settings.active_profile_index();
                 for (i, name) in self.settings.profile_names().into_iter().enumerate() {
-                    items.push((format!("p{i}"), name, if i == active { "current".into() } else { String::new() }, String::new(), PaletteAction::Profile(i)));
+                    items.push((format!("p{i}"), name, if i == active { tr!("commands-current-choice").into() } else { String::new() }, String::new(), PaletteAction::Profile(i)));
                 }
             }
             Picker::Workspace => {
                 let ws: Vec<serde_json::Value> = self.settings.get("workspaces").unwrap_or_default();
                 for (i, w) in ws.iter().enumerate() {
-                    let name = w["name"].as_str().unwrap_or("Workspace").to_owned();
+                    let name = w["name"].as_str().unwrap_or(tr!("commands-workspace")).to_owned();
                     let n = w["repos"].as_array().map_or(0, Vec::len);
-                    items.push((format!("w{i}"), name, format!("{n} repositories"), String::new(), PaletteAction::Workspace(i)));
+                    items.push((format!("w{i}"), name, tr!("commands-workspace-repositories", count = n), String::new(), PaletteAction::Workspace(i)));
                 }
             }
         }
@@ -677,8 +687,8 @@ impl App {
                 use gitcraft_core::git::RefKind;
                 let (group, action, priority) = match reference.kind {
                     RefKind::Tag => ("", PaletteAction::Reveal(reference.sha.clone()), 4_000),
-                    RefKind::Local => ("Local", PaletteAction::Checkout(reference.name.clone(), false), 6_000),
-                    RefKind::Remote => ("Remote", PaletteAction::Checkout(reference.name.clone(), true), 6_000),
+                    RefKind::Local => (tr!("commands-local"), PaletteAction::Checkout(reference.name.clone(), false), 6_000),
+                    RefKind::Remote => (tr!("commands-remote"), PaletteAction::Checkout(reference.name.clone(), true), 6_000),
                 };
                 scored.push((priority + fuzzy(&q, &reference.name), items.len()));
                 items.push((reference.full.clone(), reference.name.clone(), group.into(), String::new(), action));
@@ -699,9 +709,9 @@ impl App {
         scored.truncate(200);
         let shown: Vec<usize> = scored.into_iter().map(|(_, i)| i).collect();
         let group = |i: usize| match &items[i].4 {
-            PaletteAction::Checkout(..) => "Branches",
-            PaletteAction::Reveal(..) => "Tags",
-            PaletteAction::History(..) => "Files",
+            PaletteAction::Checkout(..) => tr!("commands-branches"),
+            PaletteAction::Reveal(..) => tr!("commands-tags"),
+            PaletteAction::History(..) => tr!("commands-files"),
             _ => "",
         };
         let headings = if fallback && !shown.is_empty() {
@@ -711,16 +721,16 @@ impl App {
         };
         pal.selected = pal.selected.min(shown.len().saturating_sub(1));
         let placeholder = match pal.mode {
-            Picker::Root => "Search for commands and actions (e.g., Open Repo)",
-            Picker::OpenRepo => "Search for a repository to open",
-            Picker::Checkout => "Search for a branch to checkout",
-            Picker::BranchSource => "Choose the source branch",
-            Picker::BranchTarget => "Choose the target branch or tag",
-            Picker::History => "Search for a file to view its history / blame",
-            Picker::Blame => "Search for a file to view who did what (i.e. its blame)",
-            Picker::Theme => "Search for a theme to switch to",
-            Picker::Profile => "Search for a profile to switch to",
-            Picker::Workspace => "Search for a workspace to open",
+            Picker::Root => tr!("commands-search-for-commands-and-actions-e"),
+            Picker::OpenRepo => tr!("commands-search-for-a-repository-to-open"),
+            Picker::Checkout => tr!("commands-search-for-a-branch-to-checkout"),
+            Picker::BranchSource => tr!("commands-choose-the-source-branch"),
+            Picker::BranchTarget => tr!("commands-choose-the-target-branch-or-tag"),
+            Picker::History => tr!("commands-search-for-a-file-to-view"),
+            Picker::Blame => tr!("commands-search-for-a-file-to-view-2"),
+            Picker::Theme => tr!("commands-search-for-a-theme-to-switch"),
+            Picker::Profile => tr!("commands-search-for-a-profile-to-switch"),
+            Picker::Workspace => tr!("commands-search-for-a-workspace-to-open"),
         };
         let screen = ctx.content_rect();
         let width = 560.0_f32.min(screen.width() * 0.9);
@@ -783,12 +793,12 @@ impl App {
                     if (matches!(pal.mode, Picker::History | Picker::Blame) || fallback && shown.is_empty()) && self.palette_files.is_none() {
                         ui.horizontal(|ui| {
                             ui.add_space(12.0);
-                            ui.label(egui::RichText::new("Loading files…").size(12.0).color(c.fg3));
+                            ui.label(egui::RichText::new(tr!("commands-loading-files")).size(12.0).color(c.fg3));
                         });
                     } else if shown.is_empty() {
                         ui.horizontal(|ui| {
                             ui.add_space(12.0);
-                            ui.label(egui::RichText::new("No matches").size(12.5).color(c.fg3));
+                            ui.label(egui::RichText::new(tr!("commands-no-matches")).size(12.5).color(c.fg3));
                         });
                     }
                     for (row, &i) in shown.iter().enumerate() {
@@ -889,9 +899,9 @@ impl App {
     /// A command's name as the menu shows it: the editor command names the editor chosen in Preferences.
     fn command_label(&self, cmd: &Command) -> String {
         if cmd.id == "repo:openInEditor" {
-            format!("Open Repo in {}", super::external_tools::editor_name(&self.settings.string("externalEditor", "vscode")))
+            tr!("commands-open-repo-in", name = super::external_tools::editor_name(&self.settings.string("externalEditor", "vscode")))
         } else {
-            cmd.label.to_owned()
+            gitcraft_l10n::text(cmd.label).to_owned()
         }
     }
 
@@ -942,7 +952,7 @@ impl App {
                 ui.set_width(width);
                 ui.spacing_mut().item_spacing = Vec2::ZERO;
                 let (head, _) = ui.allocate_exact_size(vec2(width, 40.0), Sense::hover());
-                ui.painter().text(pos2(head.left() + 16.0, head.center().y), Align2::LEFT_CENTER, "Keyboard Shortcuts", super::fonts::semibold(14.0), c.white(1.0));
+                ui.painter().text(pos2(head.left() + 16.0, head.center().y), Align2::LEFT_CENTER, tr!("commands-keyboard-shortcuts"), super::fonts::semibold(14.0), c.white(1.0));
                 ui.painter().line_segment([head.left_bottom(), head.right_bottom()], Stroke::new(1.0, c.line));
                 let x = Rect::from_center_size(pos2(head.right() - 24.0, head.center().y), Vec2::splat(22.0));
                 let xr = ui.interact(x, ui.scope_id().with("close"), Sense::click());
@@ -952,7 +962,7 @@ impl App {
                 }
                 egui::Frame::new().inner_margin(egui::Margin::same(16)).show(ui, |ui| {
                     let w = ui.available_width();
-                    let r = widgets::field(ui, &mut s.filter, &format!("Filter shortcuts ({} + F)", super::menu::MOD), w, 32.0, 13.0);
+                    let r = widgets::field(ui, &mut s.filter, &tr!("commands-filter-shortcuts-f", menu = super::menu::MOD), w, 32.0, 13.0);
                     if s.first {
                         r.request_focus();
                         s.first = false;
@@ -988,18 +998,18 @@ impl App {
                                 let reset_r = Rect::from_min_size(pos2(row.right() - 40.0, row.top()), vec2(40.0, 30.0));
                                 if is_custom {
                                     let rr = ui.interact(reset_r, ui.scope_id().with(("reset", cmd.id)), Sense::click());
-                                    rr.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Preview default for {}", self.command_label(cmd))));
-                                    ui.painter().text(reset_r.center(), Align2::CENTER_CENTER, "Reset", FontId::proportional(11.0), c.link);
+                                    rr.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("commands-preview-default-for", command = self.command_label(cmd))));
+                                    ui.painter().text(reset_r.center(), Align2::CENTER_CENTER, tr!("commands-reset"), FontId::proportional(11.0), c.link);
                                     if rr.clicked() {
                                         s.resetting = Some(cmd.id);
                                         s.recording = None;
                                     }
                                 }
                                 let rec = s.recording.as_deref() == Some(cmd.id);
-                                let text = if rec { "Press keys…".to_owned() } else if keys.is_empty() { "—".into() } else { label(&keys) };
+                                let text = if rec { tr!("commands-press-keys").to_owned() } else if keys.is_empty() { "—".into() } else { label(&keys) };
                                 let tw = ui.painter().layout_no_wrap(text.clone(), FontId::monospace(11.5), c.fg).size().x.max(78.0) + 12.0;
                                 let kr = Rect::from_min_size(pos2(reset_r.left() - 8.0 - tw, row.center().y - 10.0), vec2(tw, 20.0));
-                                let kresp = ui.interact(kr, ui.scope_id().with(("keys", cmd.id)), Sense::click()).tip("Click, then press the new keys (Esc cancels, Backspace removes)");
+                                let kresp = ui.interact(kr, ui.scope_id().with(("keys", cmd.id)), Sense::click()).tip(tr!("commands-click-then-press-the-new-keys"));
                                 kresp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{} · {text}", self.command_label(cmd))));
                                 ui.painter().rect(kr, CornerRadius::same(3), if rec { ACCENT.gamma_multiply(0.2) } else { c.white(0.08) }, Stroke::new(1.0, if rec { ACCENT } else if kresp.hovered() { c.white(0.3) } else { c.white(0.1) }), StrokeKind::Inside);
                                 ui.painter().text(kr.center(), Align2::CENTER_CENTER, text, FontId::monospace(11.5), if rec { c.white(1.0) } else { c.fg });
@@ -1007,19 +1017,19 @@ impl App {
                                     record = Some(cmd.id);
                                 }
                                 let scope_caption = if clashes.is_empty() { scope.label() }
-                                    else if clashes.iter().any(|other| shortcut_scope(other) == scope) { "Same-scope conflict" }
-                                    else { "Context overlap" };
+                                    else if clashes.iter().any(|other| shortcut_scope(other) == scope) { tr!("commands-same-scope-conflict") }
+                                    else { tr!("commands-context-overlap") };
                                 let use_hint = match scope {
-                                    ShortcutScope::Global if cmd.in_inputs => "Available throughout GitCraft, including its text fields.",
-                                    ShortcutScope::Global => "Available throughout GitCraft when a text field does not have focus.",
-                                    ShortcutScope::Repository => "Requires an open repository. Editor shortcuts take priority when their panel handles the key.",
-                                    ShortcutScope::Terminal => "Controls the built-in terminal for the active repository.",
+                                    ShortcutScope::Global if cmd.in_inputs => tr!("commands-available-throughout-gitcraft-including-its-text"),
+                                    ShortcutScope::Global => tr!("commands-available-throughout-gitcraft-when-a-text"),
+                                    ShortcutScope::Repository => tr!("commands-requires-an-open-repository-editor-shortcuts"),
+                                    ShortcutScope::Terminal => tr!("commands-controls-the-built-in-terminal-for"),
                                 };
                                 let tip = if clashes.is_empty() {
                                     use_hint.to_owned()
                                 } else {
                                     let others = clashes.iter().map(|other| format!("{} · {}", self.command_label(other), shortcut_scope(other).label())).collect::<Vec<_>>().join("\n");
-                                    format!("{}\n{use_hint}\n\nAlso assigned to\n{others}", scope.label())
+                                    tr!("commands-also-assigned-to", scope = scope.label(), hint = use_hint, others = others)
                                 };
                                 let scope_caption = if kr.left() - row.left() < 205.0 {
                                     if clashes.is_empty() { "" } else { "!" }
@@ -1035,42 +1045,42 @@ impl App {
                                 ui.painter().galley(pos2(row.left(), row.center().y - command_text.size().y / 2.0), command_text, c.fg);
                                 if s.resetting == Some(cmd.id) {
                                     let defaults = default_bindings(cmd);
-                                    let default_label = if defaults.is_empty() { "No shortcut".into() }
+                                    let default_label = if defaults.is_empty() { tr!("commands-no-shortcut").into() }
                                         else { defaults.iter().map(|key| label(key)).collect::<Vec<_>>().join(" or ") };
                                     let overlaps: Vec<_> = COMMANDS.iter().filter(|other| other.id != cmd.id && defaults.iter().any(|key| {
                                         bound[other.id].iter().any(|assigned| key.eq_ignore_ascii_case(assigned))
                                     })).map(|other| format!("{} · {}", self.command_label(other), shortcut_scope(other).label())).collect();
                                     ui.add_space(4.0);
                                     ui.horizontal_wrapped(|ui| {
-                                        ui.label(format!("Default · {default_label}"));
-                                        if widgets::small(ui, Kind::Primary, "Restore Default").clicked() {
+                                        ui.label(tr!("commands-default", shortcut = default_label));
+                                        if widgets::small(ui, Kind::Primary, tr!("commands-restore-default")).clicked() {
                                             reset = Some(cmd.id);
                                             s.resetting = None;
                                         }
-                                        if widgets::small(ui, Kind::Default, "Cancel").clicked() {
+                                        if widgets::small(ui, Kind::Default, tr!("commands-cancel")).clicked() {
                                             s.resetting = None;
                                         }
                                     });
                                     if !overlaps.is_empty() {
-                                        ui.add(egui::Label::new(egui::RichText::new(format!("Default also assigned to {}", overlaps.join(", "))).size(11.5).color(WARN)).wrap());
+                                        ui.add(egui::Label::new(egui::RichText::new(tr!("commands-default-also-assigned-to", overlaps = overlaps.join(", "))).size(11.5).color(WARN)).wrap());
                                     }
                                     ui.add_space(5.0);
                                 }
                             }
                             ui.add_space(12.0);
                         }
-                        ui.label(egui::RichText::new("Built-in").strong());
+                        ui.label(egui::RichText::new(tr!("commands-built-in")).strong());
                         for (keys, action) in [
-                            ("↑ / ↓ or J / K", "Select a graph row"),
-                            ("Home / End", "Select the first or last loaded graph row"),
-                            ("Esc", "Clear the graph selection or close the active view"),
-                            ("S / U", "Stage or unstage the file in the diff"),
-                            (if cfg!(target_os = "macos") { "⌘ S" } else { "Ctrl+S" }, "Save file edits"),
-                            (if cfg!(target_os = "macos") { "⌘ Enter" } else { "Ctrl+Enter" }, "Commit from the summary or description"),
+                            (tr!("commands-arrow-keys-or-j-k"), tr!("commands-select-a-graph-row")),
+                            (tr!("commands-home-end-keys"), tr!("commands-select-the-first-or-last-graph-row")),
+                            ("Esc", tr!("commands-clear-the-graph-selection-or-close")),
+                            ("S / U", tr!("commands-stage-or-unstage-the-file-in")),
+                            (if cfg!(target_os = "macos") { "⌘ S" } else { "Ctrl+S" }, tr!("commands-save-file-edits")),
+                            (if cfg!(target_os = "macos") { "⌘ Enter" } else { "Ctrl+Enter" }, tr!("commands-commit-from-the-summary-or-description")),
                         ] {
                             ui.label(format!("{keys}   {action}"));
                         }
-                        ui.add(egui::Label::new(egui::RichText::new("Custom shortcuts need Ctrl, Alt, or the platform modifier (or an F key).").size(12.0).color(c.fg3)).wrap());
+                        ui.add(egui::Label::new(egui::RichText::new(tr!("commands-custom-shortcuts-need-ctrl-alt-or")).size(12.0).color(c.fg3)).wrap());
                     });
                 });
             });

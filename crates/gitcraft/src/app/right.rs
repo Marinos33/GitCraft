@@ -49,12 +49,12 @@ impl CommitTree {
                     }
                 }
                 if rows.len() == start {
-                    rows.push((depth, CommitTreeRow::Note(if search.is_empty() { "This folder is empty." } else { "No matching files." })));
+                    rows.push((depth, CommitTreeRow::Note(if search.is_empty() { tr!("panels-this-folder-is-empty") } else { tr!("panels-no-matching-files") })));
                 }
             }
             Some(Loaded::Failed(error)) => rows.push((depth, CommitTreeRow::Failed { folder: folder.to_owned(), error })),
             state => {
-                rows.push((depth, CommitTreeRow::Note("Loading files…")));
+                rows.push((depth, CommitTreeRow::Note(tr!("panels-loading-files"))));
                 if state.is_none() {
                     missing.push(folder.to_owned());
                 }
@@ -113,19 +113,19 @@ impl StashScope {
 
     fn label(self) -> &'static str {
         match self {
-            Self::All => "All changes",
-            Self::Tracked => "Tracked changes only",
-            Self::KeepStaged => "Keep staged changes",
-            Self::Untracked => "Untracked files only",
+            Self::All => tr!("panels-all-changes"),
+            Self::Tracked => tr!("panels-tracked-changes-only"),
+            Self::KeepStaged => tr!("panels-keep-staged-changes"),
+            Self::Untracked => tr!("panels-untracked-files-only"),
         }
     }
 
     fn hint(self) -> &'static str {
         match self {
-            Self::All => "Include staged, unstaged, and untracked files.",
-            Self::Tracked => "New untracked files stay in the working folder.",
-            Self::KeepStaged => "Stash changes and new files while keeping staged changes in place.",
-            Self::Untracked => "Leave tracked edits and the index in place.",
+            Self::All => tr!("panels-include-staged-unstaged-and-untracked-files"),
+            Self::Tracked => tr!("panels-new-untracked-files-stay-in-the"),
+            Self::KeepStaged => tr!("panels-stash-changes-and-new-files-while"),
+            Self::Untracked => tr!("panels-leave-tracked-edits-and-the-index"),
         }
     }
 
@@ -164,11 +164,11 @@ fn discard_summary(status: &WorkStatus) -> String {
     let unstaged = status.unstaged.len() - untracked;
     let (total, ..) = working_changes(status);
     let overlap = if total < staged + unstaged + untracked {
-        "\nA file with staged and unstaged changes appears in both counts."
+        tr!("panels-a-file-with-staged-and-unstaged")
     } else {
         ""
     };
-    format!("{total} file{} affected\n\nStaged  {staged}\nUnstaged  {unstaged}\nUntracked  {untracked}{overlap}\n\nUse Undo or the discard backup in Actions to recover the files.", if total == 1 { "" } else { "s" })
+    tr!("panels-discard-summary", count = total, staged = staged, unstaged = unstaged, untracked = untracked, overlap = overlap)
 }
 
 fn file_matches(file: &FileChange, search: &str) -> bool {
@@ -192,10 +192,10 @@ fn stash_recovery_panel(ui: &mut Ui, recovery: &StashRecovery, view: &gitcraft_c
     let (unresolved, staged, unstaged) = stash_recovery_counts(recovery, &view.data.status);
     let stash = recovery.stash_sha.as_ref().and_then(|sha| view.data.stashes.iter().find(|stash| &stash.sha == sha));
     let (title, instruction) = match recovery.kind {
-        StashRecoveryKind::Pop => ("Stash pop stopped on conflicts", "Resolve the files to keep the reapplied changes."),
-        StashRecoveryKind::Apply => ("Stash apply stopped on conflicts", "Resolve the files to keep the reapplied changes."),
-        StashRecoveryKind::Branch => ("Stash branch stopped on conflicts", "Resolve the files on the new branch."),
-        StashRecoveryKind::Pull => ("Pull completed with autostash conflicts", "The upstream changes are on the branch. Resolve the local changes that Git reapplied."),
+        StashRecoveryKind::Pop => (tr!("panels-stash-pop-stopped-on-conflicts"), tr!("panels-resolve-the-files-to-keep-the")),
+        StashRecoveryKind::Apply => (tr!("panels-stash-apply-stopped-on-conflicts"), tr!("panels-resolve-the-files-to-keep-the")),
+        StashRecoveryKind::Branch => (tr!("panels-stash-branch-stopped-on-conflicts"), tr!("panels-resolve-the-files-on-the-new")),
+        StashRecoveryKind::Pull => (tr!("panels-pull-completed-with-autostash-conflicts"), tr!("panels-the-upstream-changes-are-on-the")),
     };
     let other_conflicts = view.data.status.unstaged.iter().any(|file| file.status == 'U' && !recovery.paths.contains(&file.path));
     let tone = if unresolved > 0 || other_conflicts { MODIFIED } else { GOOD };
@@ -205,28 +205,28 @@ fn stash_recovery_panel(ui: &mut Ui, recovery: &StashRecovery, view: &gitcraft_c
         .corner_radius(CornerRadius::same(4)).outer_margin(egui::Margin::symmetric(8, 4))
         .inner_margin(egui::Margin::symmetric(9, 7)).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
-            ui.label(egui::RichText::new(if unresolved > 0 { title } else if other_conflicts { "Other conflicts remain" } else { "Stash conflicts resolved" }).strong().color(c.fg));
+            ui.label(egui::RichText::new(if unresolved > 0 { title } else if other_conflicts { tr!("panels-other-conflicts-remain") } else { tr!("panels-stash-conflicts-resolved") }).strong().color(c.fg));
             let paths = recovery.paths.len();
-            let scope = if recovery.stash_paths.is_empty() { "Conflict paths" } else { "Stash paths" };
-            ui.label(egui::RichText::new(format!("{scope} · {unresolved} unresolved · {staged} staged · {unstaged} unstaged")).size(12.0).color(c.fg2));
+            let scope = if recovery.stash_paths.is_empty() { "conflict" } else { "stash" };
+            ui.label(egui::RichText::new(tr!("panels-recovery-summary", scope = scope, unresolved = unresolved, staged = staged, unstaged = unstaged)).size(12.0).color(c.fg2));
             if let Some(stash) = stash {
                 let sha: String = stash.sha.chars().take(7).collect();
-                ui.add(egui::Label::new(egui::RichText::new(format!("Retained stash · {sha} · {}", stash.display_message())).size(12.0).color(c.fg)).truncate())
+                ui.add(egui::Label::new(egui::RichText::new(tr!("panels-retained-stash", sha = sha, message = stash.display_message())).size(12.0).color(c.fg)).truncate())
                     .tip(stash.display_message());
             } else if recovery.stash_sha.is_none() {
-                ui.label(egui::RichText::new("Check Stashes for the copy Git saved after the conflict.").size(12.0).color(c.fg2));
+                ui.label(egui::RichText::new(tr!("panels-check-stashes-for-the-copy-git")).size(12.0).color(c.fg2));
             } else {
-                ui.label(egui::RichText::new("The original stash is absent from the current stash list.").size(12.0).color(c.fg2));
+                ui.label(egui::RichText::new(tr!("panels-the-original-stash-is-absent-from")).size(12.0).color(c.fg2));
             }
             ui.label(egui::RichText::new(if unresolved > 0 { instruction.to_owned() } else {
-                format!("Review {paths} resolved {} and any other reapplied changes before committing or deleting the stash.", if paths == 1 { "path" } else { "paths" })
+                tr!("panels-review-resolved-stash-paths", count = paths)
             }).size(12.0).color(c.fg2));
             ui.horizontal_wrapped(|ui| {
                 if stash.is_some() {
-                    review = widgets::small(ui, Kind::Default, "Review Stash").clicked();
+                    review = widgets::small(ui, Kind::Default, tr!("panels-review-stash")).clicked();
                 }
                 if unresolved == 0 {
-                    dismiss = widgets::small(ui, Kind::Default, "Dismiss").clicked();
+                    dismiss = widgets::small(ui, Kind::Default, tr!("panels-dismiss")).clicked();
                 }
             });
         });
@@ -377,7 +377,7 @@ impl App {
             }
             if partial && right - x > 55.0 {
                 let font = FontId::proportional(10.5);
-                let label = ui.painter().layout_no_wrap("Partially staged".into(), font, c.fg2);
+                let label = ui.painter().layout_no_wrap(tr!("panels-partially-staged").into(), font, c.fg2);
                 let width = label.size().x;
                 if right - x - width > 88.0 {
                     let badge = Rect::from_center_size(pos2(right - width / 2.0 - 5.0, rect.center().y), vec2(width + 10.0, 16.0));
@@ -397,8 +397,8 @@ impl App {
                 None => f.path.clone(),
             };
             if partial {
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{} (partially staged)", f.path)));
-                tip.push_str("\nPartially staged · This file has staged and unstaged changes.");
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("panels-partially-staged-2", path = f.path)));
+                tip.push_str(tr!("panels-partially-staged-this-file-has-staged"));
             }
             let resp = resp.tip(tip);
             if resp.clicked() && !button_hit {
@@ -426,7 +426,7 @@ impl App {
             let any_open = all_dirs.iter().any(|d| !closed.contains(d));
             ui.horizontal(|ui| {
                 ui.add_space(12.0);
-                let resp = ui.add(egui::Label::new(egui::RichText::new(if any_open { "Collapse All" } else { "Expand All" }).size(11.5).color(c.fg2)).sense(Sense::click()));
+                let resp = ui.add(egui::Label::new(egui::RichText::new(if any_open { tr!("panels-collapse-all") } else { tr!("panels-expand-all") }).size(11.5).color(c.fg2)).sense(Sense::click()));
                 if resp.clicked() {
                     if any_open {
                         closed.extend(all_dirs.iter().cloned());
@@ -501,29 +501,29 @@ impl App {
             let w = ui.available_width();
             let (bar, _) = ui.allocate_exact_size(vec2(w, 36.0), Sense::hover());
             ui.painter().rect_filled(bar, CornerRadius::ZERO, ACCENT.gamma_multiply(0.4));
-            let text = format!("{total} file change{} in working directory", if total == 1 { "" } else { "s" });
+            let text = tr!("panels-file-changes-in-working-directory", count = total);
             let bw = 100.0;
             let g = widgets::fit(ui, &text, FontId::proportional(12.0), c.white(1.0), (w - bw - 28.0).max(0.0));
             let x0 = bar.center().x - (g.size().x + 8.0 + bw) / 2.0;
             ui.painter().galley(pos2(x0, bar.center().y - g.size().y / 2.0), g.clone(), c.white(1.0));
             let br = Rect::from_min_size(pos2(x0 + g.size().x + 8.0, bar.center().y - 10.0), vec2(bw, 20.0));
             let resp = ui.interact(br, ui.scope_id().with("view_changes"), Sense::click()).tip(&text);
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "View Changes"));
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("panels-view-changes")));
             ui.painter().rect(br, CornerRadius::same(2), if resp.hovered() { c.white(0.15) } else { egui::Color32::TRANSPARENT }, Stroke::new(1.0, c.white(0.4)), StrokeKind::Inside);
-            ui.painter().text(br.center(), Align2::CENTER_CENTER, "View Changes", FontId::proportional(12.0), c.white(1.0));
+            ui.painter().text(br.center(), Align2::CENTER_CENTER, tr!("panels-view-changes"), FontId::proportional(12.0), c.white(1.0));
             if resp.clicked() {
                 r.ui.show_working_changes();
             }
         } else if r.ui.can_return_from_working_changes() {
             ui.horizontal(|ui| {
                 ui.add_space(8.0);
-                if widgets::button(ui, Kind::Default, Some(Icon::ArrowLeft), "Back to History", 24.0, true).clicked() {
+                if widgets::button(ui, Kind::Default, Some(Icon::ArrowLeft), tr!("panels-back-to-history"), 24.0, true).clicked() {
                     r.ui.return_from_working_changes();
                 }
             });
         }
         let bottom = self.settings.flag("rightPanelBottom", false);
-        let tip = self.locale().text(if bottom { "Move to right" } else { "Move to bottom" });
+        let tip = if bottom { tr!("panels-move-to-right") } else { tr!("panels-move-to-bottom") };
         let button = Rect::from_min_size(pos2(rect.right() - 30.0, ui.cursor().top() + 3.0), Vec2::splat(22.0));
         let response = ui.interact(button, ui.scope_id().with("move_right_panel"), Sense::click());
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
@@ -589,8 +589,8 @@ impl App {
     }
 
     fn recompose_button(ui: &mut Ui, tab: u64, base: String, count: usize, later: &mut Vec<Later>) {
-        let button = Self::ai_button(ui, "Recompose with AI");
-        button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Recompose with AI"));
+        let button = Self::ai_button(ui, tr!("panels-recompose-with-ai"));
+        button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("panels-recompose-with-ai")));
         if button.clicked() {
             later.push(Box::new(move |app| app.recompose_commits(tab, base, count)));
         }
@@ -605,13 +605,13 @@ impl App {
         let sort = Rect::from_min_size(pos2(rect.left() + 8.0, rect.center().y - 8.0), Vec2::splat(16.0));
         let resp = ui.interact(sort, ui.scope_id().with("sort"), Sense::click());
         icons::paint(ui, sort, Icon::ArrowDownAZ, 16.0, if resp.hovered() { c.white(1.0) } else { c.white(0.75) });
-        if resp.tip(if by_status { "Sorted by status (click to sort by path)" } else { "Sorted by path (click to sort by status)" }).clicked() {
+        if resp.tip(if by_status { tr!("panels-sorted-by-status-click-to-sort") } else { tr!("panels-sorted-by-path-click-to-sort") }).clicked() {
             later.push(Box::new(move |app| app.settings.set("fileSort", if by_status { "path" } else { "status" })));
         }
         let tree = self.settings.string("fileView", "tree") == "tree";
         let sw = Rect::from_center_size(rect.center(), vec2(150.0, 24.0));
         ui.painter().rect_stroke(sw, CornerRadius::same(3), Stroke::new(1.0, c.white(0.1)), StrokeKind::Inside);
-        for (i, (id, icon, label)) in [("path", Icon::List, "Path"), ("tree", Icon::FolderTree, "Tree")].into_iter().enumerate() {
+        for (i, (id, icon, label)) in [("path", Icon::List, tr!("panels-path")), ("tree", Icon::FolderTree, tr!("panels-tree"))].into_iter().enumerate() {
             let pr = Rect::from_min_size(pos2(sw.left() + i as f32 * 75.0, sw.top()), vec2(75.0, 24.0));
             let on = (id == "tree") == tree;
             let resp = ui.interact(pr, ui.scope_id().with(("fileview", id)), Sense::click());
@@ -629,7 +629,7 @@ impl App {
         let Some(view) = self.repo(tab).and_then(|r| r.view.as_ref()) else { return };
         let status = &view.data.status;
         if status.conflicted {
-            self.toast(false, "Resolve the conflicts or abort the operation before discarding changes.");
+            self.toast(false, tr!("panels-resolve-the-conflicts-or-abort-the"));
         } else if !status.staged.is_empty() || !status.unstaged.is_empty() {
             let head = if matches!(view.data.head_sha.len(), 40 | 64) { view.data.head_sha.clone() } else { String::new() };
             let branch = view.data.head_branch.as_ref().map_or_else(String::new, |name| format!("refs/heads/{name}"));
@@ -638,7 +638,7 @@ impl App {
             #[cfg(windows)]
             {
                 let path = view.path.clone();
-                let dialog = super::dialogs::Dialog::new("Review discard", super::dialogs::Body::Text("Checking whether changed files are in use…".into()));
+                let dialog = super::dialogs::Dialog::new(tr!("panels-review-discard"), super::dialogs::Body::Text(tr!("panels-checking-whether-changed-files-are-in").into()));
                 let token = dialog.token;
                 self.dialog = Some(dialog);
                 let engine = self.engine.clone();
@@ -649,19 +649,19 @@ impl App {
                         app.dialog = None;
                         if !app.repo(tab).is_some_and(|repo| repo.path == path) { return }
                         match result {
-                            Ok(()) => app.confirm_act(tab, "Discard all changes?", &summary, "Discard All", action),
+                            Ok(()) => app.confirm_act(tab, tr!("panels-discard-all-changes"), &summary, tr!("panels-discard-all"), action),
                             Err(message) => {
                                 app.dialog = Some(super::dialogs::Dialog::confirm_with(
-                                    "Cannot preview discard", &message, "Check Again", false,
+                                    tr!("panels-cannot-preview-discard"), &message, tr!("panels-check-again"), false,
                                     move |app, _| app.confirm_discard_all(tab),
-                                ).cancel_label("Close"));
+                                ).cancel_label(tr!("panels-close")));
                             }
                         }
                     }))
                 });
             }
             #[cfg(not(windows))]
-            self.confirm_act(tab, "Discard all changes?", &summary, "Discard All", action);
+            self.confirm_act(tab, tr!("panels-discard-all-changes"), &summary, tr!("panels-discard-all"), action);
         }
     }
 
@@ -683,8 +683,8 @@ impl App {
         let merging = v.data.state_note.as_deref() == Some("merging");
         let recovery = r.stash_recovery.as_ref().filter(|recovery| recovery.head == v.data.head_sha && v.data.state_note.is_none());
         let (cur, inc) = match recovery.map(|recovery| recovery.kind) {
-            Some(StashRecoveryKind::Pull) => ("Pulled branch".into(), "Stashed local changes".into()),
-            Some(_) => ("Current changes".into(), "Stashed changes".into()),
+            Some(StashRecoveryKind::Pull) => (tr!("panels-pulled-branch").into(), tr!("panels-stashed-local-changes").into()),
+            Some(_) => (tr!("panels-current-changes").into(), tr!("panels-stashed-changes").into()),
             None => v.data.conflict_labels.clone().unwrap_or_else(|| (v.data.head_branch.clone().unwrap_or_else(|| "HEAD".into()), "incoming".into())),
         };
         let branch = v.data.head_branch.clone().unwrap_or_else(|| v.data.head_sha.chars().take(6).collect());
@@ -712,12 +712,12 @@ impl App {
             let fade = if total == 0 { 0.3 } else { 1.0 };
             ui.painter().rect(rect, CornerRadius::same(3), if resp.hovered() { BAD.gamma_multiply(0.15) } else { egui::Color32::TRANSPARENT }, Stroke::new(1.0, BAD.gamma_multiply(fade)), StrokeKind::Inside);
             icons::paint(ui, rect, Icon::Trash2, 12.0, REMOVED.gamma_multiply(fade));
-            if resp.tip("Discard all changes").clicked() {
+            if resp.tip(tr!("panels-discard-all-changes-2")).clicked() {
                 later.push(Box::new(move |app| app.confirm_discard_all(tab)));
             }
             let right_w = 26.0;
             let mid = ui.available_width() - right_w - 8.0;
-            let text = format!("{total} file change{} on", if total == 1 { "" } else { "s" });
+            let text = tr!("panels-file-changes-on-branch", count = total);
             let g = ui.painter().layout_no_wrap(text, FontId::proportional(13.0), c.white(0.9));
             let bg = widgets::fit(ui, &branch, FontId::proportional(13.0), c.white(1.0), (mid - g.size().x - 30.0).max(30.0));
             let (area, _) = ui.allocate_exact_size(vec2(mid, 24.0), Sense::hover());
@@ -727,7 +727,7 @@ impl App {
             let pill = Rect::from_min_size(pos2(x0 + g.size().x + 6.0, area.center().y - 10.0), vec2(bg.size().x + 12.0, 20.0));
             ui.painter().rect_filled(pill, CornerRadius::same(3), widgets::mix(SELECTED_BRANCH, 0.45));
             ui.painter().galley(pos2(pill.left() + 6.0, pill.center().y - bg.size().y / 2.0), bg, c.white(1.0));
-            if Self::ai_button(ui, "Compose commits with AI").clicked() {
+            if Self::ai_button(ui, tr!("panels-compose-commits-with-ai")).clicked() {
                 later.push(Box::new(move |app| app.compose_commits(tab)));
             }
         });
@@ -759,14 +759,14 @@ impl App {
                     if !showing_recovery {
                         egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 6)).show(ui, |ui| {
                             let title = match v.data.state_note.as_deref() {
-                                Some("rebasing") => format!("Rebasing {inc} onto {cur}"),
-                                _ if merging => format!("Merging {inc} into {cur}"),
-                                Some(n) => format!("{n} in progress"),
-                                None => "Conflicts in progress".into(),
+                                Some("rebasing") => tr!("graph-rebasing-onto", incoming = inc, current = cur),
+                                _ if merging => tr!("graph-merging-into", incoming = inc, current = cur),
+                                Some(n) => tr!("graph-operation-in-progress", state = n),
+                                None => tr!("panels-conflicts-in-progress").to_owned(),
                             };
                             ui.label(egui::RichText::new(title).size(12.0).color(c.white(0.9)));
                             if !conflicted.is_empty() {
-                                let t = if conflicted.len() == 1 { "A file conflict was found".to_owned() } else { format!("{} file conflicts were found", conflicted.len()) };
+                                let t = tr!("panels-file-conflicts-were-found", count = conflicted.len());
                                 ui.label(egui::RichText::new(t).size(11.5).color(REMOVED));
                             }
                         });
@@ -774,10 +774,10 @@ impl App {
                     if !conflicted.is_empty() {
                         ui.horizontal(|ui| {
                             ui.add_space(8.0);
-                            ui.label(egui::RichText::new(format!("Conflicted Files ({})", conflicted.len())).size(12.5).color(c.white(0.9)));
+                            ui.label(egui::RichText::new(tr!("panels-conflicted-files", count = conflicted.len())).size(12.5).color(c.white(0.9)));
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 ui.add_space(8.0);
-                                if widgets::button(ui, Kind::Default, None, "Mark All Resolved", 20.0, true).clicked() {
+                                if widgets::button(ui, Kind::Default, None, tr!("panels-mark-all-resolved"), 20.0, true).clicked() {
                                     let paths: Vec<String> = conflicted.iter().map(|f| f.path.clone()).collect();
                                     later.push(Box::new(move |app| app.act(tab, Action::MarkResolved { paths })));
                                 }
@@ -796,11 +796,11 @@ impl App {
                             let mut right = rect.right() - 8.0;
                             let mut hit = false;
                             if ui.rect_contains_pointer(rect) {
-                                for (label, side) in [("Incoming", "theirs"), ("Current", "ours")] {
+                                for (label, side) in [(tr!("panels-incoming"), "theirs"), (tr!("panels-current"), "ours")] {
                                     let bw = 62.0;
                                     let br = Rect::from_min_size(pos2(right - bw, rect.center().y - 10.0), vec2(bw, 20.0));
                                     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(br));
-                                    let tip = if side == "ours" { format!("Take current ({cur})") } else { format!("Take incoming ({inc})") };
+                                    let tip = if side == "ours" { tr!("panels-take-current", branch = cur) } else { tr!("panels-take-incoming", branch = inc) };
                                     if widgets::button(&mut child, Kind::Default, None, label, 20.0, true).tip(tip).clicked() {
                                         hit = true;
                                         let path = f.path.clone();
@@ -811,7 +811,7 @@ impl App {
                             }
                             let g = widgets::fit(ui, &f.path, FontId::proportional(12.5), c.white(0.85), right - rect.left() - 34.0);
                             ui.painter().galley(pos2(rect.left() + 28.0, rect.center().y - g.size().y / 2.0), g, c.fg);
-                            let resp = resp.tip("Open in the merge tool");
+                            let resp = resp.tip(tr!("panels-open-in-the-merge-tool"));
                             if resp.clicked() && !hit {
                                 r.ui.conflict = Some(f.path.clone());
                                 r.ui.diff = None;
@@ -820,16 +820,16 @@ impl App {
                             ctxmenu::attach(&resp, later, || {
                                 let (a, b, d, e) = (fp.clone(), fp.clone(), fp.clone(), fp.clone());
                                 vec![
-                                    ctxmenu::item("Open in the merge tool", move |app| {
+                                    ctxmenu::item(tr!("panels-open-in-the-merge-tool"), move |app| {
                                         if let Some(r) = app.repo_mut(tab) {
                                             r.ui.conflict = Some(a);
                                             r.ui.diff = None;
                                         }
                                     }),
-                                    ctxmenu::item(format!("Take current ({cur2})"), ctxmenu::act(tab, Action::TakeSide { paths: vec![b], side: "ours".into() })),
-                                    ctxmenu::item(format!("Take incoming ({inc2})"), ctxmenu::act(tab, Action::TakeSide { paths: vec![d], side: "theirs".into() })),
+                                    ctxmenu::item(tr!("panels-take-current", branch = cur2), ctxmenu::act(tab, Action::TakeSide { paths: vec![b], side: "ours".into() })),
+                                    ctxmenu::item(tr!("panels-take-incoming", branch = inc2), ctxmenu::act(tab, Action::TakeSide { paths: vec![d], side: "theirs".into() })),
                                     ctxmenu::Entry::Separator,
-                                    ctxmenu::item("Mark resolved", ctxmenu::act(tab, Action::MarkResolved { paths: vec![e] })),
+                                    ctxmenu::item(tr!("panels-mark-resolved"), ctxmenu::act(tab, Action::MarkResolved { paths: vec![e] })),
                                 ]
                             });
                         }
@@ -840,8 +840,8 @@ impl App {
             if total > 1 || !wu.file_filter.is_empty() {
                 egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 5)).show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.add(egui::TextEdit::singleline(&mut wu.file_filter).hint_text("Filter changed files").desired_width((ui.available_width() - 52.0).max(30.0)));
-                        if !wu.file_filter.is_empty() && widgets::link(ui, "Clear", 12.0).clicked() {
+                        ui.add(egui::TextEdit::singleline(&mut wu.file_filter).hint_text(tr!("panels-filter-changed-files")).desired_width((ui.available_width() - 52.0).max(30.0)));
+                        if !wu.file_filter.is_empty() && widgets::link(ui, tr!("panels-clear"), 12.0).clicked() {
                             wu.file_filter.clear();
                         }
                     });
@@ -853,11 +853,13 @@ impl App {
                 unstaged.retain(|f| file_matches(f, &search));
                 staged.retain(|f| file_matches(f, &search));
             }
-            let title = |label: &str, shown, count| if filtered { format!("{label} ({shown} of {count})") } else { format!("{label} ({count})") };
-            let compact = ui.available_width() < 290.0;
-            let resp = widgets::section_head(ui, !wu.unstaged_closed, FILE_SECTION_HEIGHT, &title("Unstaged Files", unstaged.len(), unstaged_count), |ui| {
-                let tip = if filtered { "Stage all changes, including files hidden by the filter".into() } else { format!("{}+Shift+S", super::menu::MOD) };
-                if unstaged_count > 0 && widgets::small(ui, Kind::Success, if compact { "Stage All" } else { "Stage All Changes" }).tip(tip).clicked() {
+            let title = |label: &str, shown: usize, count: usize| if filtered { tr!("panels-files-shown-of-total", label = label, shown = shown, total = count) } else { format!("{label} ({count})") };
+            // The full label when it fits beside the heading, in any language; otherwise the short one.
+            let unstaged_title = title(tr!("panels-unstaged-files"), unstaged.len(), unstaged_count);
+            let stage_label = if widgets::section_head_fits(ui, &unstaged_title, tr!("panels-stage-all-changes")) { tr!("panels-stage-all-changes") } else { tr!("panels-stage-all") };
+            let resp = widgets::section_head(ui, !wu.unstaged_closed, FILE_SECTION_HEIGHT, &unstaged_title, |ui| {
+                let tip = if filtered { tr!("panels-stage-all-including-hidden").into() } else { format!("{}+Shift+S", super::menu::MOD) };
+                if unstaged_count > 0 && widgets::small(ui, Kind::Success, stage_label).tip(tip).clicked() {
                     later.push(Box::new(move |app| app.act_quiet(tab, Action::StageAll, true)));
                 }
             });
@@ -868,18 +870,20 @@ impl App {
                 if unstaged.is_empty() {
                     ui.horizontal(|ui| {
                         ui.add_space(12.0);
-                        ui.label(egui::RichText::new(if filtered && unstaged_count > 0 { "No unstaged files match the filter" } else if total == 0 { "Working directory clean" } else { "No unstaged changes" }).size(12.0).color(c.fg3));
+                        ui.label(egui::RichText::new(if filtered && unstaged_count > 0 { tr!("panels-no-unstaged-files-match-the-filter") } else if total == 0 { tr!("panels-working-directory-clean") } else { tr!("panels-no-unstaged-changes") }).size(12.0).color(c.fg3));
                     });
                     ui.add_space(8.0);
                 }
                 let menu = |f: &FileChange| self.file_menu(tab, v, &f.path, false, false, None, None);
-                if let Some(e) = self.file_list(ui, ui.scope_id().with("unstaged"), FileRows { files: &unstaged, active: active_unstaged.as_deref(), button: Some(("Stage File", Kind::Success)), partially_staged: Some(&partially_staged) }, &mut wu.closed, &menu, later) {
+                if let Some(e) = self.file_list(ui, ui.scope_id().with("unstaged"), FileRows { files: &unstaged, active: active_unstaged.as_deref(), button: Some((tr!("panels-stage-file"), Kind::Success)), partially_staged: Some(&partially_staged) }, &mut wu.closed, &menu, later) {
                     events.push((false, e));
                 }
             }
-            let resp = widgets::section_head(ui, !wu.staged_closed, FILE_SECTION_HEIGHT, &title("Staged Files", staged.len(), staged_count), |ui| {
-                let tip = if filtered { "Unstage all changes, including files hidden by the filter".into() } else { format!("{}+Shift+U", super::menu::MOD) };
-                if staged_count > 0 && widgets::small(ui, Kind::Danger, if compact { "Unstage All" } else { "Unstage All Changes" }).tip(tip).clicked() {
+            let staged_title = title(tr!("panels-staged-files"), staged.len(), staged_count);
+            let unstage_label = if widgets::section_head_fits(ui, &staged_title, tr!("panels-unstage-all-changes")) { tr!("panels-unstage-all-changes") } else { tr!("panels-unstage-all") };
+            let resp = widgets::section_head(ui, !wu.staged_closed, FILE_SECTION_HEIGHT, &staged_title, |ui| {
+                let tip = if filtered { tr!("panels-unstage-all-including-hidden").into() } else { format!("{}+Shift+U", super::menu::MOD) };
+                if staged_count > 0 && widgets::small(ui, Kind::Danger, unstage_label).tip(tip).clicked() {
                     later.push(Box::new(move |app| app.act_quiet(tab, Action::UnstageAll, true)));
                 }
             });
@@ -888,13 +892,13 @@ impl App {
             }
             if !wu.staged_closed && !staged.is_empty() {
                 let menu = |f: &FileChange| self.file_menu(tab, v, &f.path, true, false, None, None);
-                if let Some(e) = self.file_list(ui, ui.scope_id().with("staged"), FileRows { files: &staged, active: active_staged.as_deref(), button: Some(("Unstage File", Kind::Danger)), partially_staged: Some(&partially_staged) }, &mut wu.closed, &menu, later) {
+                if let Some(e) = self.file_list(ui, ui.scope_id().with("staged"), FileRows { files: &staged, active: active_staged.as_deref(), button: Some((tr!("panels-unstage-file"), Kind::Danger)), partially_staged: Some(&partially_staged) }, &mut wu.closed, &menu, later) {
                     events.push((true, e));
                 }
             } else if !wu.staged_closed && filtered && staged_count > 0 {
                 ui.horizontal(|ui| {
                     ui.add_space(12.0);
-                    ui.label(egui::RichText::new("No staged files match the filter").size(12.0).color(c.fg3));
+                    ui.label(egui::RichText::new(tr!("panels-no-staged-files-match-the-filter")).size(12.0).color(c.fg3));
                 });
             }
         });
@@ -934,7 +938,7 @@ impl App {
         let (tabs, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
         ui.painter().line_segment([tabs.left_bottom(), tabs.right_bottom()], Stroke::new(1.0, c.white(0.1)));
         let mut tx = tabs.left() + 8.0;
-        for (t, icon, label) in [(WorkTab::Commit, Icon::GitCommitHorizontal, "Commit"), (WorkTab::Stash, Icon::Download, "Stash"), (WorkTab::Patch, Icon::FileDown, "Patch")] {
+        for (t, icon, label) in [(WorkTab::Commit, Icon::GitCommitHorizontal, tr!("panels-commit")), (WorkTab::Stash, Icon::Download, tr!("panels-stash")), (WorkTab::Patch, Icon::FileDown, tr!("panels-patch"))] {
             let on = wu.tab == t;
             let show_label = on || t == WorkTab::Commit;
             let g = ui.painter().layout_no_wrap(label.to_owned(), FontId::proportional(14.0), c.white(1.0));
@@ -970,7 +974,7 @@ impl App {
                 match wu.tab {
                     WorkTab::Commit => {
                         let mut amend = draft.amend;
-                        if widgets::checkbox(ui, &mut amend, "Amend previous commit", 13.5).clicked() {
+                        if widgets::checkbox(ui, &mut amend, tr!("panels-amend-previous-commit-option"), 13.5).clicked() {
                             if amend {
                                 let (s, d) = gitcraft_core::git::last_commit_message(std::path::Path::new(&path));
                                 draft = Draft { summary: s, description: d, amend: true };
@@ -983,12 +987,11 @@ impl App {
                         // The box takes the accent colour while either field has the focus.
                         let (summary_id, description_id) = (egui::Id::NULL.with(("summary", tab)), egui::Id::NULL.with(("description", tab)));
                         let focused = ui.memory(|m| m.has_focus(summary_id) || m.has_focus(description_id));
-                        let language = self.settings.flag("spellcheck", true).then(|| {
-                            if self.settings.string("language", "en") == "es" {
-                                spelling::Language::Spanish
-                            } else {
-                                spelling::Language::English
-                            }
+                        // Spelling follows the interface language. Chinese has no dictionary, so it
+                        // checks the English words in a message; Han text is never marked.
+                        let language = self.settings.flag("spellcheck", true).then(|| match gitcraft_l10n::language() {
+                            gitcraft_l10n::Language::Spanish => spelling::Language::Spanish,
+                            _ => spelling::Language::English,
                         });
                         let border = if focused { ACCENT.gamma_multiply(0.7) } else { c.white(0.1) };
                         egui::Frame::new().fill(c.field).stroke(Stroke::new(1.0, border)).corner_radius(CornerRadius::same(3)).show(ui, |ui| {
@@ -1004,12 +1007,12 @@ impl App {
                                     commit_now = Some(ui.input(|i| i.modifiers.shift));
                                 }
                                 ui.add_sized([40.0, 30.0], egui::Label::new(egui::RichText::new(left.to_string()).size(14.0).color(if left < 0 { REMOVED } else { c.white(0.6) })));
-                                let ai = Self::ai_button(ui, "Generate a commit message with AI");
+                                let ai = Self::ai_button(ui, tr!("panels-generate-a-commit-message-with-ai"));
                                 if ai.clicked() {
                                     later.push(Box::new(move |app| app.ai_commit_message(tab)));
                                 }
                                 ai.context_menu(|ui| {
-                                    if ui.button("Review AI Context…").clicked() {
+                                    if ui.button(tr!("panels-review-ai-context")).clicked() {
                                         later.push(Box::new(move |app| app.preview_commit_ai_context(tab)));
                                         ui.close();
                                     }
@@ -1025,18 +1028,18 @@ impl App {
                             }
                         });
                         if let Some(error) = wu.commit_ai_error.as_ref() {
-                            ui.add(egui::Label::new(egui::RichText::new(format!("Could not generate a commit message. {error}")).size(12.5).color(REMOVED)).wrap());
+                            ui.add(egui::Label::new(egui::RichText::new(tr!("panels-could-not-generate-a-commit-message", error = error)).size(12.5).color(REMOVED)).wrap());
                             let mut dismiss = false;
                             ui.horizontal_wrapped(|ui| {
-                                if widgets::button(ui, Kind::Default, Some(Icon::Copy), "Copy error", 22.0, true).clicked() {
+                                if widgets::button(ui, Kind::Default, Some(Icon::Copy), tr!("panels-copy-error"), 22.0, true).clicked() {
                                     ui.ctx().copy_text(error.clone());
                                 }
-                                if error.contains("Preferences > AI")
-                                    && widgets::button(ui, Kind::Default, None, "AI Settings", 22.0, true).clicked()
+                                if gitcraft_core::ai::mentions_settings(error)
+                                    && widgets::button(ui, Kind::Default, None, tr!("panels-ai-settings"), 22.0, true).clicked()
                                 {
                                     later.push(Box::new(|app| app.open_prefs(Some("ai"))));
                                 }
-                                dismiss = widgets::button(ui, Kind::Default, None, "Dismiss", 22.0, true).clicked();
+                                dismiss = widgets::button(ui, Kind::Default, None, tr!("panels-dismiss"), 22.0, true).clicked();
                             });
                             if dismiss {
                                 wu.commit_ai_error = None;
@@ -1047,9 +1050,9 @@ impl App {
                         egui::Frame::new().fill(c.field).stroke(Stroke::new(1.0, c.white(0.1))).corner_radius(CornerRadius::same(3)).inner_margin(egui::Margin::symmetric(10, 8)).show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.set_min_height(ui.available_height());
-                            ui.add(egui::Label::new(egui::RichText::new("Share your uncommitted changes as a .patch file, without pushing a branch. Untracked files must be staged first. Anyone can apply it with GitCraft or git apply.").size(12.5).color(c.fg2)).wrap());
+                            ui.add(egui::Label::new(egui::RichText::new(tr!("panels-share-your-uncommitted-changes-as-a")).size(12.5).color(c.fg2)).wrap());
                             ui.add_space(6.0);
-                            if widgets::link(ui, "Apply a patch file…", 12.5).clicked() {
+                            if widgets::link(ui, tr!("panels-apply-a-patch-file"), 12.5).clicked() {
                                 later.push(Box::new(move |app| app.apply_patch(tab)));
                             }
                         });
@@ -1061,8 +1064,8 @@ impl App {
                             ui.horizontal(|ui| {
                                 ui.add_space(10.0);
                                 let w = ui.available_width() - 26.0 - 8.0;
-                                ui.add_sized([w, 34.0], egui::TextEdit::singleline(&mut wu.stash_message).frame(egui::Frame::NONE).font(FontId::proportional(15.0)).hint_text(egui::RichText::new("Stash title").color(c.white(0.7))).align(Align2::LEFT_CENTER));
-                                if Self::ai_button(ui, "Name the stash with AI").clicked() {
+                                ui.add_sized([w, 34.0], egui::TextEdit::singleline(&mut wu.stash_message).frame(egui::Frame::NONE).font(FontId::proportional(15.0)).hint_text(egui::RichText::new(tr!("panels-stash-title")).color(c.white(0.7))).align(Align2::LEFT_CENTER));
+                                if Self::ai_button(ui, tr!("panels-name-the-stash-with-ai")).clicked() {
                                     later.push(Box::new(move |app| app.ai_stash_title(tab)));
                                 }
                             });
@@ -1079,16 +1082,20 @@ impl App {
                 ui.horizontal(|ui| {
                     let (cr, cresp) = ui.allocate_exact_size(vec2(14.0, 20.0), Sense::click());
                     widgets::chevron(ui, cr, wu.options_open, 14.0, c.white(0.7));
-                    let resp = ui.add(egui::Label::new(egui::RichText::new("Commit options").size(13.5).color(c.white(0.7))).sense(Sense::click()));
+                    let resp = ui.add(egui::Label::new(egui::RichText::new(tr!("panels-commit-options")).size(13.5).color(c.white(0.7))).sense(Sense::click()));
                     if resp.clicked() || cresp.clicked() {
                         wu.options_open = !wu.options_open;
                         wu.commit_identity = None;
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if widgets::button(ui, Kind::Ai, Some(Icon::Sparkles), "Compose with AI", 24.0, true).tip("Split your changes into focused commits with AI").clicked() {
+                        // Only the icon when the words would run over the heading, as longer languages can.
+                        let compose = tr!("panels-compose-with-ai");
+                        let wide = ui.available_width() >= widgets::button_width(ui, Some(Icon::Sparkles), compose, 24.0) + ui.spacing().item_spacing.x + 26.0;
+                        let tip = if wide { tr!("panels-split-your-changes-into-focused-commits").to_owned() } else { format!("{compose}\n{}", tr!("panels-split-your-changes-into-focused-commits")) };
+                        if widgets::button_labeled(ui, Kind::Ai, Some(Icon::Sparkles), if wide { compose } else { "" }, compose, 24.0, true).tip(tip).clicked() {
                             later.push(Box::new(move |app| app.compose_commits(tab)));
                         }
-                        if Self::ai_button(ui, "Explain the working changes with AI").clicked() {
+                        if Self::ai_button(ui, tr!("panels-explain-the-working-changes-with-ai")).clicked() {
                             later.push(Box::new(move |app| app.explain_working(tab)));
                         }
                     });
@@ -1101,52 +1108,52 @@ impl App {
                     let mut rows = |ui: &mut Ui| {
                         if let Some((_, Loaded::Ready(identity))) = &wu.commit_identity {
                             let author = if draft.amend { &identity.previous_author } else { &identity.author };
-                            let author = author.as_deref().unwrap_or("Unavailable");
+                            let author = author.as_deref().unwrap_or(tr!("panels-unavailable"));
                             let signing = if identity.sign_commits {
-                                let key = if identity.signing_key.is_empty() { "Git default key" } else { &identity.signing_key };
+                                let key = if identity.signing_key.is_empty() { tr!("panels-git-default-key") } else { &identity.signing_key };
                                 format!("{} · {key}", identity.signing_format.to_ascii_uppercase())
                             } else {
-                                "Off".into()
+                                tr!("panels-off").into()
                             };
                             ui.horizontal(|ui| {
                                 ui.add_space(20.0);
-                                ui.add(egui::Label::new(egui::RichText::new(format!("Author · {author}")).size(12.0).color(c.fg2)).truncate())
-                                    .tip(if draft.amend { format!("This amend keeps {author} as the author.") } else { author.to_owned() });
+                                ui.add(egui::Label::new(egui::RichText::new(tr!("panels-author", author = author)).size(12.0).color(c.fg2)).truncate())
+                                    .tip(if draft.amend { tr!("panels-this-amend-keeps-as-the-author", author = author) } else { author.to_owned() });
                             });
                             ui.horizontal(|ui| {
                                 ui.add_space(20.0);
-                                ui.add(egui::Label::new(egui::RichText::new(format!("Signing · {signing}")).size(12.0).color(c.fg2)).truncate())
-                                    .tip(format!("Effective Git signing configuration for this worktree\n{signing}"));
+                                ui.add(egui::Label::new(egui::RichText::new(tr!("panels-signing", signing = signing)).size(12.0).color(c.fg2)).truncate())
+                                    .tip(tr!("panels-effective-git-signing-configuration-for-this", signing = signing));
                             });
                         } else {
                             ui.horizontal(|ui| {
                                 ui.add_space(20.0);
-                                ui.label(egui::RichText::new("Reading Git identity…").size(12.0).color(c.fg3));
+                                ui.label(egui::RichText::new(tr!("panels-reading-git-identity")).size(12.0).color(c.fg3));
                             });
                         }
                         ui.horizontal(|ui| {
                             ui.add_space(20.0);
                             let mut push = push;
-                            if widgets::checkbox(ui, &mut push, "Push after committing", 12.5).clicked() {
+                            if widgets::checkbox(ui, &mut push, tr!("panels-push-after-committing"), 12.5).clicked() {
                                 later.push(Box::new(move |app| app.settings.set("pushAfterCommit", push)));
                             }
                         });
                         ui.horizontal(|ui| {
                             ui.add_space(20.0);
-                            ui.label(egui::RichText::new("Co-authors:").size(12.5).color(c.white(0.8)));
+                            ui.label(egui::RichText::new(tr!("panels-co-authors")).size(12.5).color(c.white(0.8)));
                             let w = ui.available_width();
-                            widgets::field(ui, &mut wu.coauthors, "Name <email>, …", w, 22.0, 12.0).tip("Adds a Co-authored-by line for each person (separate several with commas)");
+                            widgets::field(ui, &mut wu.coauthors, tr!("panels-name-email"), w, 22.0, 12.0).tip(tr!("panels-adds-a-co-authored-by-line"));
                         });
                         ui.horizontal(|ui| {
                             ui.add_space(20.0);
                             let mut skip = wu.skip_hooks.unwrap_or_else(|| self.settings.flag("skipHooks", false));
-                            if widgets::checkbox(ui, &mut skip, "Skip Git hooks", 12.5).clicked() {
+                            if widgets::checkbox(ui, &mut skip, tr!("panels-skip-git-hooks"), 12.5).clicked() {
                                 wu.skip_hooks = Some(skip);
                             }
                         });
                         ui.horizontal(|ui| {
                             ui.add_space(20.0);
-                            widgets::checkbox(ui, &mut wu.sign_off, "Sign off (DCO)", 12.5).tip("Add a Signed-off-by trailer using your Git identity");
+                            widgets::checkbox(ui, &mut wu.sign_off, tr!("panels-sign-off-dco"), 12.5).tip(tr!("panels-add-a-signed-off-by-trailer"));
                         });
                     };
                     if options_h > 0.0 {
@@ -1154,16 +1161,16 @@ impl App {
                     }
                 }
                 let caption = if draft.amend && staged_count == 0 {
-                    "Amend message only".to_owned()
+                    tr!("panels-amend-message-only").to_owned()
                 } else {
-                    format!("{staged_count} staged · {unstaged_count} unstaged stay")
+                    tr!("panels-staged-unstaged-stay", staged = staged_count, unstaged = unstaged_count)
                 };
                 ui.add(egui::Label::new(egui::RichText::new(caption).size(11.5).color(c.fg3)).truncate())
-                    .tip("Commit includes the staged changes. Unstaged edits and untracked files stay in the working folder.");
+                    .tip(tr!("panels-commit-includes-the-staged-changes-unstaged"));
             }
             if wu.tab == WorkTab::Stash {
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Scope").size(11.5).color(c.fg3));
+                    ui.label(egui::RichText::new(tr!("panels-scope")).size(11.5).color(c.fg3));
                     let current = wu.stash_scope;
                     egui::ComboBox::from_id_salt(("stash_scope", tab)).selected_text(current.label()).width(164.0)
                         .show_ui(ui, |ui| {
@@ -1176,9 +1183,9 @@ impl App {
             let tracked_count = || status.staged.iter().chain(status.unstaged.iter().filter(|file| file.status != '?'))
                 .map(|file| &file.path).collect::<BTreeSet<_>>().len();
             let (label, enabled) = match wu.tab {
-                _ if r.running.is_some() => ("Waiting for Git".to_owned(), false),
-                WorkTab::Patch if tracked_count() == 0 => ("No Tracked Changes for a Patch".to_owned(), false),
-                WorkTab::Patch => ("Save Patch".to_owned(), true),
+                _ if r.running.is_some() => (tr!("panels-waiting-for-git").to_owned(), false),
+                WorkTab::Patch if tracked_count() == 0 => (tr!("panels-no-tracked-changes-for-a-patch").to_owned(), false),
+                WorkTab::Patch => (tr!("panels-save-patch").to_owned(), true),
                 WorkTab::Stash => {
                     let count = match wu.stash_scope {
                         StashScope::All | StashScope::KeepStaged => total,
@@ -1186,18 +1193,19 @@ impl App {
                         StashScope::Untracked => status.unstaged.iter().filter(|file| file.status == '?').count(),
                     };
                     if count == 0 {
-                        ("No Changes in This Scope".to_owned(), false)
+                        (tr!("panels-no-changes-in-this-scope").to_owned(), false)
                     } else {
-                        (format!("Stash Changes to {count} File{}", if count == 1 { "" } else { "s" }), true)
+                        (tr!("panels-stash-changes-to-files", count = count), true)
                     }
                 }
-                _ if !conflicted.is_empty() => (format!("Resolve {} Conflict{} to Commit", conflicted.len(), if conflicted.len() == 1 { "" } else { "s" }), false),
-                _ if merging && !draft.summary.trim().is_empty() => ("Commit and Merge".to_owned(), true),
-                _ if total == 0 && !draft.amend => ("No Changes to Commit".to_owned(), false),
-                _ if staged_count == 0 && !draft.amend => ("Stage Files to Commit".to_owned(), false),
-                _ if draft.summary.trim().is_empty() => ("Type a Message to Commit".to_owned(), false),
-                _ if draft.amend => (format!("Amend Previous Commit{}", if push { " and Push" } else { "" }), true),
-                _ => (format!("Commit Changes to {staged_count} File{}{}", if staged_count == 1 { "" } else { "s" }, if push { " and Push" } else { "" }), true),
+                _ if !conflicted.is_empty() => (tr!("panels-resolve-conflicts-to-commit", count = conflicted.len()), false),
+                _ if merging && !draft.summary.trim().is_empty() => (tr!("panels-commit-and-merge").to_owned(), true),
+                _ if total == 0 && !draft.amend => (tr!("panels-no-changes-to-commit").to_owned(), false),
+                _ if staged_count == 0 && !draft.amend => (tr!("panels-stage-files-to-commit").to_owned(), false),
+                _ if draft.summary.trim().is_empty() => (tr!("panels-type-a-message-to-commit").to_owned(), false),
+                _ if draft.amend => (if push { tr!("panels-amend-previous-commit-and-push") } else { tr!("panels-amend-previous-commit") }.to_owned(), true),
+                _ if push => (tr!("panels-commit-changes-to-files-and-push", count = staged_count), true),
+                _ => (tr!("panels-commit-changes-to-files", count = staged_count), true),
             };
             let w = ui.available_width();
             let (rect, resp) = ui.allocate_exact_size(vec2(w, 40.0), if enabled { Sense::click() } else { Sense::hover() });
@@ -1258,10 +1266,10 @@ impl App {
         let path = v.path.clone();
         // One commit at a time: what a commit was made from is cleared only when it succeeds.
         if r.work.submitted.is_some() {
-            return self.toast(false, "Wait for the running commit to finish before committing again.");
+            return self.toast(false, tr!("panels-wait-for-the-running-commit-to"));
         }
         if v.data.status.conflicted || v.data.status.unstaged.iter().any(|f| f.status == 'U') {
-            return self.toast(false, "Resolve and stage every conflicted file before committing.");
+            return self.toast(false, tr!("panels-resolve-and-stage-every-conflicted-file"));
         }
         let stored = self.draft(&path);
         let mut draft = stored.clone();
@@ -1279,9 +1287,9 @@ impl App {
         }
         if draft.amend && !confirmed && gitcraft_core::session::head_is_upstream(&path, &v.data.head_sha) {
             self.dialog = Some(super::dialogs::Dialog::confirm_with(
-                "Amend a published commit?",
-                "This commit is already on its upstream branch. Amending it changes its ID and may require a force push.",
-                "Amend commit",
+                tr!("panels-amend-a-published-commit"),
+                tr!("panels-this-commit-is-already-on-its"),
+                tr!("panels-amend-commit"),
                 true,
                 move |app, _| app.commit_checked(tab, all, true),
             ));
@@ -1324,7 +1332,7 @@ impl App {
         let tree = &mut r.commit_tree;
         let c = p();
         egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 6)).show(ui, |ui| {
-            ui.add(egui::TextEdit::singleline(&mut tree.search).hint_text("Filter visible files").desired_width(ui.available_width()));
+            ui.add(egui::TextEdit::singleline(&mut tree.search).hint_text(tr!("panels-filter-visible-files")).desired_width(ui.available_width()));
         });
 
         let mut rows = Vec::new();
@@ -1347,7 +1355,7 @@ impl App {
                     CommitTreeRow::Entry(entry, path) => (entry, path),
                     CommitTreeRow::Failed { folder, error } => {
                         let button = Rect::from_min_max(pos2(x, rect.top()), rect.right_bottom());
-                        if ui.put(button, egui::Button::new("Retry folder load").truncate()).tip(*error).clicked() {
+                        if ui.put(button, egui::Button::new(tr!("panels-retry-folder-load")).truncate()).tip(*error).clicked() {
                             retry = Some(folder.clone());
                         }
                         continue;
@@ -1384,8 +1392,8 @@ impl App {
                 let text = widgets::fit(ui, &entry.name, FontId::proportional(13.0), ink, (rect.right() - x - 44.0).max(0.0));
                 ui.painter().galley(pos2(x + 36.0, rect.center().y - text.size().y / 2.0), text, ink);
                 let tip = match entry.kind {
-                    TreeKind::Submodule => format!("Submodule at {}", entry.oid),
-                    TreeKind::UnsupportedPath => "This path contains bytes outside UTF-8 and cannot be opened.".into(),
+                    TreeKind::Submodule => tr!("panels-submodule-at", commit = entry.oid),
+                    TreeKind::UnsupportedPath => tr!("panels-this-path-contains-bytes-outside-utf").into(),
                     _ => path.clone(),
                 };
                 if resp.tip(tip).clicked() {
@@ -1433,7 +1441,7 @@ impl App {
                     ui.add_space(12.0);
                     ui.horizontal(|ui| {
                         ui.add_space(12.0);
-                        ui.label(egui::RichText::new("Loading commit…").size(12.0).color(c.fg2));
+                        ui.label(egui::RichText::new(tr!("panels-loading-commit")).size(12.0).color(c.fg2));
                     });
                     return;
                 }
@@ -1445,18 +1453,18 @@ impl App {
         }
         let short: String = commit.sha.chars().take(6).collect();
         Self::panel_header(ui, |ui| {
-            ui.label(egui::RichText::new("commit:").size(12.5).color(c.fg2));
-            let resp = ui.add(egui::Label::new(egui::RichText::new(&short).size(12.5).monospace().color(c.link)).sense(Sense::click())).tip("Copy commit sha");
-            let copy = widgets::icon_button(ui, Icon::Copy, 12.0, "Copy commit sha");
+            ui.label(egui::RichText::new(tr!("panels-commit-label")).size(12.5).color(c.fg2));
+            let resp = ui.add(egui::Label::new(egui::RichText::new(&short).size(12.5).monospace().color(c.link)).sense(Sense::click())).tip(tr!("panels-copy-commit-sha"));
+            let copy = widgets::icon_button(ui, Icon::Copy, 12.0, tr!("panels-copy-commit-sha"));
             if resp.clicked() || copy.clicked() {
                 let s = commit.sha.clone();
                 later.push(Box::new(move |app| app.copy(&s)));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if widgets::icon_button(ui, Icon::X, 15.0, "Close (Esc)").clicked() {
+                if widgets::icon_button(ui, Icon::X, 15.0, tr!("panels-close-esc")).clicked() {
                     r.ui.select(Selection::Wip);
                 }
-                if Self::ai_button(ui, "Explain this commit with AI").clicked() {
+                if Self::ai_button(ui, tr!("panels-explain-this-commit-with-ai")).clicked() {
                     let (s, summary) = (commit.sha.clone(), commit.summary.clone());
                     later.push(Box::new(move |app| app.explain_commit(tab, &s, &summary)));
                 }
@@ -1470,13 +1478,13 @@ impl App {
             if let Some(Loaded::Ready(_)) = r.commit_files.get(sha) {
                 let code = r.signatures.get(sha).map(String::as_str).unwrap_or("");
                 let label = match code {
-                    "G" => Some("Verified signature"),
-                    "B" => Some("Bad signature"),
-                    "U" => Some("Valid signature, unknown trust"),
-                    "X" => Some("Expired signature"),
-                    "Y" => Some("Signature key expired"),
-                    "R" => Some("Signature key revoked"),
-                    "E" => Some("Signature could not be checked"),
+                    "G" => Some(tr!("panels-verified-signature")),
+                    "B" => Some(tr!("panels-bad-signature")),
+                    "U" => Some(tr!("panels-valid-signature-unknown-trust")),
+                    "X" => Some(tr!("panels-expired-signature")),
+                    "Y" => Some(tr!("panels-signature-key-expired")),
+                    "R" => Some(tr!("panels-signature-key-revoked")),
+                    "E" => Some(tr!("panels-signature-could-not-be-checked")),
                     _ => None,
                 };
                 if let Some(label) = label {
@@ -1502,7 +1510,7 @@ impl App {
         let fmt = self.settings.string("dateTimeFormat", "MM/DD/YYYY @ h:mm A");
         let ag = widgets::fit(ui, &commit.author, FontId::proportional(13.0), c.white(1.0), w - 60.0);
         ui.painter().galley(pos2(rect.left() + 48.0, rect.center().y - 16.0), ag, c.white(1.0));
-        let authored = format!("authored {}", widgets::format_date(commit.time, &fmt));
+        let authored = tr!("panels-authored-date", date = widgets::format_date(commit.time, &fmt));
         let dg = widgets::fit(ui, &authored, FontId::proportional(11.5), c.fg3, w - 60.0);
         ui.painter().galley(pos2(rect.left() + 48.0, rect.center().y + 2.0), dg, c.fg3);
         ui.interact(rect, ui.scope_id().with(("authored", sha)), Sense::hover()).tip(&authored);
@@ -1511,7 +1519,7 @@ impl App {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 ui.add_space(12.0);
-                ui.label(egui::RichText::new(if stash.is_some() { "Based on" } else { "Parent" }).size(11.5).color(c.fg3));
+                ui.label(egui::RichText::new(if stash.is_some() { tr!("panels-based-on") } else { tr!("panels-parent") }).size(11.5).color(c.fg3));
                 let short: String = first.chars().take(6).collect();
                 if ui.link(short).tip(first).clicked() {
                     r.ui.select(Selection::Commit(first.clone()));
@@ -1520,7 +1528,7 @@ impl App {
                     ui.label(egui::RichText::new(format!("({branch})")).size(11.5).color(c.fg3));
                 }
                 if parents.len() > 1 {
-                    ui.menu_button(format!("+{} more", parents.len() - 1), |ui| {
+                    ui.menu_button(tr!("panels-more-parents", count = parents.len() - 1), |ui| {
                         for parent in &parents[1..] {
                             if ui.link(parent.chars().take(6).collect::<String>()).tip(parent).clicked() {
                                 r.ui.select(Selection::Commit(parent.clone()));
@@ -1541,14 +1549,14 @@ impl App {
             let short: String = chosen.chars().take(7).collect();
             ui.horizontal_wrapped(|ui| {
                 ui.add_space(12.0);
-                ui.label(egui::RichText::new("Compare with").size(11.5).color(c.fg3));
+                ui.label(egui::RichText::new(tr!("panels-compare-with-2")).size(11.5).color(c.fg3));
                 egui::ComboBox::from_id_salt(("merge_diff_parent", tab))
-                    .selected_text(format!("Parent {} · {short}", index + 1))
+                    .selected_text(tr!("panels-parent-2", number = index + 1, sha = short))
                     .width(132.0)
                     .show_ui(ui, |ui| {
                         for (i, parent) in commit.parents.iter().enumerate() {
                             let short: String = parent.chars().take(7).collect();
-                            let label = format!("Parent {} · {short}", i + 1);
+                            let label = tr!("panels-parent-2", number = i + 1, sha = short);
                             if ui.selectable_label(i == index, label).tip(parent).clicked() && i != index {
                                 alternate = (i > 0).then(|| parent.clone());
                                 r.ui.set_merge_diff_parent(sha, alternate.clone(), first);
@@ -1592,8 +1600,8 @@ impl App {
             r.stash_recovery.as_ref().is_some_and(|recovery| recovery.stash_sha.as_deref() == Some(&stash.sha))
         }) {
             egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 5)).show(ui, |ui| {
-                if widgets::button(ui, Kind::Danger, None, "Delete Reviewed Stash", 22.0, !v.data.status.conflicted)
-                    .tip(if v.data.status.conflicted { "Resolve the conflicts first" } else { "Delete the saved copy after reviewing its files" }).clicked()
+                if widgets::button(ui, Kind::Danger, None, tr!("panels-delete-reviewed-stash"), 22.0, !v.data.status.conflicted)
+                    .tip(if v.data.status.conflicted { tr!("panels-resolve-the-conflicts-first") } else { tr!("panels-delete-the-saved-copy-after-reviewing") }).clicked()
                 {
                     let sha = stash.sha.clone();
                     later.push(Box::new(move |app| app.confirm_reviewed_stash_drop(tab, &sha)));
@@ -1607,15 +1615,15 @@ impl App {
             if counts.0 > 0 {
                 let (r, _) = ui.allocate_exact_size(Vec2::splat(12.0), Sense::hover());
                 icons::paint(ui, r, Icon::Pencil, 11.0, MODIFIED);
-                ui.label(egui::RichText::new(format!("{} modified", counts.0)).size(12.0).color(MODIFIED));
+                ui.label(egui::RichText::new(tr!("panels-modified-count", count = counts.0)).size(12.0).color(MODIFIED));
                 ui.add_space(8.0);
             }
             if counts.1 > 0 {
-                ui.label(egui::RichText::new(format!("+ {} added", counts.1)).size(12.0).color(GOOD));
+                ui.label(egui::RichText::new(tr!("panels-added-count", count = counts.1)).size(12.0).color(GOOD));
                 ui.add_space(8.0);
             }
             if counts.2 > 0 {
-                ui.label(egui::RichText::new(format!("− {} deleted", counts.2)).size(12.0).color(REMOVED));
+                ui.label(egui::RichText::new(tr!("panels-deleted-count", count = counts.2)).size(12.0).color(REMOVED));
             }
         });
         if stash.is_none() {
@@ -1624,10 +1632,10 @@ impl App {
             }
             egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 4)).show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(egui::RichText::new("Files").font(super::fonts::semibold(13.0)).color(c.fg));
+                    ui.label(egui::RichText::new(tr!("panels-files")).font(super::fonts::semibold(13.0)).color(c.fg));
                     ui.add_space(6.0);
-                    ui.checkbox(&mut r.commit_tree.browsing, "Include unchanged files")
-                        .tip("Browse every file in this commit, including files it did not change");
+                    ui.checkbox(&mut r.commit_tree.browsing, tr!("panels-include-unchanged-files"))
+                        .tip(tr!("panels-browse-every-file-in-this-commit"));
                 });
             });
             if r.commit_tree.browsing {
@@ -1647,13 +1655,13 @@ impl App {
                 (None, _) => {
                     ui.horizontal(|ui| {
                         ui.add_space(12.0);
-                        ui.label(egui::RichText::new("Loading files...").size(12.0).color(c.fg3));
+                        ui.label(egui::RichText::new(tr!("panels-loading-files-2")).size(12.0).color(c.fg3));
                     });
                 }
                 (Some(f), _) if f.is_empty() => {
                     ui.horizontal(|ui| {
                         ui.add_space(12.0);
-                        ui.label(egui::RichText::new("No file changes to show.").size(12.0).color(c.fg3));
+                        ui.label(egui::RichText::new(tr!("panels-no-file-changes-to-show")).size(12.0).color(c.fg3));
                     });
                 }
                 (Some(f), _) => {
@@ -1682,18 +1690,18 @@ impl App {
     fn confirm_reviewed_stash_drop(&mut self, tab: u64, sha: &str) {
         let Some(stash) = self.repo(tab).and_then(|r| r.view.as_ref()).filter(|v| !v.data.status.conflicted)
             .and_then(|v| v.data.stashes.iter().find(|stash| stash.sha == sha)) else {
-            self.toast(false, "The stash or conflict state changed. Review it again before deleting.");
+            self.toast(false, tr!("panels-the-stash-or-conflict-state-changed"));
             return;
         };
         let short: String = sha.chars().take(7).collect();
-        let message = format!("Delete the saved stash {short} ({}) after reviewing the reapplied files?", stash.display_message());
+        let message = tr!("panels-delete-the-saved-stash-after-reviewing", sha = short, message = stash.display_message());
         let action = Action::StashDrop { index: stash.index, expected: Some(sha.to_owned()) };
-        self.show_dialog(super::dialogs::Dialog::confirm_with("Delete reviewed stash?", &message, "Delete Stash", true, move |app, _| {
+        self.show_dialog(super::dialogs::Dialog::confirm_with(tr!("panels-delete-reviewed-stash-2"), &message, tr!("panels-delete-stash"), true, move |app, _| {
             let current = app.repo(tab).and_then(|repo| repo.view.as_ref()).is_some_and(|view| !view.data.status.conflicted);
             if current {
                 app.act(tab, action);
             } else {
-                app.toast(false, "Resolve the current conflicts before deleting the saved stash.");
+                app.toast(false, tr!("panels-resolve-the-current-conflicts-before-deleting"));
             }
         }));
     }
@@ -1710,18 +1718,18 @@ impl App {
         let combined = to != WORKDIR && r.ui.multi.len() > 2;
         let upstream = r.ui.upstream_comparison.clone();
         let title = if upstream.is_some() {
-            "Compare with upstream"
+            tr!("panels-compare-with-upstream")
         } else if to == WORKDIR {
-            "Viewing diff between a commit and the WIP"
+            tr!("panels-viewing-diff-between-a-commit-and")
         } else if combined {
-            "Combined changes"
+            tr!("panels-combined-changes")
         } else {
-            "Viewing diff between 2 commits"
+            tr!("panels-viewing-diff-between-2-commits")
         };
         let mut close = false;
         Self::panel_header(ui, |ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if widgets::icon_button(ui, Icon::X, 15.0, "Close comparison (Esc)").clicked() {
+                if widgets::icon_button(ui, Icon::X, 15.0, tr!("panels-close-comparison-esc")).clicked() {
                     close = true;
                 }
                 if let Some(base) = recompose {
@@ -1742,14 +1750,14 @@ impl App {
                 let from_upstream = from == comparison.upstream.1;
                 if from_upstream { [&comparison.upstream.0, &comparison.local.0] } else { [&comparison.local.0, &comparison.upstream.0] }
             });
-            for (index, (label, sha)) in [("From", from), ("To", to)].into_iter().enumerate() {
+            for (index, (label, sha)) in [(tr!("panels-from"), from), (tr!("panels-to"), to)].into_iter().enumerate() {
                 ui.horizontal(|ui| {
                     ui.add_sized([32.0, 19.0], egui::Label::new(egui::RichText::new(label).size(12.0).color(c.fg3)));
                     if sha == WORKDIR {
-                        ui.label("Working directory");
+                        ui.label(tr!("panels-working-directory"));
                     } else {
                         let short: String = sha.chars().take(6).collect();
-                        if ui.link(short).tip(format!("Copy {sha}")).clicked() {
+                        if ui.link(short).tip(tr!("panels-copy", sha = sha)).clicked() {
                             let sha = sha.to_owned();
                             later.push(Box::new(move |app| app.copy(&sha)));
                         }
@@ -1763,17 +1771,17 @@ impl App {
             }
             if let Some(comparison) = &upstream {
                 let status = comparison.remote.as_deref().map_or_else(
-                    || "The upstream is a local branch.".to_owned(),
-                    |remote| format!("Comparison uses a snapshot of {remote}. Fetch status when it was requested: {}", comparison.fetch_note),
+                    || tr!("panels-the-upstream-is-a-local-branch").to_owned(),
+                    |remote| tr!("panels-comparison-uses-a-snapshot-of-fetch", remote = remote, status = comparison.fetch_note),
                 );
                 ui.add(egui::Label::new(egui::RichText::new(status).size(11.5).color(c.fg3)).wrap());
             }
             ui.horizontal(|ui| {
                 if let Some(f) = &files {
-                    if to != WORKDIR && from != to && !combined && widgets::small(ui, Kind::Default, "Swap endpoints").clicked() {
+                    if to != WORKDIR && from != to && !combined && widgets::small(ui, Kind::Default, tr!("panels-swap-endpoints")).clicked() {
                         r.ui.swap_comparison(from, to, f);
                     }
-                    ui.label(egui::RichText::new(format!("{} file{} changed", f.len(), if f.len() == 1 { "" } else { "s" })).size(12.0).color(c.fg3));
+                    ui.label(egui::RichText::new(tr!("panels-files-changed", count = f.len())).size(12.0).color(c.fg3));
                 }
             });
         });
@@ -1788,7 +1796,7 @@ impl App {
                     ui.label(egui::RichText::new(e).size(12.0).color(REMOVED));
                 }
                 (None, _) => {
-                    ui.label(egui::RichText::new("Loading files...").size(12.0).color(c.fg3));
+                    ui.label(egui::RichText::new(tr!("panels-loading-files-2")).size(12.0).color(c.fg3));
                 }
                 (Some(f), _) => {
                     let menu = |fc: &FileChange| {
@@ -1820,14 +1828,14 @@ impl App {
         let mut clear = false;
         Self::panel_header(ui, |ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if widgets::icon_button(ui, Icon::X, 15.0, "Clear selection (Esc)").clicked() {
+                if widgets::icon_button(ui, Icon::X, 15.0, tr!("panels-clear-selection-esc")).clicked() {
                     clear = true;
                 }
-                let actions = widgets::icon_button(ui, Icon::EllipsisVertical, 16.0, "Selected commit actions");
+                let actions = widgets::icon_button(ui, Icon::EllipsisVertical, 16.0, tr!("panels-selected-commit-actions"));
                 egui::Popup::menu(&actions).align(egui::RectAlign::BOTTOM_END).show(|ui| {
                     let multi = &r.ui.multi;
                     let commits = multi.clone();
-                    let mut entries = vec![ctxmenu::item(format!("Cherry pick {n} commits"), move |app| app.open_cherry_pick(tab, &commits))];
+                    let mut entries = vec![ctxmenu::item(tr!("commands-cherry-pick-commits", count = n), move |app| app.open_cherry_pick(tab, &commits))];
                     if on_line {
                         let squash = multi.clone();
                         let drop = multi.clone();
@@ -1835,9 +1843,9 @@ impl App {
                         let onto = v.data.head_branch.clone().unwrap_or_else(|| "HEAD".into());
                         entries.extend([
                             ctxmenu::Entry::Separator,
-                            ctxmenu::item(format!("Squash {n} commits"), move |app| app.squash_commits(tab, squash)),
-                            ctxmenu::item("Interactive Rebase", move |app| app.open_rebase(tab, &base, &onto, false)),
-                            ctxmenu::danger(format!("Drop {n} commits"), move |app| app.drop_commits(tab, drop)),
+                            ctxmenu::item(tr!("commands-squash-commits", count = n), move |app| app.squash_commits(tab, squash)),
+                            ctxmenu::item(tr!("panels-interactive-rebase"), move |app| app.open_rebase(tab, &base, &onto, false)),
+                            ctxmenu::danger(tr!("panels-drop-commits", count = n), move |app| app.drop_commits(tab, drop)),
                         ]);
                     }
                     ctxmenu::show(ui, entries, later);
@@ -1846,13 +1854,13 @@ impl App {
                     Self::recompose_button(ui, tab, base, n, later);
                 }
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    ui.add(egui::Label::new(egui::RichText::new(format!("{n} commits selected")).size(12.5).color(c.white(1.0))).truncate());
+                    ui.add(egui::Label::new(egui::RichText::new(tr!("panels-commits-selected", count = n)).size(12.5).color(c.white(1.0))).truncate());
                 });
             });
         });
         if !combined {
             egui::Frame::new().inner_margin(egui::Margin::same(12)).show(ui, |ui| {
-                ui.add(egui::Label::new(egui::RichText::new("Select consecutive commits to see their combined changes.").size(12.0).color(c.fg3)).wrap());
+                ui.add(egui::Label::new(egui::RichText::new(tr!("panels-select-consecutive-commits-to-see-their")).size(12.0).color(c.fg3)).wrap());
             });
         } else {
             ui.add_space(8.0);

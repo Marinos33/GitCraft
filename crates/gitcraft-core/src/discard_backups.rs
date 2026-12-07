@@ -33,7 +33,7 @@ pub fn list(dir: &Path) -> Result<Vec<DiscardBackup>, String> {
 pub fn save(dir: &Path, oid: &str) -> git::GitOut {
     let time = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
     let reference = format!("{PREFIX}{time:012}-{oid}");
-    if timestamp(&reference).is_none() { return git::GitOut::failed("Could not identify the discarded changes."); }
+    if timestamp(&reference).is_none() { return git::GitOut::failed(tr!("core-system-could-not-identify-the-discarded-changes")); }
     let result = git::run(dir, &["update-ref", &reference, oid]);
     if result.ok {
         for (index, entry) in list(dir).unwrap_or_default().into_iter().enumerate() {
@@ -59,9 +59,9 @@ pub fn save_before_file_restore(dir: &Path, stash: &str, source: &str, paths: &[
 }
 
 pub fn restore(dir: &Path, reference: &str) -> git::GitOut {
-    if timestamp(reference).is_none() { return git::GitOut::failed("Choose a GitCraft discard backup."); }
+    if timestamp(reference).is_none() { return git::GitOut::failed(tr!("core-system-choose-a-gitcraft-discard-backup")); }
     if !git::run(dir, &["show-ref", "--verify", "--quiet", reference]).ok {
-        return git::GitOut::failed("This discard backup is no longer available.");
+        return git::GitOut::failed(tr!("core-system-this-discard-backup-is-no-longer"));
     }
     let metadata = git::run(dir, &["show", "-s", "--format=%s%n%b", reference]);
     if !metadata.ok { return metadata; }
@@ -73,10 +73,10 @@ pub fn restore(dir: &Path, reference: &str) -> git::GitOut {
 
 fn restore_files(dir: &Path, reference: &str, files: &str) -> git::GitOut {
     let Ok(paths) = serde_json::from_str::<Vec<String>>(files) else {
-        return git::GitOut::failed("Could not read the files in this restore backup.");
+        return git::GitOut::failed(tr!("core-system-could-not-read-the-files-in"));
     };
     if paths.is_empty() {
-        return git::GitOut::failed("There are no files in this restore backup.");
+        return git::GitOut::failed(tr!("core-system-there-are-no-files-in-this"));
     }
     let run = |args: &[&str]| {
         let args: Vec<_> = std::iter::once("--literal-pathspecs").chain(args.iter().copied())
@@ -91,7 +91,7 @@ fn restore_files(dir: &Path, reference: &str, files: &str) -> git::GitOut {
     let index_matches = |tree: &str| run(&["diff", "--cached", "--quiet", "--no-ext-diff", tree]).ok;
     let baseline = if index_matches(&source) { Some(&source) } else if index_matches(&base) { Some(&base) } else { None };
     let Some(baseline) = baseline.filter(|_| run(&["diff", "--quiet", "--no-ext-diff"]).ok) else {
-        return git::GitOut::failed("The files have changed since the restore. Save those changes before recovering this backup.");
+        return git::GitOut::failed(tr!("core-system-the-files-have-changed-since-the"));
     };
     // Untracked files must not be in the recovered index. Read their paths before changing it.
     let others = run(&["ls-tree", "-r", "-z", "--name-only", &untracked]);
@@ -103,7 +103,7 @@ fn restore_files(dir: &Path, reference: &str, files: &str) -> git::GitOut {
     if !tracked.ok { return tracked; }
     let tracked: std::collections::HashSet<_> = tracked.stdout.split('\0').collect();
     if paths.iter().any(|path| !tracked.contains(path.as_str()) && dir.join(path).symlink_metadata().is_ok()) {
-        return git::GitOut::failed("An untracked file would be overwritten. Move it before recovering this backup.");
+        return git::GitOut::failed(tr!("core-system-an-untracked-file-would-be-overwritten"));
     }
     let recover = || {
         // Restore data first while the checkout's index entries still identify deleted paths.
@@ -123,7 +123,7 @@ fn restore_files(dir: &Path, reference: &str, files: &str) -> git::GitOut {
         // the operation can be retried from the same checkout.
         let rollback = run(&["restore", "--worktree", "--source", baseline]);
         if !rollback.ok {
-            return git::GitOut::failed(&format!("{}\nCould not reset the working files after recovery failed: {}\nThe backup is still available.", result.message(), rollback.message()));
+            return git::GitOut::failed(&tr!("core-system-could-not-reset-the-working-files", message = result.message(), detail = rollback.message()));
         }
     }
     result

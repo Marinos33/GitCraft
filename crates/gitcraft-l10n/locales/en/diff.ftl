@@ -1,0 +1,230 @@
+# Diffs, the file editor, find and replace.
+#
+# English is the source text. See docs/TRANSLATING.md before changing a message:
+# a changed meaning needs a new id, so translations of the old text are not kept.
+
+
+## diff.rs
+
+diff-unstaged = Unstaged
+diff-staged = Staged
+diff-working-folder = Working folder
+diff-copy-previous-path = Copy previous path
+diff-previous-path = Previous path
+diff-copy-current-path = Copy current path
+diff-current-path = Current path
+# $size has one decimal, written with a point (1.5).
+diff-size-gib = { $size } GiB
+# $size has one decimal, written with a point (1.5).
+diff-size-mib = { $size } MiB
+# $size has one decimal, written with a point (1.5).
+diff-size-kib = { $size } KiB
+diff-size-bytes =
+    { $count ->
+        [one] { $count } byte
+       *[other] { $count } bytes
+    }
+diff-cached-locally = Cached locally
+diff-download-required = Download required
+diff-git-lfs-status-unavailable = Git LFS status unavailable
+diff-git-lfs-object = Git LFS object
+diff-object = Object { $oid }
+diff-object-2 = Object { $old } → { $oid }
+diff-install-or-enable-git-lfs-to = Install or enable Git LFS to recover the stored object.
+diff-the-working-file-contains-a-pointer = The working file contains a pointer. Download the object before restoring it.
+diff-gitcraft-could-not-verify-this-pointer = GitCraft could not verify this pointer against the staged and committed file. Check those versions and any Git LFS extensions.
+diff-restore-the-working-file-to-replace = Restore the working file to replace its pointer with the cached contents.
+diff-download-this-revisions-object-to-the = Download this revision's object to the local cache.
+diff-the-object-is-available-in-the = The object is available in the cache for this revision.
+diff-download-object = Download object
+diff-restore-working-file = Restore working file
+diff-reveal-working-file = Reveal working file
+diff-file-exceeds-the-preview-limit = File exceeds the { $limit } preview limit
+diff-binary-file = Binary file
+diff-after = After
+diff-before = Before
+diff-load-preview-up-to-20-mib = Load preview (up to 20 MiB)
+diff-the-file-no-longer-matches-the = The file no longer matches the encoding preview. Review the format again before saving.
+diff-encoding = Encoding
+diff-keep-current-encoding = Keep current encoding
+# A text encoding choice. BOM is the byte order mark.
+diff-utf-8-with-bom = UTF-8 with BOM
+diff-line-endings = Line endings
+diff-keep-normal-save-behavior = Keep normal save behavior
+diff-convert-all-to-lf = Convert all to LF
+diff-convert-all-to-crlf = Convert all to CRLF
+diff-preview = Preview
+diff-review-file-format = Review file format
+diff-file-format-preview-unavailable = File format preview unavailable
+# $editor_endings is LF or CRLF; the lines values describe line endings.
+diff-file-format-summary =
+    { $file }
+
+    Repository decoder · { $decoder }
+    New editor lines · { $editor_endings }
+
+    On disk
+    { $original_encoding } · { $original_lines } · { $original_bytes ->
+        [one] { $original_bytes } byte
+       *[other] { $original_bytes } bytes
+    }
+
+    After saving
+    { $output_encoding } · { $output_lines } · { $output_bytes ->
+        [one] { $output_bytes } byte
+       *[other] { $output_bytes } bytes
+    }
+diff-preview-file-format = Preview file format
+diff-save-reviewed-format = Save Reviewed Format
+diff-the-editor-changed-review-the-file = The editor changed. Review the file format again.
+diff-saved = Saved { $name }
+diff-save-this-file-as-utf-8 = Save this file as UTF-8?
+diff-the-current-encoding-cannot-represent-every = The current encoding cannot represent every character. The original file is unchanged. Convert this file to UTF-8 with a byte-order mark to preserve your text?
+diff-save-as-utf-8 = Save as UTF-8
+diff-some-bytes-could-not-be-decoded = Some bytes could not be decoded. Choose the correct repository encoding before editing.
+diff-back-to-commit-details-esc = Back to commit details (Esc)
+diff-back-to-comparison-esc = Back to comparison (Esc)
+diff-back-to-working-changes-esc = Back to working changes (Esc)
+diff-unstage-file = Unstage File
+diff-stage-file = Stage File
+diff-binary = Binary
+diff-previous-change = Previous change
+diff-next-change = Next change
+diff-diff-view = Diff View
+diff-file-view = File View
+diff-hunk-view = Hunk View
+diff-inline-view = Inline View
+diff-split-view = Split View
+diff-diff-display-settings = Diff display settings
+diff-display = Display
+diff-word-wrap = Word Wrap
+diff-ignore-leading-trailing-whitespace = Ignore Leading/Trailing Whitespace
+diff-preview-the-markdown = Preview the Markdown
+diff-show-the-markdown-code = Show the Markdown code
+diff-find-in-file = Find in file
+diff-lfs-locked-by-you = LFS locked by you
+diff-another-user = another user
+diff-lfs-locked-by = LFS locked by { $owner }
+diff-could-not-verify-lfs-lock = Could not verify LFS lock
+diff-checking-lfs-lock = Checking LFS lock…
+diff-lfs-read-only = LFS read-only
+diff-lock-file = Lock file
+diff-edit-in-working-directory = Edit in Working Directory
+diff-edit-this-file = Edit This File
+diff-edit-the-working-folder-copy-of = Edit the working-folder copy of this file
+diff-save-changes = Save Changes
+diff-save-ctrl-s = Save (Ctrl+S)
+diff-cancel = Cancel
+diff-review-format = Review Format…
+diff-blame = Blame
+diff-history = History
+diff-open-the-current-file-in-your = Open the current file in your configured editor
+diff-open-working-copy = Open Working Copy
+diff-this-file-does-not-exist-in = This file does not exist in the working directory.
+diff-loading = Loading…
+diff-this-diff-exceeded-the-hunk-limit = This diff exceeded the hunk limit. Showing the full comparison with file-level actions.
+diff-find-in-modified = Find in Modified
+diff-find-in-original = Find in Original
+diff-comparing = Comparing…
+diff-loading-diff = Loading diff…
+diff-no-text-changes-to-show = No text changes to show.
+diff-stage-hunk = Stage Hunk
+diff-stage-lines =
+    { $count ->
+        [one] Stage { $count } Line
+       *[other] Stage { $count } Lines
+    }
+diff-discard-hunk = Discard Hunk
+diff-discard-lines =
+    { $count ->
+        [one] Discard { $count } Line
+       *[other] Discard { $count } Lines
+    }
+diff-stash-hunk = Stash Hunk
+diff-stash-selected-lines = Stash Selected Lines
+diff-unstage-hunk = Unstage Hunk
+diff-unstage-lines =
+    { $count ->
+        [one] Unstage { $count } Line
+       *[other] Unstage { $count } Lines
+    }
+diff-revert-hunk-in-working-tree = Revert Hunk in Working Tree
+diff-revert-lines-in-working-tree =
+    { $count ->
+        [one] Revert { $count } Line in Working Tree
+       *[other] Revert { $count } Lines in Working Tree
+    }
+diff-apply-the-inverse-of-this-hunk = Apply the inverse of this hunk to your working directory
+diff-discard-lines-confirm =
+    { $count ->
+        [one] Discard { $count } line?
+       *[other] Discard { $count } lines?
+    }
+diff-discard-this-hunk = Discard this hunk?
+diff-discard = Discard
+diff-these-changes-are-removed-from-the = These changes are removed from the working folder. You can bring them back with Undo.
+# What a screen reader says for the fold button in the margin. $action is fold or unfold; $line is the line number.
+diff-fold-line =
+    { $action ->
+        [unfold] Unfold line { $line }
+       *[fold] Fold line { $line }
+    }
+diff-fold-all = Fold All
+diff-unfold-all = Unfold All
+diff-overlay = Overlay
+diff-side-by-side = Side by side
+diff-fit = Fit
+diff-actual-size = Actual size
+diff-show-one-image-pixel-per-screen = Show one image pixel per screen pixel
+diff-linked-zoom = Linked zoom
+diff-after-opacity = After opacity
+diff-drag-to-pan-both-images = Drag to pan both images
+diff-no-image = No image
+diff-loading-image = Loading image…
+diff-could-not-preview-this-image = Could not preview this image
+
+## editor_view.rs
+
+diff-json-syntax-error = JSON syntax error. { $error }
+diff-resize-comparison-panes = Resize comparison panes
+diff-original = Original
+diff-modified = Modified
+diff-cursor-undo = Cursor Undo
+diff-cursor-redo = Cursor Redo
+diff-copy-with-syntax-highlighting = Copy With Syntax Highlighting
+
+## find.rs
+
+diff-previous = Previous
+diff-previous-match-shift-enter = Previous match (Shift+Enter)
+diff-next = Next
+diff-next-match-enter = Next match (Enter)
+diff-match-case = Match case
+diff-word = Word
+diff-match-whole-word = Match whole word
+diff-use-regular-expression = Use regular expression
+diff-invalid-regular-expression = Invalid regular expression
+diff-no-matches = No matches
+diff-close-find = Close find
+diff-replace = Replace
+diff-show-replacement-controls = Show replacement controls
+diff-replace-with = Replace with
+diff-replace-match = Replace Match
+diff-replace-all = Replace All
+diff-the-result-would-be-larger-than = The result would be larger than 8 MiB, so nothing was replaced.
+
+## preview_selection.rs
+
+diff-copy = Copy
+diff-select-all = Select All
+
+## split_view.rs
+
+diff-diff-overview = Diff overview
+
+## unicode_highlight.rs
+
+diff-more-unicode-characters-in-this-file = More Unicode characters in this file. Showing the first 1,000 matches.
+diff-invisible-unicode-character-u = Invisible Unicode character U+{ $code }
+diff-unicode-character-u-resembles = Unicode character U+{ $code } resembles { $other }
+diff-unicode-character-u-resembles-u = Unicode character U+{ $code } resembles U+{ $other }

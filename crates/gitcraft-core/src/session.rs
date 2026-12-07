@@ -56,9 +56,9 @@ pub fn open_repo(engine: &Engine, path: &str, max: Option<usize>, view: Option<g
     let path = if cfg!(not(windows)) && path.starts_with('\\') { path.replace('\\', "/") } else { path.to_owned() };
     let p = PathBuf::from(&path);
     if !p.exists() {
-        return Err(format!("The folder {path} doesn't exist"));
+        return Err(tr!("core-system-the-folder-doesnt-exist", path = path));
     }
-    let root = git::repo_root(&p).ok_or_else(|| format!("{path} is not a Git repository"))?;
+    let root = git::repo_root(&p).ok_or_else(|| tr!("core-system-is-not-a-git-repository", path = path))?;
     // Housekeeping that the history doesn't wait for.
     let cleanup_root = root.clone();
     std::thread::spawn(move || {
@@ -127,7 +127,7 @@ pub fn commit_details(path: &str, sha: &str) -> Result<git::Commit, String> {
     if !output.ok {
         return Err(output.message());
     }
-    git::parse_commits(&output.stdout).into_iter().next().ok_or_else(|| "The selected commit is no longer available.".into())
+    git::parse_commits(&output.stdout).into_iter().next().ok_or_else(|| tr!("core-system-the-selected-commit-is-no-longer").into())
 }
 
 /// The files a commit changed.
@@ -156,7 +156,7 @@ pub struct TreeEntry {
 /// Read one level of a historical tree without touching the index or working directory.
 pub fn commit_directory(path: &str, sha: &str, folder: &str) -> Result<Vec<TreeEntry>, String> {
     if !matches!(sha.len(), 40 | 64) || !sha.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return Err("The selected commit is invalid.".into());
+        return Err(tr!("core-system-the-selected-commit-is-invalid").into());
     }
     let tree = if folder.is_empty() { sha.to_owned() } else { format!("{sha}:{folder}") };
     let command = git::git_command(Path::new(path), &["ls-tree", "-z", &tree]);
@@ -218,7 +218,7 @@ pub fn head_is_upstream(path: &str, sha: &str) -> bool {
 
 /// The hosting service of a repository's origin (or first) remote.
 pub fn remote_of(path: &str, gitlab_host: &str) -> Result<crate::hosting::RemoteRepo, String> {
-    try_remote_of(path, gitlab_host)?.ok_or_else(|| "This repository's remote isn't on a connected service (Preferences > Integrations).".to_owned())
+    try_remote_of(path, gitlab_host)?.ok_or_else(|| tr!("core-system-this-repositorys-remote-isnt-on-a").to_owned())
 }
 
 pub fn try_remote_of(path: &str, gitlab_host: &str) -> Result<Option<crate::hosting::RemoteRepo>, String> {
@@ -246,7 +246,7 @@ pub fn rebase_plan(path: &str, base: &str) -> Result<(rewrite::PlanState, Vec<gi
 pub fn init_repo(engine: &Engine, parent: &str, name: &str, options: Option<manage::InitOptions>) -> Result<manage::InitOutcome, String> {
     let name = name.trim();
     if name.is_empty() || Path::new(name).components().count() != 1 || !matches!(Path::new(name).components().next(), Some(std::path::Component::Normal(_))) {
-        return Err("Enter a folder name, without parent directories.".into());
+        return Err(tr!("core-system-enter-a-folder-name-without-parent").into());
     }
     let dir = PathBuf::from(parent).join(name);
     let nonempty = match std::fs::read_dir(&dir) {
@@ -255,7 +255,7 @@ pub fn init_repo(engine: &Engine, parent: &str, name: &str, options: Option<mana
         Err(error) => return Err(error.to_string()),
     };
     if nonempty {
-        return Err("Choose an empty folder for a new repository. Existing files were not changed.".into());
+        return Err(tr!("core-system-choose-an-empty-folder-for-a").into());
     }
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let opts = options.unwrap_or_default();
@@ -346,7 +346,7 @@ pub fn available_clone_folder(parent: &Path, base: &str) -> Result<String, Strin
             Ok(_) => {}
         }
     }
-    Err("No available clone folder name was found. Choose a different name or parent folder.".into())
+    Err(tr!("core-system-no-available-clone-folder-name-was").into())
 }
 
 /// A free folder name in `parent` for a clone of `url`.
@@ -358,7 +358,7 @@ pub fn suggest_clone_folder(url: &str, parent: &str) -> Result<String, String> {
 pub fn clone_repo(engine: &Engine, url: &str, parent: &str, options: Option<CloneOptions>) -> Result<String, String> {
     let url = url.trim().to_owned();
     if url.is_empty() || url.starts_with('-') || url.contains(['\r', '\n', '\0']) {
-        return Err("Enter a repository URL or path, without command options.".into());
+        return Err(tr!("core-system-enter-a-repository-url-or-path").into());
     }
     // Absolute, so Git (which runs in the parent folder) and the steps after it use one place.
     let parent = std::path::absolute(parent).map_err(|e| e.to_string())?;
@@ -366,11 +366,11 @@ pub fn clone_repo(engine: &Engine, url: &str, parent: &str, options: Option<Clon
     let opts = options.unwrap_or_default();
     let base = clone_folder_base(&url);
     let name = match opts.folder_name.as_deref().map(str::trim).filter(|name| !name.is_empty()) {
-        Some(name) if !valid_clone_folder(name) => return Err("Use a single valid folder name inside the selected parent folder.".into()),
+        Some(name) if !valid_clone_folder(name) => return Err(tr!("core-system-use-a-single-valid-folder-name").into()),
         Some(name) => {
             let available = available_clone_folder(&parent, name)?;
             if available != name {
-                return Err(format!("Folder {name} already exists. Try {available}."));
+                return Err(tr!("core-system-folder-already-exists-try", name = name, available = available));
             }
             name.to_owned()
         }
@@ -395,7 +395,7 @@ pub fn clone_repo(engine: &Engine, url: &str, parent: &str, options: Option<Clon
     }
     if defer_checkout {
         if manage::tree_uses_lfs(&dest, "HEAD")? {
-            return Err(format!("{} The Git history was downloaded to {}.", manage::LFS_REQUIRED, dest.display()));
+            return Err(tr!("core-system-lfs-required-history-downloaded", folder = dest.display()));
         }
         let head = git::run(&dest, &["rev-parse", "--verify", "HEAD"]);
         if head.ok {
@@ -419,7 +419,7 @@ pub fn clone_repo(engine: &Engine, url: &str, parent: &str, options: Option<Clon
             }
             let out = engine.job("clone", "submodules", &dest, &update);
             if !out.ok {
-                return Err(format!("The repository was cloned, but its submodules could not be initialized: {}", out.message()));
+                return Err(tr!("core-system-the-repository-was-cloned-but-its", message = out.message()));
             }
         }
     }
@@ -436,7 +436,7 @@ pub fn clone_repo(engine: &Engine, url: &str, parent: &str, options: Option<Clon
         let refs: Vec<&str> = set.iter().map(String::as_str).collect();
         let s = engine.git(&dest, &refs);
         if !s.ok {
-            return Err(format!("The repository was cloned, but the sparse checkout could not be set: {}", s.message()));
+            return Err(tr!("core-system-the-repository-was-cloned-but-the", message = s.message()));
         }
     }
     Ok(dest.to_string_lossy().into_owned())

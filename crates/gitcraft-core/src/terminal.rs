@@ -76,7 +76,7 @@ pub fn shell_for(name: &str) -> Result<CommandBuilder, String> {
             let bash = crate::external::git_for_windows_program("bin/bash.exe");
             #[cfg(not(windows))]
             let bash: Option<std::path::PathBuf> = None;
-            let mut c = CommandBuilder::new(bash.ok_or("Git Bash wasn't found next to the configured Git executable.")?);
+            let mut c = CommandBuilder::new(bash.ok_or(tr!("core-system-git-bash-wasnt-found-next-to"))?);
             c.args(["--login", "-i"]);
             c
         }
@@ -165,7 +165,7 @@ impl Terminals {
         let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
         // Serialize the shell startup with removal of the owner's sessions.
         let mut sessions = self.sessions.lock().unwrap_or_else(|error| error.into_inner());
-        if !owner_is_open() { return Err("The repository window has closed.".into()); }
+        if !owner_is_open() { return Err(tr!("core-system-the-repository-window-has-closed").into()); }
         let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
         drop(pair.slave);
         let tree = crate::process_tree::ProcessTree::terminal_group(child.as_ref());
@@ -216,13 +216,13 @@ impl Terminals {
     }
 
     pub fn write(&self, owner: &str, id: u32, data: &str) -> Result<(), String> {
-        if data.len() > 256 * 1024 { return Err("Paste at most 256 KB at a time into the terminal.".into()); }
-        let writer = self.session_value(owner, id, |session| session.writer.clone()).ok_or("That terminal has closed")?;
-        writer.try_send(data.as_bytes().to_vec()).map_err(|_| "Terminal input is busy or closed. Wait before sending more input.".into())
+        if data.len() > 256 * 1024 { return Err(tr!("core-system-paste-at-most-256-kb-at").into()); }
+        let writer = self.session_value(owner, id, |session| session.writer.clone()).ok_or(tr!("core-system-that-terminal-has-closed"))?;
+        writer.try_send(data.as_bytes().to_vec()).map_err(|_| tr!("core-system-terminal-input-is-busy-or-closed").into())
     }
 
     pub fn resize(&self, owner: &str, id: u32, cols: u16, rows: u16) -> Result<(), String> {
-        let master = self.session_value(owner, id, |session| session.master.clone()).ok_or("That terminal has closed")?;
+        let master = self.session_value(owner, id, |session| session.master.clone()).ok_or(tr!("core-system-that-terminal-has-closed"))?;
         let result = master.lock().unwrap_or_else(|error| error.into_inner()).resize(PtySize { rows: rows.max(2), cols: cols.max(10), pixel_width: 0, pixel_height: 0 }).map_err(|e| e.to_string());
         result
     }

@@ -42,7 +42,7 @@ pub fn list(config: &ai::AiConfig) -> Result<Vec<Model>, String> {
 
 fn catalog_url(config: &ai::AiConfig) -> Result<url::Url, String> {
     let mut url =
-        url::Url::parse(&ai::api_url(config)?).map_err(|_| "Invalid AI endpoint URL.")?;
+        url::Url::parse(&ai::api_url(config)?).map_err(|_| tr!("core-ai-invalid-ai-endpoint-url"))?;
     let suffix = if config.provider == "anthropic" {
         "/messages"
     } else {
@@ -51,7 +51,7 @@ fn catalog_url(config: &ai::AiConfig) -> Result<url::Url, String> {
     let base = url
         .path()
         .strip_suffix(suffix)
-        .ok_or("Could not locate the model list for this endpoint.")?;
+        .ok_or(tr!("core-ai-could-not-locate-the-model-list"))?;
     let path = format!("{base}/models");
     url.set_path(&path);
     Ok(url)
@@ -62,9 +62,7 @@ fn list_api(config: &ai::AiConfig, key: Option<&str>) -> Result<Vec<Model>, Stri
     let provider = config.provider.as_str();
     let name = ai::provider_label(provider);
     if key.is_none() && !matches!(provider, "ollama" | "custom") {
-        return Err(format!(
-            "Save your {name} API key first, then fetch models."
-        ));
+        return Err(tr!("core-ai-save-your-api-key-first-then", name = name));
     }
     let client = crate::hosting::http_client();
     let anthropic = provider == "anthropic";
@@ -94,22 +92,22 @@ fn list_api(config: &ai::AiConfig, key: Option<&str>) -> Result<Vec<Model>, Stri
             let status = response.status().as_u16();
             match status {
                 200..=299 => {}
-                300..=399 => return Err(format!("{name} redirected the model request. Set the endpoint to the final address.")),
-                401 | 403 => return Err(format!("{name} rejected access to the model list. Check the saved API key.")),
-                404 | 405 => return Err(format!("{name} does not expose a model list at this endpoint. You can still enter a model ID manually.")),
-                code => return Err(format!("{name} returned HTTP {code} while listing models.")),
+                300..=399 => return Err(tr!("core-ai-redirected-the-model-request-set-the", name = name)),
+                401 | 403 => return Err(tr!("core-ai-rejected-access-to-the-model-list", name = name)),
+                404 | 405 => return Err(tr!("core-ai-does-not-expose-a-model-list", name = name)),
+                code => return Err(tr!("core-ai-returned-http-while-listing-models", name = name, code = code)),
             }
             let mut data = Vec::new();
             while let Some(chunk) = response.chunk().await.map_err(crate::hosting::transport_error)? {
                 if data.len() + chunk.len() > 4 * 1024 * 1024 {
-                    return Err(format!("{name} returned a model list larger than 4 MB."));
+                    return Err(tr!("core-ai-returned-a-model-list-larger-than", name = name));
                 }
                 data.extend_from_slice(&chunk);
             }
-            serde_json::from_slice(&data).map_err(|_| format!("{name} did not return a readable model list."))
+            serde_json::from_slice(&data).map_err(|_| tr!("core-ai-did-not-return-a-readable-model", name = name))
         }, context, Duration::from_secs(12)))?;
         let rows = body["data"].as_array().ok_or_else(|| {
-            format!("{name} did not return a model list. You can enter a model ID manually.")
+            tr!("core-ai-did-not-return-a-model-list", name = name)
         })?;
         models.extend(rows.iter().filter_map(|row| {
             let mut model = Model::from_fields(row, "id", "display_name")?;
@@ -128,13 +126,13 @@ fn list_api(config: &ai::AiConfig, key: Option<&str>) -> Result<Vec<Model>, Stri
         }
         let next = body["last_id"]
             .as_str()
-            .ok_or("The model list did not include its next page.")?;
+            .ok_or(tr!("core-ai-the-model-list-did-not-include"))?;
         if cursor.as_deref() == Some(next) {
-            return Err("The model server returned the same page twice.".into());
+            return Err(tr!("core-ai-the-model-server-returned-the-same").into());
         }
         cursor = Some(next.into());
     }
-    Err("The model list exceeded the page limit. Enter a model ID manually.".into())
+    Err(tr!("core-ai-the-model-list-exceeded-the-page").into())
 }
 
 #[cfg(test)]

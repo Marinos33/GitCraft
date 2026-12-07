@@ -17,7 +17,7 @@ pub fn review_removal(repo: &Path, path: &str) -> Result<(git::Worktree, Removal
     let target = repo.join(path);
     let worktree = git::try_worktrees(repo)?.into_iter().skip(1)
         .find(|worktree| same_path(Path::new(&worktree.path), &target))
-        .ok_or("This linked worktree is no longer registered.")?;
+        .ok_or(tr!("core-system-this-linked-worktree-is-no-longer"))?;
     let root = Path::new(&worktree.path);
     let state = if worktree.locked {
         RemovalState::Locked
@@ -38,7 +38,7 @@ pub enum CreationCheck {
 /// Check the destination and branch before asking Git to create the worktree.
 pub fn review_creation(repo: &Path, path: &str, branch: &str, new_branch: bool) -> Result<CreationCheck, String> {
     if path.is_empty() || branch.is_empty() || branch.starts_with('-') {
-        return Err("Choose a worktree folder and enter a valid branch name.".into());
+        return Err(tr!("core-system-choose-a-worktree-folder-and-enter").into());
     }
     let target = std::path::absolute(repo.join(path)).map_err(|err| err.to_string())?;
     let local_branch = branch.strip_prefix("refs/heads/").unwrap_or(branch);
@@ -47,9 +47,9 @@ pub fn review_creation(repo: &Path, path: &str, branch: &str, new_branch: bool) 
         if same_folder || (!new_branch && worktree.has_branch(local_branch)) {
             let openable = !worktree.prunable && Path::new(&worktree.path).is_dir();
             let message = if same_folder {
-                format!("The folder {} already has a worktree.", worktree.path)
+                tr!("core-system-the-folder-already-has-a-worktree", path = worktree.path)
             } else {
-                format!("{branch} is already checked out at {}.", worktree.path)
+                tr!("core-system-is-already-checked-out-at", branch = branch, path = worktree.path)
             };
             return Ok(CreationCheck::Existing { path: worktree.path, message, openable });
         }
@@ -57,19 +57,19 @@ pub fn review_creation(repo: &Path, path: &str, branch: &str, new_branch: bool) 
     match fs::read_dir(&target) {
         Ok(mut entries) => {
             if entries.next().is_some() {
-                return Err(format!("The folder {} already contains files. Choose an empty or new folder.", target.display()));
+                return Err(tr!("core-system-the-folder-already-contains-files-choose", path = target.display()));
             }
         }
         Err(err) if err.kind() == ErrorKind::NotFound => {}
-        Err(err) => return Err(format!("Could not use {}. {err}", target.display())),
+        Err(err) => return Err(tr!("core-system-could-not-use", path = target.display(), error = err)),
     }
     if new_branch {
         let name = git::run(repo, &["check-ref-format", "--branch", branch]);
         if !name.ok || name.stdout.trim() != branch {
-            return Err("Enter a valid name for the new branch.".into());
+            return Err(tr!("core-system-enter-a-valid-name-for-the").into());
         }
         if git::run(repo, &["show-ref", "--verify", "--quiet", &format!("refs/heads/{branch}")]).ok {
-            return Err(format!("The branch {branch} already exists. Choose the existing branch or enter a new name."));
+            return Err(tr!("core-system-the-branch-already-exists-choose-the", branch = branch));
         }
     }
     Ok(CreationCheck::Ready(target.to_string_lossy().into_owned()))
@@ -116,7 +116,7 @@ fn registered_link(entry: &Path) -> io::Result<PathBuf> {
 
 /// Recheck both sides of the Git link before allowing recursive removal.
 pub(crate) fn force_removal_path(dir: &Path, path: &str) -> Result<String, String> {
-    let changed = || "The worktree is locked, disconnected, or has moved. Refresh and review it again.".to_string();
+    let changed = || tr!("core-system-the-worktree-is-locked-disconnected-or").to_string();
     let target = dir.join(path);
     let worktree = git::try_worktrees(dir)?.into_iter().skip(1).find(|worktree| {
         same_path(Path::new(&worktree.path), &target)
@@ -150,7 +150,7 @@ pub(crate) fn forget_stale(dir: &Path, worktree: &git::Worktree) -> Result<(), S
         return Err(common.message());
     }
     forget_entry(Path::new(common.stdout.trim()), worktree).map_err(|error| {
-        format!("Could not remove the stale worktree registration. {error}")
+        tr!("core-system-could-not-remove-the-stale-worktree", error = error)
     })
 }
 
@@ -159,11 +159,11 @@ fn forget_entry(common: &Path, worktree: &git::Worktree) -> io::Result<()> {
     let canonical_common = common.canonicalize()?;
     let canonical_storage = storage.canonicalize()?;
     if canonical_storage != canonical_common.join("worktrees") {
-        return Err(io::Error::other("The worktree registry is outside the repository."));
+        return Err(io::Error::other(tr!("core-system-the-worktree-registry-is-outside-the")));
     }
     let link = Path::new(&worktree.path).join(".git");
     if !worktree.prunable || worktree.locked || !link.is_absolute() || !missing(&link)? {
-        return Err(io::Error::other("The worktree is locked or its Git link has changed."));
+        return Err(io::Error::other(tr!("core-system-the-worktree-is-locked-or-its")));
     }
 
     let mut matched = None;
@@ -183,16 +183,16 @@ fn forget_entry(common: &Path, worktree: &git::Worktree) -> io::Result<()> {
         }
         let canonical = path.canonicalize()?;
         if matched.is_some() || canonical != canonical_storage.join(entry.file_name()) {
-            return Err(io::Error::other("The worktree registration is ambiguous or redirected."));
+            return Err(io::Error::other(tr!("core-system-the-worktree-registration-is-ambiguous-or")));
         }
         matched = Some(path);
     }
-    let path = matched.ok_or_else(|| io::Error::other("Git's registration for this folder could not be found."))?;
+    let path = matched.ok_or_else(|| io::Error::other(tr!("core-system-gits-registration-for-this-folder-could")))?;
     let quarantine = tempfile::Builder::new().prefix("gitcraft-removed-worktree-").tempdir_in(&canonical_common)?;
     if !missing(&link)? || !missing(&path.join("locked"))? || !missing(&path.join("index.lock"))?
         || !same_path(&registered_link(&path)?, &link)
     {
-        return Err(io::Error::other("The worktree was reconnected or locked. Refresh and try again."));
+        return Err(io::Error::other(tr!("core-system-the-worktree-was-reconnected-or-locked")));
     }
     // Moving the verified entry out of the registry removes it atomically. The temporary
     // directory only owns Git administrative files, even if the old folder contains edits.

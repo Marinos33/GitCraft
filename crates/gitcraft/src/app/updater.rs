@@ -64,7 +64,7 @@ impl App {
         }
         if self.update.phase == Phase::Ready {
             if manual {
-                self.toast(true, "An update is ready. Restart GitCraft to install it.");
+                self.toast(true, tr!("app-an-update-is-ready-restart-gitcraft"));
             }
             return;
         }
@@ -87,7 +87,7 @@ impl App {
                     Ok(None) => {
                         app.update.phase = Phase::None;
                         if manual {
-                            app.toast(true, format!("GitCraft {VERSION} is the newest version."));
+                            app.toast(true, tr!("app-gitcraft-is-the-newest-version", version = VERSION));
                         }
                     }
                     Ok(Some(u)) => {
@@ -101,7 +101,7 @@ impl App {
                     Err(e) => {
                         app.update.phase = Phase::Failed;
                         if manual {
-                            app.toast_category(format!("Could not check for updates: {e}"), super::NoticeCategory::Updates);
+                            app.toast_category(tr!("app-could-not-check-for-updates", error = e), super::NoticeCategory::Updates);
                         }
                         app.update.error = Some(e);
                     }
@@ -131,7 +131,7 @@ impl App {
                     Err(e) => {
                         app.update.phase = Phase::Failed;
                         if manual {
-                            app.toast_category(format!("The update could not be downloaded: {e}"), super::NoticeCategory::Updates);
+                            app.toast_category(tr!("app-the-update-could-not-be-downloaded", error = e), super::NoticeCategory::Updates);
                         }
                         app.update.error = Some(e);
                     }
@@ -156,7 +156,7 @@ impl App {
         }
         if let Err(e) = self.settings.flush() {
             self.discarding = false;
-            self.toast_category(format!("Could not save preferences before restarting: {e}"), super::NoticeCategory::Updates);
+            self.toast_category(tr!("app-could-not-save-preferences-before-restarting", error = e), super::NoticeCategory::Updates);
             return;
         }
         // Let the new version take the window over instead of handing its launch to this one.
@@ -178,7 +178,7 @@ impl App {
             Err(e) => {
                 self.discarding = false;
                 self.resume_launches();
-                self.toast_category(format!("The update could not be installed: {e}"), super::NoticeCategory::Updates);
+                self.toast_category(tr!("app-the-update-could-not-be-installed", error = e), super::NoticeCategory::Updates);
             }
         }
     }

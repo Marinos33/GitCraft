@@ -25,7 +25,7 @@ pub fn make_file_patch(dir: &Path, file: &str, staged: bool, untracked: bool) ->
     if !output.ok && !(untracked && !output.stdout.is_empty() && output.stderr.is_empty()) {
         return Err(git::redact_diagnostic(&String::from_utf8_lossy(&output.stderr)));
     }
-    if output.stdout.is_empty() { return Err("This file has no changes to export.".into()); }
+    if output.stdout.is_empty() { return Err(tr!("core-system-this-file-has-no-changes-to").into()); }
     Ok(output.stdout)
 }
 
@@ -46,7 +46,7 @@ pub fn make_patch(dir: &Path, shas: &[String]) -> Result<Vec<u8>, String> {
         };
         let data = patch_bytes(&["diff", &baseline, "--binary", "--no-color", "--no-ext-diff", "--no-textconv", &context, &interhunk])?;
         if data.is_empty() {
-            return Err("There are no uncommitted changes to put in a patch (new files must be staged first).".into());
+            return Err(tr!("core-system-there-are-no-uncommitted-changes-to").into());
         }
         return Ok(data);
     }
@@ -60,13 +60,13 @@ pub fn make_patch(dir: &Path, shas: &[String]) -> Result<Vec<u8>, String> {
         let parents = git::run(dir, &["rev-list", "--parents", "-n", "1", sha]);
         if !parents.ok { return Err(parents.message()); }
         if parents.stdout.split_whitespace().count() > 2 {
-            return Err("Merge commits cannot be exported as mailbox patches. Choose the individual commits instead.".into());
+            return Err(tr!("core-system-merge-commits-cannot-be-exported-as").into());
         }
         let mut data = patch_bytes(&["format-patch", "-1", "--stdout", "--binary", &context, &interhunk, &prefix, "--no-numbered", "--no-cover-letter", &start, sha])?;
         // Native indices are one-based: number = i_native - 1 + S, total = N - 1 + S.
         number_subject(&mut data, i + PATCH_START_NUMBER, total - 1 + PATCH_START_NUMBER);
         if out.len() + data.len() > 64 * 1024 * 1024 {
-            return Err("The patch series exceeds the 64 MB export limit. Select fewer commits.".into());
+            return Err(tr!("core-system-the-patch-series-exceeds-the-64").into());
         }
         out.extend(data);
     }
@@ -82,13 +82,13 @@ pub fn patch_paths(dir: &Path, bytes: &[u8]) -> Result<Vec<String>, String> {
             return Err(git::redact_diagnostic(String::from_utf8_lossy(&output.stderr).trim()));
         }
         let paths_text = std::str::from_utf8(&output.stdout)
-            .map_err(|_| "The patch contains a path that is not valid UTF-8.")?;
+            .map_err(|_| tr!("core-system-the-patch-contains-a-path-that"))?;
         let mut records = paths_text.split_terminator('\0');
         while let Some(record) = records.next() {
-            let path = record.splitn(3, '\t').nth(2).ok_or("Git could not list all paths in the patch.")?;
+            let path = record.splitn(3, '\t').nth(2).ok_or(tr!("core-system-git-could-not-list-all-paths"))?;
             if path.is_empty() {
                 for _ in 0..2 {
-                    let name = records.next().filter(|name| !name.is_empty()).ok_or("Git could not identify both paths in a renamed file.")?;
+                    let name = records.next().filter(|name| !name.is_empty()).ok_or(tr!("core-system-git-could-not-identify-both-paths"))?;
                     paths.insert(name.to_owned());
                 }
             } else {
@@ -102,7 +102,7 @@ pub fn patch_paths(dir: &Path, bytes: &[u8]) -> Result<Vec<String>, String> {
     if bytes.split(|byte| *byte == b'\n').any(|line| line.starts_with(b"rename from ") || line.starts_with(b"copy from ")) {
         collect(&["apply", "--reverse", "--numstat", "-z"])?;
     }
-    if paths.is_empty() { return Err("No paths found in the patch.".into()); }
+    if paths.is_empty() { return Err(tr!("core-system-no-paths-found-in-the-patch").into()); }
     Ok(paths.into_iter().collect())
 }
 
@@ -197,15 +197,15 @@ pub fn commit_template(dir: &Path) -> Result<Option<(String, String)>, String> {
     let template = git::run(dir, &["config", "--path", "--get", "commit.template"]);
     if !template.ok || template.stdout.trim_end_matches(['\r', '\n']).is_empty() { return Ok(None); }
     let path = dir.join(template.stdout.trim_end_matches(['\r', '\n']));
-    let file = std::fs::File::open(path).map_err(|error| format!("Could not open the Git commit template: {error}"))?;
+    let file = std::fs::File::open(path).map_err(|error| tr!("core-system-could-not-open-the-git-commit", error = error))?;
     use std::io::Read;
     const LIMIT: u64 = 64 * 1024;
     let mut data = Vec::new();
     file.take(LIMIT + 1).read_to_end(&mut data).map_err(|error| error.to_string())?;
-    if data.len() as u64 > LIMIT || data.contains(&0) { return Err("Git commit templates must be text under 64 KB.".into()); }
+    if data.len() as u64 > LIMIT || data.contains(&0) { return Err(tr!("core-system-git-commit-templates-must-be-text").into()); }
     let cleaned = crate::read_jobs::run_bytes(git::git_command(dir, &["stripspace", "--strip-comments"]), LIMIT as usize, Some(data));
     if !cleaned.ok { return Err(String::from_utf8_lossy(&cleaned.stderr).trim().to_owned()); }
-    let text = String::from_utf8(cleaned.stdout).map_err(|_| "The Git commit template is not UTF-8.")?;
+    let text = String::from_utf8(cleaned.stdout).map_err(|_| tr!("core-system-the-git-commit-template-is-not"))?;
     let (summary, description) = text.trim_end().split_once('\n').unwrap_or((text.trim_end(), ""));
     if summary.is_empty() { return Ok(None); }
     Ok(Some((summary.to_owned(), description.trim().to_owned())))
@@ -226,7 +226,7 @@ fn snapshot_patch(file: &Path) -> Result<(tempfile::NamedTempFile, [u8; 32]), St
     use std::io::{Read, Write};
     let copy = || -> std::io::Result<_> {
         if !file.metadata()?.is_file() {
-            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "Select a regular file"));
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, tr!("core-system-select-a-regular-file")));
         }
         let mut source = std::fs::File::open(file)?;
         let mut snapshot = tempfile::NamedTempFile::new()?;
@@ -243,23 +243,23 @@ fn snapshot_patch(file: &Path) -> Result<(tempfile::NamedTempFile, [u8; 32]), St
         snapshot.flush()?;
         Ok((snapshot, digest.finalize().into()))
     };
-    copy().map_err(|error| format!("Could not read the patch for review: {error}"))
+    copy().map_err(|error| tr!("core-system-could-not-read-the-patch-for", error = error))
 }
 
 pub fn preview_patch_file(dir: &Path, file: &Path) -> Result<PatchPreview, String> {
     use std::io::Read;
     const PREVIEW_BYTES: usize = 24 * 1024;
     let (snapshot, digest) = snapshot_patch(file)?;
-    let path = snapshot.path().to_str().ok_or("The temporary patch path contains unsupported characters.")?;
+    let path = snapshot.path().to_str().ok_or(tr!("core-system-the-temporary-patch-path-contains-unsupported"))?;
     let mut bytes = Vec::new();
     std::fs::File::open(snapshot.path()).and_then(|input| input.take(PREVIEW_BYTES as u64 + 1).read_to_end(&mut bytes))
-        .map_err(|error| format!("Could not read the patch preview: {error}"))?;
+        .map_err(|error| tr!("core-system-could-not-read-the-patch-preview", error = error))?;
     let mailbox = bytes.starts_with(b"From ");
     let stats = git::run_limited(dir, &["apply", "--stat", "--summary", "--", path], 256 * 1024);
     let summary = if stats.ok {
         stats.stdout
     } else if mailbox {
-        "The file summary is unavailable for this mailbox. Git will decode the messages when you import them.".into()
+        tr!("core-system-the-file-summary-is-unavailable-for").into()
     } else {
         return Err(stats.message());
     };
@@ -277,7 +277,7 @@ pub fn preview_patch_file(dir: &Path, file: &Path) -> Result<PatchPreview, Strin
 pub fn apply_reviewed_patch(dir: &Path, file: &Path, expected: [u8; 32], run: &dyn Fn(&[&str]) -> git::GitOut) -> git::GitOut {
     match snapshot_patch(file) {
         Ok((snapshot, digest)) if digest == expected => apply_patch_file(dir, snapshot.path(), run),
-        Ok(_) => git::GitOut::failed("The patch file changed after you reviewed it. Open the preview again before applying."),
+        Ok(_) => git::GitOut::failed(tr!("core-system-the-patch-file-changed-after-you")),
         Err(error) => git::GitOut::failed(&error),
     }
 }
@@ -288,15 +288,15 @@ pub fn apply_patch_file(dir: &Path, file: &Path, run: &dyn Fn(&[&str]) -> git::G
     let source = std::fs::File::open(file).map(BufReader::new);
     let mailbox = match source.and_then(|mut source| source.fill_buf().map(|bytes| bytes.starts_with(b"From "))) {
         Ok(mailbox) => mailbox,
-        Err(error) => return git::GitOut::failed(&format!("Could not read the patch file: {error}")),
+        Err(error) => return git::GitOut::failed(&tr!("core-system-could-not-read-the-patch-file", error = error)),
     };
-    let Some(f) = file.to_str() else { return git::GitOut::failed("The patch filename contains unsupported characters."); };
+    let Some(f) = file.to_str() else { return git::GitOut::failed(tr!("core-system-the-patch-filename-contains-unsupported-characte")); };
     if mailbox {
         for state in ["rebase-apply", "rebase-merge", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"] {
             let path = git::run(dir, &["rev-parse", "--git-path", state]);
             let path = dir.join(path.stdout.trim());
             if path.exists() {
-                return git::GitOut::failed("Finish or abort the current Git operation before importing a mailbox patch.");
+                return git::GitOut::failed(tr!("core-system-finish-or-abort-the-current-git"));
             }
         }
         // Keep a newly conflicted session so the user can resolve or explicitly abort it.
@@ -326,9 +326,9 @@ pub struct RepoSummary {
 pub fn repo_summary(dir: &Path) -> RepoSummary {
     let unavailable = |reason| RepoSummary { unavailable: Some(reason), ..Default::default() };
     match dir.metadata() {
-        Ok(metadata) if !metadata.is_dir() => return unavailable("The saved path is a file. Choose the repository folder.".into()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return unavailable("The repository folder could not be found.".into()),
-        Err(error) => return unavailable(format!("Could not open the repository folder. {error}")),
+        Ok(metadata) if !metadata.is_dir() => return unavailable(tr!("core-system-the-saved-path-is-a-file").into()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return unavailable(tr!("core-system-the-repository-folder-could-not-be").into()),
+        Err(error) => return unavailable(tr!("core-system-could-not-open-the-repository-folder", error = error)),
         Ok(_) => {}
     }
     // Use the same recursion and rename rules as the working-directory lists.
@@ -411,12 +411,12 @@ pub fn range_diff(dir: &Path, before: &str, after: &str) -> Result<String, Strin
     let resolve = |range: &str| -> Result<String, String> {
         let (base, tip) = range.trim().split_once("..")
             .filter(|(base, tip)| !base.trim().is_empty() && !tip.trim().is_empty() && !tip.starts_with('.') && !tip.contains(".."))
-            .ok_or("Enter each range as base..tip, using two commit IDs, branches, or tags.")?;
+            .ok_or(tr!("core-system-enter-each-range-as-base-tip"))?;
         let commit = |reference: &str| -> Result<String, String> {
             let expression = format!("{}^{{commit}}", reference.trim());
             let result = git::run(dir, &["rev-parse", "--verify", "-q", "--end-of-options", &expression]);
             if result.ok { Ok(result.stdout.trim().to_owned()) }
-            else { Err(format!("Git could not resolve {} to a commit.", reference.trim())) }
+            else { Err(tr!("core-system-git-could-not-resolve-to-a", reference = reference.trim())) }
         };
         Ok(format!("{}..{}", commit(base)?, commit(tip)?))
     };
@@ -489,7 +489,7 @@ pub fn branch_pattern_matches(pattern: &str, text: &str) -> bool {
 pub fn conflict_check_with(dir: &Path, base: &[String], excluded: &[String]) -> ConflictCheck {
     let head = git::run(dir, &["symbolic-ref", "--short", "-q", "HEAD"]).stdout.trim().to_owned();
     if !head.is_empty() && excluded.iter().map(|p| p.trim()).filter(|p| !p.is_empty()).any(|p| branch_pattern_matches(p, &head)) {
-        return ConflictCheck { note: Some(format!("Conflict prevention is off while {head} is checked out.")), ..Default::default() };
+        return ConflictCheck { note: Some(tr!("core-system-conflict-prevention-is-off-while-is", head = head)), ..Default::default() };
     }
     let patterns: Vec<&str> = base.iter().map(|p| p.trim()).filter(|p| !p.is_empty()).collect();
     if patterns.is_empty() {
@@ -501,20 +501,20 @@ pub fn conflict_check_with(dir: &Path, base: &[String], excluded: &[String]) -> 
     let target = patterns.iter().filter(|p| !p.starts_with('!')).find_map(|p| names.iter().find(|n| branch_pattern_matches(p, n) && !skip(n)));
     match target {
         Some(t) => conflict_check(dir, Some(t)),
-        None => ConflictCheck { note: Some("No branch matches this repository's base branches.".into()), ..Default::default() },
+        None => ConflictCheck { note: Some(tr!("core-system-no-branch-matches-this-repositorys-base").into()), ..Default::default() },
     }
 }
 
 /// Files that would conflict if HEAD were merged with `target` (no working-folder changes).
 pub fn conflict_check(dir: &Path, target: Option<&str>) -> ConflictCheck {
     let Some(target) = target.map(|s| s.to_string()).or_else(|| default_target(dir)) else {
-        return ConflictCheck { note: Some("No target branch to compare with.".into()), ..Default::default() };
+        return ConflictCheck { note: Some(tr!("core-system-no-target-branch-to-compare-with").into()), ..Default::default() };
     };
     let target_commit = format!("{target}^{{commit}}");
     let tips = git::run(dir, &["rev-parse", "--revs-only", "--end-of-options", "HEAD^{commit}", &target_commit]);
     let commits: Vec<&str> = tips.stdout.lines().filter(|id| matches!(id.len(), 40 | 64) && id.bytes().all(|b| b.is_ascii_hexdigit())).collect();
     let [head, incoming] = commits.as_slice() else {
-        return ConflictCheck { target, note: Some("Git could not resolve both commits for the preview.".into()), ..Default::default() };
+        return ConflictCheck { target, note: Some(tr!("core-system-git-could-not-resolve-both-commits").into()), ..Default::default() };
     };
     let mut check = ConflictCheck { target, revisions: Some([(*head).into(), (*incoming).into()]), ..Default::default() };
     let mut args = merge_config(dir);
@@ -529,7 +529,7 @@ pub fn conflict_check(dir: &Path, target: Option<&str>) -> ConflictCheck {
     if let Some((tree, paths)) = o.stdout.split_once('\0') {
         if matches!(tree.len(), 40 | 64) && tree.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             check.files = paths.split_terminator('\0').filter(|path| !path.is_empty()).map(str::to_owned).collect();
-            check.note = check.files.is_empty().then(|| "Git reported a merge conflict without naming a file.".into());
+            check.note = check.files.is_empty().then(|| tr!("core-system-git-reported-a-merge-conflict-without").into());
             return check;
         }
     }

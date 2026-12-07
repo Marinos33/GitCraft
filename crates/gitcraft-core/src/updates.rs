@@ -102,34 +102,34 @@ fn keys_for(os: &str, arch: &str, installer: WindowsInstaller) -> Vec<&'static s
 /// The update `manifest` offers this build, if it is newer than `current`.
 pub fn pick(manifest: &Manifest, current: &str, keys: &[&str]) -> Result<Option<Update>, String> {
     if parse_version(&manifest.version).is_none() {
-        return Err("The update feed names an invalid version.".into());
+        return Err(tr!("core-system-the-update-feed-names-an-invalid").into());
     }
     if !is_newer(current, &manifest.version) {
         return Ok(None);
     }
-    let asset = keys.iter().find_map(|k| manifest.platforms.get(*k)).ok_or("The newest release has no update for this platform.")?;
-    let url = url::Url::parse(&asset.url).map_err(|_| "The update feed has an invalid download address.")?;
+    let asset = keys.iter().find_map(|k| manifest.platforms.get(*k)).ok_or(tr!("core-system-the-newest-release-has-no-update"))?;
+    let url = url::Url::parse(&asset.url).map_err(|_| tr!("core-system-the-update-feed-has-an-invalid"))?;
     if url.scheme() != "https" {
-        return Err("The update feed has an insecure download address.".into());
+        return Err(tr!("core-system-the-update-feed-has-an-insecure").into());
     }
     Ok(Some(Update { version: manifest.version.clone(), notes: manifest.notes.clone(), url: asset.url.clone(), signature: asset.signature.clone() }))
 }
 
 fn decode_text(b64: &str) -> Result<String, String> {
-    let bytes = base64::engine::general_purpose::STANDARD.decode(b64.trim()).map_err(|_| "The update signature is malformed.")?;
-    String::from_utf8(bytes).map_err(|_| "The update signature is malformed.".to_owned())
+    let bytes = base64::engine::general_purpose::STANDARD.decode(b64.trim()).map_err(|_| tr!("core-system-the-update-signature-is-malformed"))?;
+    String::from_utf8(bytes).map_err(|_| tr!("core-system-the-update-signature-is-malformed").to_owned())
 }
 
 /// Check `data` against a release signature (base64 of a minisign signature file) and the
 /// public key (base64 of a minisign public key file). A version in the signed comment has to be
 /// the announced one.
 pub fn verify(data: &[u8], signature: &str, public_key: &str, version: &str) -> Result<(), String> {
-    let key = minisign_verify::PublicKey::decode(&decode_text(public_key)?).map_err(|_| "The update public key is invalid.")?;
-    let sig = minisign_verify::Signature::decode(&decode_text(signature)?).map_err(|_| "The update signature is malformed.")?;
-    key.verify(data, &sig, true).map_err(|_| "The update's signature doesn't match. It was not installed.")?;
+    let key = minisign_verify::PublicKey::decode(&decode_text(public_key)?).map_err(|_| tr!("core-system-the-update-public-key-is-invalid"))?;
+    let sig = minisign_verify::Signature::decode(&decode_text(signature)?).map_err(|_| tr!("core-system-the-update-signature-is-malformed"))?;
+    key.verify(data, &sig, true).map_err(|_| tr!("core-system-the-updates-signature-doesnt-match-it"))?;
     let signed = sig.trusted_comment().split('\t').find_map(|kv| kv.strip_prefix("version:"));
     match signed {
-        Some(signed) if parse_version(signed) != parse_version(version) => Err(format!("The update is signed for version {signed}, not {version}.")),
+        Some(signed) if parse_version(signed) != parse_version(version) => Err(tr!("core-system-the-update-is-signed-for-version", signed = signed, version = version)),
         _ => Ok(()),
     }
 }
@@ -144,10 +144,10 @@ fn client(timeout: Duration) -> Result<reqwest::Client, String> {
 /// Whether this copy can install updates by itself, and why not.
 pub fn can_install() -> Result<(), String> {
     if cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_none() {
-        return Err("This copy was installed from a package. Install the newer DEB or RPM package from GitHub Releases.".into());
+        return Err(tr!("core-system-this-copy-was-installed-from-a").into());
     }
     if !(cfg!(windows) || cfg!(target_os = "linux") || cfg!(target_os = "macos")) {
-        return Err("Updates aren't available on this platform.".into());
+        return Err(tr!("core-system-updates-arent-available-on-this-platform").into());
     }
     Ok(())
 }
@@ -160,20 +160,20 @@ pub fn check(current: &str) -> Result<Option<Update>, String> {
             return Ok(None);
         }
         if !response.status().is_success() {
-            return Err(format!("The update feed answered {}.", response.status()));
+            return Err(tr!("core-system-the-update-feed-answered", status = response.status()));
         }
         // Read piece by piece and stop at the limit, whether or not the size was announced.
         if response.content_length().is_some_and(|n| n > MAX_FEED as u64) {
-            return Err("The update feed is too large.".into());
+            return Err(tr!("core-system-the-update-feed-is-too-large").into());
         }
         let mut bytes = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(crate::hosting::transport_error)? {
             if bytes.len() + chunk.len() > MAX_FEED {
-                return Err("The update feed is too large.".into());
+                return Err(tr!("core-system-the-update-feed-is-too-large").into());
             }
             bytes.extend_from_slice(&chunk);
         }
-        let manifest: Manifest = serde_json::from_slice(&bytes).map_err(|_| "The update feed is not valid.")?;
+        let manifest: Manifest = serde_json::from_slice(&bytes).map_err(|_| tr!("core-system-the-update-feed-is-not-valid"))?;
         pick(&manifest, current, &platform_keys())
     })
 }
@@ -181,7 +181,7 @@ pub fn check(current: &str) -> Result<Option<Update>, String> {
 /// A new folder with an unpredictable name that only this user can open, for a downloaded update to wait in
 /// until it is installed. It is kept: on Windows the installer runs after GitCraft has quit.
 fn download_dir() -> Result<PathBuf, String> {
-    tempfile::Builder::new().prefix("gitcraft-update-").tempdir().map(tempfile::TempDir::keep).map_err(|e| format!("Could not save the update: {e}"))
+    tempfile::Builder::new().prefix("gitcraft-update-").tempdir().map(tempfile::TempDir::keep).map_err(|e| tr!("core-system-could-not-save-the-update", error = e))
 }
 
 fn file_name(url: &str) -> String {
@@ -196,18 +196,18 @@ pub fn download(update: &Update, progress: impl Fn(Option<u32>) + Send) -> Resul
     let bytes = crate::runtime().block_on(async {
         let mut response = client(DOWNLOAD_TIMEOUT)?.get(&update.url).send().await.map_err(crate::hosting::transport_error)?;
         if !response.status().is_success() {
-            return Err(format!("The download answered {}.", response.status()));
+            return Err(tr!("core-system-the-download-answered", status = response.status()));
         }
         let total = response.content_length().filter(|n| *n > 0);
         if total.is_some_and(|n| n > MAX_DOWNLOAD) {
-            return Err("The update is too large.".into());
+            return Err(tr!("core-system-the-update-is-too-large").into());
         }
         let mut data = Vec::with_capacity(total.unwrap_or(0) as usize);
         progress(total.map(|_| 0));
         while let Some(chunk) = response.chunk().await.map_err(crate::hosting::transport_error)? {
             data.extend_from_slice(&chunk);
             if data.len() as u64 > MAX_DOWNLOAD {
-                return Err("The update is too large.".into());
+                return Err(tr!("core-system-the-update-is-too-large").into());
             }
             progress(total.map(|t| ((data.len() as u64 * 100) / t).min(100) as u32));
         }
@@ -216,7 +216,7 @@ pub fn download(update: &Update, progress: impl Fn(Option<u32>) + Send) -> Resul
     verify(&bytes, &update.signature, PUBLIC_KEY, &update.version)?;
     let dir = download_dir()?;
     let path = dir.join(file_name(&update.url));
-    std::fs::write(&path, &bytes).map_err(|e| format!("Could not save the update: {e}"))?;
+    std::fs::write(&path, &bytes).map_err(|e| tr!("core-system-could-not-save-the-update", error = e))?;
     Ok(path)
 }
 
@@ -226,30 +226,30 @@ pub fn install(file: &Path) -> Result<bool, String> {
     #[cfg(windows)]
     {
         use windows_sys::Win32::System::Threading::GetCurrentProcess;
-        let exe = std::env::current_exe().map_err(|e| format!("Could not find GitCraft: {e}"))?;
+        let exe = std::env::current_exe().map_err(|e| tr!("core-system-could-not-find-gitcraft", error = e))?;
         // SAFETY: GetCurrentProcess returns a valid pseudo-handle for this process.
         let creation_time = process_creation_time(unsafe { GetCurrentProcess() })
-            .map_err(|e| format!("Could not identify this GitCraft process: {e}"))?;
+            .map_err(|e| tr!("core-system-could-not-identify-this-gitcraft-process", error = e))?;
         let script = windows_update_script(file, &exe, std::process::id(), creation_time);
-        windows_update_command(&script)?.spawn().map_err(|e| format!("Could not schedule the installer: {e}"))?;
+        windows_update_command(&script)?.spawn().map_err(|e| tr!("core-system-could-not-schedule-the-installer", error = e))?;
         Ok(false)
     }
     #[cfg(target_os = "linux")]
     {
-        let target = PathBuf::from(std::env::var_os("APPIMAGE").ok_or("This copy is not an AppImage.")?);
+        let target = PathBuf::from(std::env::var_os("APPIMAGE").ok_or(tr!("core-system-this-copy-is-not-an-appimage"))?);
         install_appimage(file, &target)?;
         Ok(true)
     }
     #[cfg(target_os = "macos")]
     {
-        let bundle = app_bundle().ok_or("Could not find GitCraft's application bundle.")?;
+        let bundle = app_bundle().ok_or(tr!("core-system-could-not-find-gitcrafts-application-bundle"))?;
         install_bundle(file, &bundle)?;
         Ok(true)
     }
     #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     {
         let _ = file;
-        Err("Updates aren't available on this platform.".into())
+        Err(tr!("core-system-updates-arent-available-on-this-platform").into())
     }
 }
 
@@ -275,7 +275,7 @@ fn process_creation_time(handle: windows_sys::Win32::Foundation::HANDLE) -> std:
 fn windows_update_command(script: &str) -> Result<std::process::Command, String> {
     use std::os::windows::process::CommandExt;
     use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
-    let windows = std::env::var_os("SystemRoot").ok_or("Could not locate Windows PowerShell.")?;
+    let windows = std::env::var_os("SystemRoot").ok_or(tr!("core-system-could-not-locate-windows-powershell"))?;
     let powershell = PathBuf::from(windows).join("System32/WindowsPowerShell/v1.0/powershell.exe");
     let utf16: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let encoded = base64::engine::general_purpose::STANDARD.encode(utf16);
@@ -359,7 +359,7 @@ pub fn relaunch_target() -> Option<PathBuf> {
 
 /// Start the installed version, detached from this process.
 pub fn relaunch() -> Result<(), String> {
-    let target = relaunch_target().ok_or("Could not find the installed GitCraft.")?;
+    let target = relaunch_target().ok_or(tr!("core-system-could-not-find-the-installed-gitcraft"))?;
     let mut cmd = if cfg!(target_os = "macos") {
         let mut c = std::process::Command::new("/usr/bin/open");
         c.arg("-n").arg(&target);
@@ -367,7 +367,7 @@ pub fn relaunch() -> Result<(), String> {
     } else {
         std::process::Command::new(&target)
     };
-    cmd.spawn().map(|_| ()).map_err(|e| format!("Could not start GitCraft again: {e}"))
+    cmd.spawn().map(|_| ()).map_err(|e| tr!("core-system-could-not-start-gitcraft-again", error = e))
 }
 
 /// `/Applications/GitCraft.app` for `/Applications/GitCraft.app/Contents/MacOS/gitcraft`.
@@ -384,33 +384,33 @@ pub fn install_appimage(file: &Path, target: &Path) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
     let data = std::fs::read(file).map_err(|e| e.to_string())?;
     if !data.starts_with(b"\x7fELF") {
-        return Err("The update is not an AppImage.".into());
+        return Err(tr!("core-system-the-update-is-not-an-appimage").into());
     }
-    let dir = target.parent().ok_or("The AppImage has no folder.")?;
+    let dir = target.parent().ok_or(tr!("core-system-the-appimage-has-no-folder"))?;
     let mode = std::fs::metadata(target).map(|m| m.permissions().mode()).unwrap_or(0o755) | 0o111;
     let staged = dir.join(format!(".gitcraft-update-{}", std::process::id()));
-    std::fs::write(&staged, &data).map_err(|e| format!("Could not write the update next to the AppImage: {e}"))?;
+    std::fs::write(&staged, &data).map_err(|e| tr!("core-system-could-not-write-the-update-next", error = e))?;
     std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(mode)).map_err(|e| e.to_string())?;
     // One rename: the AppImage is never missing, and a running copy keeps its open file.
     std::fs::rename(&staged, target).map_err(|e| {
         let _ = std::fs::remove_file(&staged);
-        format!("Could not replace the AppImage: {e}")
+        tr!("core-system-could-not-replace-the-appimage", error = e)
     })
 }
 
 /// Unpack a signed `.app.tar.gz` and put its bundle in place of `bundle`.
 #[cfg(target_os = "macos")]
 fn install_bundle(file: &Path, bundle: &Path) -> Result<(), String> {
-    let parent = bundle.parent().ok_or("The application has no folder.")?;
+    let parent = bundle.parent().ok_or(tr!("core-system-the-application-has-no-folder"))?;
     let stamp = std::process::id();
     let staging = parent.join(format!(".gitcraft-update-{stamp}"));
     let _ = std::fs::remove_dir_all(&staging);
-    std::fs::create_dir_all(&staging).map_err(|e| format!("Could not unpack the update next to GitCraft: {e}"))?;
+    std::fs::create_dir_all(&staging).map_err(|e| tr!("core-system-could-not-unpack-the-update-next", error = e))?;
     let unpacked = (|| {
         let archive = std::fs::File::open(file).map_err(|e| e.to_string())?;
         let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(archive));
-        tar.unpack(&staging).map_err(|e| format!("Could not unpack the update: {e}"))?;
-        std::fs::read_dir(&staging).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == "app")).ok_or_else(|| "The update holds no application.".to_owned())
+        tar.unpack(&staging).map_err(|e| tr!("core-system-could-not-unpack-the-update", error = e))?;
+        std::fs::read_dir(&staging).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == "app")).ok_or_else(|| tr!("core-system-the-update-holds-no-application").to_owned())
     })();
     let new = match unpacked {
         Ok(p) => p,
@@ -420,11 +420,11 @@ fn install_bundle(file: &Path, bundle: &Path) -> Result<(), String> {
         }
     };
     let backup = parent.join(format!(".gitcraft-previous-{stamp}"));
-    std::fs::rename(bundle, &backup).map_err(|e| format!("Could not move the current GitCraft aside: {e}"))?;
+    std::fs::rename(bundle, &backup).map_err(|e| tr!("core-system-could-not-move-the-current-gitcraft", error = e))?;
     if let Err(e) = std::fs::rename(&new, bundle) {
         let _ = std::fs::rename(&backup, bundle);
         let _ = std::fs::remove_dir_all(&staging);
-        return Err(format!("Could not install the update: {e}"));
+        return Err(tr!("core-system-could-not-install-the-update", error = e));
     }
     let _ = std::fs::remove_dir_all(&backup);
     let _ = std::fs::remove_dir_all(&staging);
