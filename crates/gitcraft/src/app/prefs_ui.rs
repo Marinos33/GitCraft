@@ -38,6 +38,8 @@ pub struct PrefsUi {
     /// Preferences close, as they would be when the field loses focus.
     pub pending: HashMap<String, (Target, Pending)>,
     pub versions: Option<Loaded<gitcraft_core::prefs::Versions>>,
+    /// The Git path `versions` was read for; General can change it too.
+    versions_for: String,
     #[cfg(windows)]
     git_installations: Option<Loaded<Vec<String>>>,
     pub service: String,
@@ -1313,12 +1315,19 @@ impl App {
                 h(ui, tr!("prefs-experimental"));
                 note(ui, tr!("prefs-gitcraft-always-uses-the-git-executable"));
                 sub(ui, tr!("prefs-git-executable"));
+                let git_path = self.settings.string("gitPath", "");
+                if pui.versions_for != git_path {
+                    pui.versions = None;
+                    pui.versions_for = git_path;
+                }
                 if pui.versions.is_none() {
                     pui.versions = Some(Loaded::Loading);
-                    self.spawn(|| {
+                    let requested_for = pui.versions_for.clone();
+                    self.spawn(move || {
                         let v = gitcraft_core::prefs::versions("gpg");
                         super::Msg::Apply(Box::new(move |app: &mut App| {
-                            if let Some(p) = app.prefs.as_mut() {
+                            // A slower check for a previous Git path must not replace the current one.
+                            if let Some(p) = app.prefs.as_mut().filter(|p| p.versions_for == requested_for) {
                                 p.versions = Some(Loaded::Ready(v));
                             }
                         }))

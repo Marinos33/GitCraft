@@ -212,6 +212,7 @@ This file records notable changes to GitCraft. It follows [Keep a Changelog](htt
 
 ### Fixed
 
+- Detecting Git installations in Windows Preferences skips network shares and mapped network drives, and the Experimental page refreshes Git's version after you choose another executable in General. ([#191](https://github.com/ThyMystifiedSky/GitCraft/pull/191))
 - Spell checking in the commit message no longer marks Chinese, Japanese or Korean text as misspelled, and still checks English words written next to it. ([#196](https://github.com/ThyMystifiedSky/GitCraft/pull/196))
 - The Stage All and Unstage All buttons no longer cover the Working Changes headings, and a long heading ends in an ellipsis. Compose with AI shows only its icon when its label would cover Commit options, and an agent card's status no longer runs into its session count. ([#195](https://github.com/ThyMystifiedSky/GitCraft/pull/195))
 - Preferences shows “Checking for saved HTTPS credentials…” and “Forgetting…” with an ellipsis instead of a question mark. ([#195](https://github.com/ThyMystifiedSky/GitCraft/pull/195))

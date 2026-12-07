@@ -135,20 +135,43 @@ pub fn versions(gpg_program: &str) -> Versions {
 /// Find Windows Git executables on PATH and in the standard installer locations.
 #[cfg(windows)]
 pub fn windows_git_installations() -> Vec<String> {
-    let on_path = std::env::var_os("PATH").into_iter()
-        .flat_map(|value| std::env::split_paths(&value).collect::<Vec<_>>())
-        .map(|dir| dir.join("git.exe"));
-    let installed = [
+    let path_dirs = std::env::var_os("PATH").map(|value| std::env::split_paths(&value).collect()).unwrap_or_default();
+    let install_dirs = [
         ("ProgramW6432", "Git"),
         ("ProgramFiles", "Git"),
         ("ProgramFiles(x86)", "Git"),
         ("LOCALAPPDATA", "Programs/Git"),
-    ].into_iter().filter_map(|(var, relative)| {
-        std::env::var_os(var).map(|root| PathBuf::from(root).join(relative).join("cmd/git.exe"))
-    });
+    ].into_iter().filter_map(|(var, relative)| std::env::var_os(var).map(|root| PathBuf::from(root).join(relative))).collect();
+    git_installations(path_dirs, install_dirs, "git.exe", windows_network_path)
+}
+
+/// UNC paths and folders on mapped network drives, which detection must not touch.
+#[cfg(windows)]
+fn windows_network_path(path: &Path) -> bool {
+    use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
+    const DRIVE_REMOTE: u32 = 4;
+    let Some(std::path::Component::Prefix(prefix)) = path.components().next() else { return false };
+    match prefix.kind() {
+        std::path::Prefix::Disk(letter) | std::path::Prefix::VerbatimDisk(letter) => {
+            let root = [u16::from(letter), u16::from(b':'), u16::from(b'\\'), 0];
+            // SAFETY: root is a NUL-terminated wide string that outlives the call.
+            unsafe { GetDriveTypeW(root.as_ptr()) == DRIVE_REMOTE }
+        }
+        _ => true,
+    }
+}
+
+/// Existing `exe` files in each PATH folder, then in each installation's `cmd` folder.
+/// Relative and network PATH entries are skipped, and each executable is listed once.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn git_installations(path_dirs: Vec<PathBuf>, install_dirs: Vec<PathBuf>, exe: &str, is_network: impl Fn(&Path) -> bool) -> Vec<String> {
+    let on_path = path_dirs.into_iter().map(|dir| dir.join(exe));
+    let installed = install_dirs.into_iter().map(|dir| dir.join("cmd").join(exe));
     let mut choices: Vec<String> = Vec::new();
-    for path in on_path.chain(installed).filter(|path| path.is_absolute() && path.is_file()) {
+    for path in on_path.chain(installed).filter(|path| path.is_absolute()) {
         let Some(path_string) = path.to_str() else { continue };
+        // Probing a network share could reach a remote host and prompt for sign-in.
+        if is_network(&path) || !path.is_file() { continue; }
         if !choices.iter().any(|choice| same_path(&path, choice)) {
             choices.push(path_string.to_owned());
         }
@@ -328,6 +351,56 @@ pub fn delete_orig_files(dir: &Path) -> Vec<String> {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn git_installations_list_path_then_installed_copies_once() {
+        // Preferences offer these Git executables in a dropdown on Windows (#74).
+        let root = tempfile::tempdir().unwrap();
+        // Join each component so the expected paths use the platform's separator, as detection does.
+        let dir = |name: &str| name.split('/').fold(root.path().to_path_buf(), |path, part| path.join(part));
+        let add = |folder: &Path| { fs::create_dir_all(folder).unwrap(); fs::write(folder.join("git.exe"), b"").unwrap(); };
+        add(&dir("mingit/cmd"));
+        add(&dir("Git/cmd"));
+        add(&dir("LocalGit/cmd"));
+        fs::create_dir_all(dir("empty/cmd")).unwrap();
+        fs::create_dir_all(dir("Missing")).unwrap();
+        let shown = |path: &str| dir(path).join("git.exe").to_str().unwrap().to_owned();
+        let found = git_installations(
+            vec![dir("mingit/cmd"), PathBuf::from("relative/cmd"), dir("empty/cmd"), dir("Git/cmd"), dir("mingit/cmd")],
+            vec![dir("Missing"), dir("Git"), dir("LocalGit")],
+            "git.exe",
+            |_| false,
+        );
+        assert_eq!(found, vec![shown("mingit/cmd"), shown("Git/cmd"), shown("LocalGit/cmd")],
+            "PATH entries come first, installer folders follow, and repeats, relative entries and folders without git.exe are left out");
+        assert!(git_installations(vec![], vec![dir("Missing")], "git.exe", |_| false).is_empty());
+        assert!(git_installations(vec![dir("mingit/cmd")], vec![], "git.exe", |p| p.starts_with(root.path())).is_empty(),
+            "folders on a network drive are not probed");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn git_installations_keep_verbatim_local_paths_and_skip_unc_paths() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path().canonicalize().unwrap();
+        assert!(matches!(
+            dir.components().next(),
+            Some(std::path::Component::Prefix(prefix))
+                if matches!(prefix.kind(), std::path::Prefix::VerbatimDisk(_))
+        ));
+        let git = dir.join("git.exe");
+        fs::write(&git, b"").unwrap();
+
+        let found = git_installations(
+            vec![dir, PathBuf::from(r"\\server\share"), PathBuf::from(r"\\?\UNC\server\share")],
+            vec![],
+            "git.exe",
+            windows_network_path,
+        );
+        assert_eq!(found, [git.to_str().unwrap()]);
+        assert!(windows_network_path(Path::new(r"\\server\share")));
+        assert!(windows_network_path(Path::new(r"\\?\UNC\server\share")));
+    }
 
     #[test]
     fn config_get_reads_an_empty_autocrlf_as_false() {
