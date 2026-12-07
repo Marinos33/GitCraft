@@ -51,7 +51,7 @@ pub struct Comment {
 fn collect(id: &str, url: &str) -> Result<Value, String> {
     crate::pagination::collect(url, |next| {
         if id == "forgejo" && !crate::hosting::forgejo_api_url(&config().forgejo_host, next) {
-            return Err("The repository service returned a URL outside the configured Forgejo API path.".into());
+            return Err(tr!("core-hosting-the-repository-service-returned-a-url").into());
         }
         crate::hosting::http_page("GET", next, &auth(id)?, None)
     })
@@ -111,33 +111,33 @@ fn check_private_patch_destination(
     let valid_name = |value: &str| !value.is_empty() && !matches!(value, "." | "..") &&
         value.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'));
     let (owner, project) = repository.split_once('/').filter(|(owner, project)| valid_name(owner) && valid_name(project))
-        .ok_or("Enter a GitHub repository as owner/repository.")?;
+        .ok_or(tr!("core-hosting-enter-a-github-repository-as-owner"))?;
     if branch.is_empty() || branch.starts_with(['-', '.']) || branch.contains("..") || branch.chars().any(char::is_control) {
-        return Err("Enter the name of an existing destination branch.".into());
+        return Err(tr!("core-hosting-enter-the-name-of-an-existing").into());
     }
     if !valid_name(file) || !file.ends_with(".patch") {
-        return Err("Enter a patch filename ending in .patch. Use letters, numbers, dots, hyphens or underscores.".into());
+        return Err(tr!("core-hosting-enter-a-patch-filename-ending-in").into());
     }
     let root = format!("/repos/{}/{}", q(owner), q(project));
     let repo = request("GET", &root, None)?;
     if repo["private"] != true || repo["visibility"] != "private" || repo["archived"] == true || repo["disabled"] == true {
-        return Err("Choose an active GitHub repository with private visibility.".into());
+        return Err(tr!("core-hosting-choose-an-active-github-repository-with").into());
     }
     let account = request("GET", "/user", None)?;
-    let account_id = account["id"].as_u64().filter(|id| *id != 0).ok_or("GitHub did not confirm the signed-in account.")?;
-    let account = account["login"].as_str().filter(|login| !login.is_empty()).ok_or("GitHub did not confirm the signed-in account name.")?;
-    let repository_id = repo["id"].as_u64().filter(|id| *id != 0).ok_or("GitHub did not confirm the repository identity.")?;
+    let account_id = account["id"].as_u64().filter(|id| *id != 0).ok_or(tr!("core-hosting-github-did-not-confirm-the-signed"))?;
+    let account = account["login"].as_str().filter(|login| !login.is_empty()).ok_or(tr!("core-hosting-github-did-not-confirm-the-signed-2"))?;
+    let repository_id = repo["id"].as_u64().filter(|id| *id != 0).ok_or(tr!("core-hosting-github-did-not-confirm-the-repository"))?;
     let controls_repository = repo["owner"]["id"].as_u64() == Some(account_id) || repo["permissions"]["admin"] == true;
     if !controls_repository || repo["permissions"]["push"] != true {
-        return Err("Choose a private repository that you own or administer and can write to.".into());
+        return Err(tr!("core-hosting-choose-a-private-repository-that-you").into());
     }
     let branch_data = request("GET", &format!("{root}/branches/{}", q(branch)), None)?;
     let head = branch_data["commit"]["sha"].as_str().filter(|sha| sha.len() == 40 && sha.bytes().all(|byte| byte.is_ascii_hexdigit()))
-        .filter(|_| branch_data["name"].as_str() == Some(branch)).ok_or("GitHub did not confirm the destination branch.")?;
+        .filter(|_| branch_data["name"].as_str() == Some(branch)).ok_or(tr!("core-hosting-github-did-not-confirm-the-destination"))?;
     let path = format!("{root}/contents/gitcraft-patches/{}?ref={}", q(file), q(branch));
     match request("GET", &path, None) {
         Err(error) if error.starts_with("404:") => {}
-        Ok(_) => return Err("A file with that name already exists on the destination branch.".into()),
+        Ok(_) => return Err(tr!("core-hosting-a-file-with-that-name-already").into()),
         Err(error) => return Err(error),
     }
     Ok(PrivatePatchDestination { repository: repository.to_owned(), branch: branch.to_owned(), file: file.to_owned(),
@@ -158,7 +158,7 @@ fn upload_private_patch(
     use base64::Engine;
     let current = check_private_patch_destination(&reviewed.repository, &reviewed.branch, &reviewed.file, request)?;
     if &current != reviewed {
-        return Err("The signed-in account, repository or branch tip changed. Review the patch again before uploading.".into());
+        return Err(tr!("core-hosting-the-signed-in-account-repository-or").into());
     }
     let root = reviewed.repository.split('/').map(q).collect::<Vec<_>>().join("/");
     let file = q(&reviewed.file);
@@ -170,7 +170,7 @@ fn upload_private_patch(
     if let Some(sha) = response["commit"]["sha"].as_str().filter(|sha| sha.len() == 40 && sha.bytes().all(|byte| byte.is_ascii_hexdigit())) {
         Ok(format!("https://github.com/{root}/commit/{sha}"))
     } else {
-        Err("GitHub accepted the request but did not return a commit link. Check the destination branch before trying again.".into())
+        Err(tr!("core-hosting-github-accepted-the-request-but-did").into())
     }
 }
 
@@ -434,7 +434,7 @@ fn pull_identity(r: &RemoteRepo, base: &str) -> Result<String, String> {
         }
         _ => String::new(),
     };
-    if id.is_empty() { Err("Connect a named account to filter by author or reviewer.".into()) } else { Ok(id) }
+    if id.is_empty() { Err(tr!("core-hosting-connect-a-named-account-to-filter").into()) } else { Ok(id) }
 }
 
 fn pull_person_matches(service: &str, row: &Value, filter: PullFilter, identity: &str) -> bool {
@@ -542,7 +542,7 @@ fn check_state(value: &str) -> &'static str {
 
 pub fn commit_checks(r: &RemoteRepo, sha: &str, number: Option<u64>) -> Result<Vec<CommitCheck>, String> {
     if !matches!(sha.len(), 40 | 64) || !sha.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return Err("Choose a commit with a full Git hash.".into());
+        return Err(tr!("core-hosting-choose-a-commit-with-a-full").into());
     }
     let base = api_base(&r.service);
     let mut checks = Vec::new();
@@ -579,7 +579,7 @@ pub fn commit_checks(r: &RemoteRepo, sha: &str, number: Option<u64>) -> Result<V
             };
             for row in list(&rget(r, &url)?) {
                 if number.is_some() && row["sha"] != sha { continue; }
-                if number.is_some() { add(format!("Pipeline #{}", s(&row["id"])), s(&row["status"]), s(&row["web_url"])); }
+                if number.is_some() { add(tr!("core-hosting-pipeline", id = s(&row["id"])), s(&row["status"]), s(&row["web_url"])); }
                 else { add(s(&row["name"]), s(&row["status"]), s(&row["target_url"])); }
             }
         }
@@ -607,7 +607,7 @@ pub fn commit_checks(r: &RemoteRepo, sha: &str, number: Option<u64>) -> Result<V
                 add(s(&row["context"]["name"]), s(&row["state"]), s(&row["targetUrl"]));
             }
         }
-        _ => return Err("This hosting service does not publish commit checks through GitCraft.".into()),
+        _ => return Err(tr!("core-hosting-this-hosting-service-does-not-publish").into()),
     }
     let mut seen = std::collections::HashSet::new();
     checks.retain(|check| seen.insert((check.name.clone(), check.url.clone())));
@@ -623,7 +623,7 @@ pub fn pull_request(r: &RemoteRepo, number: u64) -> Result<PullRequest, String> 
         "bitbucket" => bitbucket_pr(&rget(r, &format!("{base}/repositories/{}/pullrequests/{number}", r.path))?),
         "bitbucket-server" => bitbucket_server_pr(&rget(r, &format!("{base}{}/pull-requests/{number}", bbs_path(r)))?),
         "azure" | "azure-server" => azure_pr(&rget(r, &azure_url(r, &format!("/pullrequests/{number}?api-version=7.1")))?, &r.web),
-        _ => return Err("This hosting service does not support pull-request checkout.".into()),
+        _ => return Err(tr!("core-hosting-this-hosting-service-does-not-support").into()),
     })
 }
 
@@ -645,9 +645,9 @@ pub fn pull_request_details(r: &RemoteRepo, number: u64) -> Result<PullRequestDe
             let methods = [("merge", "allow_merge_commit"), ("squash", "allow_squash_merge"), ("rebase", "allow_rebase_merge")]
                 .into_iter().filter_map(|(method, field)| (policy[field].as_bool() == Some(true)).then_some(method)).collect();
             let status = match (detail["mergeable"].as_bool(), detail["mergeable_state"].as_str()) {
-                (Some(false), _) | (_, Some("dirty")) => Some("Resolve merge conflicts on the hosting service."),
-                (None, _) => Some("The hosting service is checking mergeability. Refresh to check again."),
-                (_, Some("blocked")) => Some("The hosting service is waiting for required reviews or checks."),
+                (Some(false), _) | (_, Some("dirty")) => Some(tr!("core-hosting-resolve-merge-conflicts-on-the-hosting")),
+                (None, _) => Some(tr!("core-hosting-the-hosting-service-is-checking-mergeability")),
+                (_, Some("blocked")) => Some(tr!("core-hosting-the-hosting-service-is-waiting-for")),
                 _ => None,
             };
             (github_pr(&detail), methods, status)
@@ -659,7 +659,7 @@ pub fn pull_request_details(r: &RemoteRepo, number: u64) -> Result<PullRequestDe
             let methods = [("merge", "allow_merge_commits"), ("squash", "allow_squash_merge"), ("rebase", "allow_rebase"),
                 ("rebase_merge", "allow_rebase_explicit"), ("fast_forward", "allow_fast_forward_only_merge")]
                 .into_iter().filter_map(|(method, flag)| (policy[flag] == true).then_some(method)).collect();
-            let status = (detail["mergeable"] == false).then_some("The hosting service reports that this pull request cannot be merged yet.");
+            let status = (detail["mergeable"] == false).then_some(tr!("core-hosting-the-hosting-service-reports-that-this"));
             (forge_pr(&detail), methods, status)
         }
         "gitlab" | "gitlab-self" => {
@@ -674,12 +674,12 @@ pub fn pull_request_details(r: &RemoteRepo, number: u64) -> Result<PullRequestDe
                 _ => vec!["default"],
             };
             let status = match detail["detailed_merge_status"].as_str() {
-                _ if detail["has_conflicts"] == true => Some("Resolve merge conflicts on the hosting service."),
-                Some("not_approved" | "requested_changes") => Some("The merge request needs approval."),
-                Some("need_rebase") => Some("Rebase the source branch before merging."),
-                Some("checking" | "unchecked" | "preparing" | "approvals_syncing") => Some("The hosting service is checking mergeability. Refresh to check again."),
+                _ if detail["has_conflicts"] == true => Some(tr!("core-hosting-resolve-merge-conflicts-on-the-hosting")),
+                Some("not_approved" | "requested_changes") => Some(tr!("core-hosting-the-merge-request-needs-approval")),
+                Some("need_rebase") => Some(tr!("core-hosting-rebase-the-source-branch-before-merging")),
+                Some("checking" | "unchecked" | "preparing" | "approvals_syncing") => Some(tr!("core-hosting-the-hosting-service-is-checking-mergeability")),
                 Some("mergeable" | "draft_status") | None => None,
-                Some(_) => Some("The hosting service reports an unmet merge requirement. Review it in the browser."),
+                Some(_) => Some(tr!("core-hosting-the-hosting-service-reports-an-unmet")),
             };
             (gitlab_mr(&detail), methods, status)
         }
@@ -697,15 +697,15 @@ pub fn pull_request_details(r: &RemoteRepo, number: u64) -> Result<PullRequestDe
             if methods.is_empty() { methods.push("default"); }
             let checks = rget(r, &format!("{url}/mergeability/checks")).unwrap_or_default();
             let status = list(&checks["values"]).iter().any(|check| check["blocking"] == true && check["status"] != "PASSED")
-                .then_some("The hosting service reports a blocking merge check. Review it in the browser.");
+                .then_some(tr!("core-hosting-the-hosting-service-reports-a-blocking"));
             (bitbucket_pr(&detail), methods, status)
         }
         "bitbucket-server" => {
             let url = format!("{base}{}/pull-requests/{number}", bbs_path(r));
             let detail = rget(r, &url)?;
             let check = rget(r, &format!("{url}/merge")).unwrap_or_default();
-            let status = if check["conflicted"] == true { Some("Resolve merge conflicts on the hosting service.") }
-                else if check["canMerge"] == false { Some("The hosting service reports an unmet merge requirement. Review it in the browser.") }
+            let status = if check["conflicted"] == true { Some(tr!("core-hosting-resolve-merge-conflicts-on-the-hosting")) }
+                else if check["canMerge"] == false { Some(tr!("core-hosting-the-hosting-service-reports-an-unmet")) }
                 else { None };
             (bitbucket_server_pr(&detail), vec!["default"], status)
         }
@@ -727,9 +727,9 @@ pub fn pull_request_details(r: &RemoteRepo, number: u64) -> Result<PullRequestDe
                 }
             }
             let status = match detail["mergeStatus"].as_str() {
-                Some("conflicts") => Some("Resolve merge conflicts on the hosting service."),
-                Some("queued") => Some("The hosting service is checking mergeability. Refresh to check again."),
-                Some("rejectedByPolicy") => Some("The hosting service is waiting for required reviews or checks."),
+                Some("conflicts") => Some(tr!("core-hosting-resolve-merge-conflicts-on-the-hosting")),
+                Some("queued") => Some(tr!("core-hosting-the-hosting-service-is-checking-mergeability")),
+                Some("rejectedByPolicy") => Some(tr!("core-hosting-the-hosting-service-is-waiting-for")),
                 _ => None,
             };
             let status = status.or_else(|| {
@@ -739,15 +739,15 @@ pub fn pull_request_details(r: &RemoteRepo, number: u64) -> Result<PullRequestDe
                 list(&checks["value"]).iter().any(|check| {
                     check["configuration"]["isEnabled"] == true && check["configuration"]["isBlocking"] == true
                         && matches!(check["status"].as_str(), Some("queued" | "running" | "rejected" | "broken"))
-                }).then_some("The hosting service is waiting for required reviews or checks.")
+                }).then_some(tr!("core-hosting-the-hosting-service-is-waiting-for"))
             });
             (azure_pr(&detail, &r.web), methods, status)
         }
-        _ => return Err("This hosting service does not support pull requests.".into()),
+        _ => return Err(tr!("core-hosting-this-hosting-service-does-not-support-2").into()),
     };
     crate::read_jobs::check()?;
-    let merge_status = if request.draft { Some("Draft pull requests cannot be merged.") }
-        else if !matches!(request.state.to_ascii_lowercase().as_str(), "open" | "opened" | "active") { Some("This pull request is closed.") }
+    let merge_status = if request.draft { Some(tr!("core-hosting-draft-pull-requests-cannot-be-merged")) }
+        else if !matches!(request.state.to_ascii_lowercase().as_str(), "open" | "opened" | "active") { Some(tr!("core-hosting-this-pull-request-is-closed")) }
         else { status };
     Ok(PullRequestDetails { request, merge_methods: methods, merge_status })
 }
@@ -764,7 +764,7 @@ pub fn pr_checkout(r: &RemoteRepo, pr: &PullRequest) -> Result<PrCheckout, Strin
     };
     let url = if matches!(r.service.as_str(), "github" | "github-enterprise" | "gitlab" | "gitlab-self" | "bitbucket-server") { r.web.clone() } else { pr.source_url.clone() };
     if !url.starts_with("https://") || reference.is_empty() || pr.source_sha.is_empty() {
-        return Err("The pull request has no available source repository or commit. Refresh it or open it in the browser.".into());
+        return Err(tr!("core-hosting-the-pull-request-has-no-available").into());
     }
     Ok(PrCheckout { url, reference, expected: pr.source_sha.clone() })
 }
@@ -807,7 +807,7 @@ pub fn issues(r: &RemoteRepo) -> Result<Vec<Issue>, String> {
             let (project_url, _) = azure_project(r);
             let project = url::Url::parse(&project_url).ok()
                 .and_then(|url| url.path_segments()?.next_back().map(str::to_owned))
-                .ok_or("The Azure repository has no project.")?;
+                .ok_or(tr!("core-hosting-the-azure-repository-has-no-project"))?;
             let project = percent_decode_path(&project);
             tracker_issues(&Tracker { kind: r.service.clone(), project }, false)?
         }
@@ -824,11 +824,11 @@ fn percent_decode_path(value: &str) -> String {
 
 fn azure_workitem_page(url: &str, endpoint: &str, base: &str, version: &str, scope: &str, mut fetch: impl FnMut(&str, &str, Option<Value>) -> Result<Value, String>) -> Result<crate::hosting::HttpPage, String> {
     let fields = "System.Title,System.State,System.ChangedDate,System.Tags,System.CreatedBy,System.TeamProject";
-                let after = crate::pagination::parameter(url, "gitcraftAfter").and_then(|v| v.parse::<u64>().ok()).ok_or("Invalid work-item continuation")?;
+                let after = crate::pagination::parameter(url, "gitcraftAfter").and_then(|v| v.parse::<u64>().ok()).ok_or(tr!("core-hosting-invalid-work-item-continuation"))?;
                 let wiql = format!("Select [System.Id] From WorkItems Where {scope} And [System.State] Not In ('Closed','Done','Removed') And [System.Id] > {after} Order By [System.Id] Asc");
                 let ids = fetch("POST", endpoint, Some(json!({"query":wiql})))?;
                 let ids: Vec<u64> = list(&ids["workItems"]).iter().filter_map(|v| v["id"].as_u64()).collect();
-                if ids.iter().any(|id| *id <= after) { return Err("The service returned a repeated work-item page.".into()); }
+                if ids.iter().any(|id| *id <= after) { return Err(tr!("core-hosting-the-service-returned-a-repeated-work").into()); }
                 let next = if ids.len() == 50 { ids.iter().max().map(|id| crate::pagination::with_parameter(url, "gitcraftAfter", &id.to_string())) } else { None };
                 let mut value = if ids.is_empty() { json!({"value":[]}) } else {
                     let ids = ids.iter().map(u64::to_string).collect::<Vec<_>>().join(",");
@@ -857,7 +857,7 @@ pub fn tracker_issues(t: &Tracker, mine: bool) -> Result<Vec<Issue>, String> {
         }
         "azure" | "azure-server" => {
             if id == "azure" && config().azure_org.trim().is_empty() || id == "azure-server" && crate::hosting::azure_server_base().is_none() {
-                return Err("Set your Azure DevOps organization or collection in Preferences > Integrations.".into());
+                return Err(tr!("core-hosting-set-your-azure-devops-organization-or").into());
             }
             let base = api_base(id);
             let version = if id == "azure-server" { "7.0" } else { "7.1" };
@@ -886,7 +886,7 @@ pub fn tracker_issues(t: &Tracker, mine: bool) -> Result<Vec<Issue>, String> {
                 })
                 .collect())
         }
-        _ => Err("Choose an issue tracker".into()),
+        _ => Err(tr!("core-hosting-choose-an-issue-tracker").into()),
     }
 }
 
@@ -905,7 +905,7 @@ pub fn create_issue(r: Option<&RemoteRepo>, t: &Tracker, title: &str, body: &str
             Ok(Issue { title: title.into(), url: format!("https://{}/browse/{key}", host_of(id)), number: key.rsplit('-').next().and_then(|n| n.parse().ok()).unwrap_or(0), key, tracker: id.into(), ..Default::default() })
         }
         _ => {
-            let r = r.ok_or("This repository's remote isn't on a connected service.")?;
+            let r = r.ok_or(tr!("core-hosting-this-repositorys-remote-isnt-on-a"))?;
             let b = api_base(&r.service);
             match r.service.as_str() {
                 "gitea" | "forgejo" | "codeberg" => Ok(forge_issue(&rsend(r, "POST", &format!("{b}/repos/{}/issues", r.path), json!({ "title": title, "body": body }))?, &r.service)),
@@ -915,7 +915,7 @@ pub fn create_issue(r: Option<&RemoteRepo>, t: &Tracker, title: &str, body: &str
                     let v = rsend(r, "POST", &format!("{b}/repositories/{}/issues", r.path), json!({ "title": title, "content": { "raw": body } }))?;
                     Ok(Issue { number: v["id"].as_u64().unwrap_or(0), title: title.into(), url: s(&v["links"]["html"]["href"]), tracker: "bitbucket".into(), ..Default::default() })
                 }
-                _ => Err("Creating issues isn't available for this service.".into()),
+                _ => Err(tr!("core-hosting-creating-issues-isnt-available-for-this").into()),
             }
         }
     }
@@ -986,7 +986,7 @@ pub fn add_comment(r: &RemoteRepo, number: u64, body: &str) -> Result<(), String
         "bitbucket" => rsend(r, "POST", &format!("{b}/repositories/{}/pullrequests/{number}/comments", r.path), json!({ "content": { "raw": body } })),
         "bitbucket-server" => rsend(r, "POST", &format!("{b}{}/pull-requests/{number}/comments", bbs_path(r)), json!({ "text": body })),
         "azure" | "azure-server" => rsend(r, "POST", &azure_url(r, &format!("/pullRequests/{number}/threads?api-version=7.1")), json!({ "comments": [{ "parentCommentId": 0, "content": body, "commentType": 1 }], "status": 1 })),
-        _ => Err("Not supported for this service".into()),
+        _ => Err(tr!("core-hosting-not-supported-for-this-service").into()),
     }
     .map(|_| ())
 }
@@ -1024,7 +1024,7 @@ pub fn create_pr(r: &RemoteRepo, source: &str, target: &str, title: &str, body: 
             )?,
             &r.web,
         )),
-        _ => Err("Not supported for this service".into()),
+        _ => Err(tr!("core-hosting-not-supported-for-this-service").into()),
     }
 }
 
@@ -1035,7 +1035,7 @@ struct MergeWait { key: String, cancelled: std::sync::Arc<std::sync::atomic::Ato
 impl MergeWait {
     fn new(r: &RemoteRepo, number: u64) -> Result<Self, String> {
         let key=merge_key(r,number);let mut waiters=MERGE_WAITERS.get_or_init(Default::default).lock().unwrap();
-        if waiters.get(&key).and_then(std::sync::Weak::upgrade).is_some() { return Err("This pull request already has a merge request running.".into()); }
+        if waiters.get(&key).and_then(std::sync::Weak::upgrade).is_some() { return Err(tr!("core-hosting-this-pull-request-already-has-a").into()); }
         let cancelled=std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));waiters.insert(key.clone(),std::sync::Arc::downgrade(&cancelled));Ok(Self {key,cancelled})
     }
     fn is_cancelled(&self) -> bool { self.cancelled.load(std::sync::atomic::Ordering::Acquire) }
@@ -1049,19 +1049,19 @@ pub fn cancel_merge(r: &RemoteRepo, number: u64) -> bool {
 fn await_gitlab_rebase(mut read: impl FnMut() -> Result<Value,String>, mut pause: impl FnMut(), cancelled: impl Fn() -> bool, expected: &Value, timeout: std::time::Duration) -> Result<Value,String> {
     let start=std::time::Instant::now();
     loop {
-        if cancelled() { return Err("Stopped waiting for the rebase. The server may still finish the queued rebase; no merge was sent by this operation.".into()); }
-        if start.elapsed() >= timeout { return Err("The server rebase is still running. Refresh the pull request before merging.".into()); }
+        if cancelled() { return Err(tr!("core-hosting-stopped-waiting-for-the-rebase-the").into()); }
+        if start.elapsed() >= timeout { return Err(tr!("core-hosting-the-server-rebase-is-still-running").into()); }
         pause();
         if cancelled() { continue; }
         let current=read()?;
         for field in ["source_project_id","source_branch","target_branch"] {
-            if current[field] != expected[field] { return Err("The merge request source or target changed during rebase. Refresh it before merging.".into()); }
+            if current[field] != expected[field] { return Err(tr!("core-hosting-the-merge-request-source-or-target").into()); }
         }
-        if let Some(error)=current["merge_error"].as_str().filter(|error|!error.is_empty()) { return Err(format!("The server could not rebase this merge request: {error}")); }
+        if let Some(error)=current["merge_error"].as_str().filter(|error|!error.is_empty()) { return Err(tr!("core-hosting-the-server-could-not-rebase-this", error = error)); }
         match current["rebase_in_progress"].as_bool() {
             Some(true) => {},
             Some(false) if current["sha"].as_str().is_some_and(|sha| !sha.is_empty()) => return Ok(current),
-            _ => return Err("The server did not report a completed rebase and source commit. Refresh before merging.".into()),
+            _ => return Err(tr!("core-hosting-the-server-did-not-report-a").into()),
         }
     }
 }
@@ -1069,13 +1069,13 @@ fn await_gitlab_rebase(mut read: impl FnMut() -> Result<Value,String>, mut pause
 pub fn merge_pr(r: &RemoteRepo, number: u64, method: &str, expected: Option<&str>, squash_message: Option<&str>) -> Result<(), String> {
     let squash_message = squash_message.map(str::trim).filter(|message| !message.is_empty());
     if squash_message.is_some_and(|message| method != "squash" || message.len() > 65536 || message.contains('\0')) {
-        return Err("A custom squash message requires the Squash strategy and must fit within 64 KiB.".into());
+        return Err(tr!("core-hosting-a-custom-squash-message-requires-the").into());
     }
     if expected.is_some_and(|sha| !matches!(sha.len(), 40 | 64) || !sha.bytes().all(|byte| byte.is_ascii_hexdigit())) {
-        return Err("The pull request source is invalid. Refresh it before merging.".into());
+        return Err(tr!("core-hosting-the-pull-request-source-is-invalid").into());
     }
     if r.service == "bitbucket-server" && method != "default" {
-        return Err("This service uses its configured server default merge strategy. Refresh the pull request and select Server default.".into());
+        return Err(tr!("core-hosting-this-service-uses-its-configured-server").into());
     }
     let waiting = MergeWait::new(r, number)?;
     let b = api_base(&r.service);
@@ -1090,11 +1090,11 @@ pub fn merge_pr(r: &RemoteRepo, number: u64, method: &str, expected: Option<&str
             }
             let result = rsend(r, "PUT", &format!("{b}/repos/{}/pulls/{number}/merge", r.path), body)?;
             if result["merged"] == true { Ok(()) }
-            else { Err(result["message"].as_str().unwrap_or("The server did not confirm the merge.").into()) }
+            else { Err(result["message"].as_str().unwrap_or(tr!("core-hosting-the-server-did-not-confirm-the")).into()) }
         }
         "gitea" | "forgejo" | "codeberg" => {
             let url = format!("{b}/repos/{}/pulls/{number}", r.path);
-            let mut body = json!({ "do": match method { "rebase_merge" => "rebase-merge", "fast_forward" => "fast-forward-only", "merge" | "rebase" | "squash" => method, _ => return Err("Choose a supported merge method.".into()) } });
+            let mut body = json!({ "do": match method { "rebase_merge" => "rebase-merge", "fast_forward" => "fast-forward-only", "merge" | "rebase" | "squash" => method, _ => return Err(tr!("core-hosting-choose-a-supported-merge-method").into()) } });
             if let Some(sha) = expected { body["head_commit_id"] = json!(sha); }
             if let Some(message) = squash_message {
                 let (title, content) = message.split_once('\n').unwrap_or((message, ""));
@@ -1117,7 +1117,7 @@ pub fn merge_pr(r: &RemoteRepo, number: u64, method: &str, expected: Option<&str
                 }, || waiting.is_cancelled(), &current, std::time::Duration::from_secs(60))?;
                 body["sha"] = completed["sha"].clone();
             }
-            if waiting.is_cancelled() { return Err("Merge cancelled before it was sent.".into()); }
+            if waiting.is_cancelled() { return Err(tr!("core-hosting-merge-cancelled-before-it-was-sent").into()); }
             rsend(r, "PUT", &format!("{url}/merge"), body).map(|_| ())
         }
         "bitbucket" => {
@@ -1131,7 +1131,7 @@ pub fn merge_pr(r: &RemoteRepo, number: u64, method: &str, expected: Option<&str
             };
             if let Some(message) = squash_message { body["message"] = json!(message); }
             let response = rsend(r, "POST", &format!("{url}/merge"), body)?;
-            if response["state"] == "MERGED" { Ok(()) } else { Err("The server has not confirmed the merge. Refresh the pull request to see its status.".into()) }
+            if response["state"] == "MERGED" { Ok(()) } else { Err(tr!("core-hosting-the-server-has-not-confirmed-the").into()) }
         }
         "bitbucket-server" => {
             let pr = rget(r, &format!("{b}{}/pull-requests/{number}", bbs_path(r)))?;
@@ -1152,7 +1152,7 @@ pub fn merge_pr(r: &RemoteRepo, number: u64, method: &str, expected: Option<&str
             if let Some(message) = squash_message { body["completionOptions"]["mergeCommitMessage"] = json!(message); }
             rsend(r, "PATCH", &azure_url(r, &format!("/pullrequests/{number}?api-version=7.1")), body).map(|_| ())
         }
-        _ => Err("Not supported for this service".into()),
+        _ => Err(tr!("core-hosting-not-supported-for-this-service").into()),
     }
 }
 
@@ -1182,7 +1182,7 @@ pub struct ReviewData {
 
 fn github_review_url(r: &RemoteRepo, number: u64) -> Result<String, String> {
     if !matches!(r.service.as_str(), "github" | "github-enterprise") {
-        return Err("This hosting service does not support pull request reviews through GitCraft.".into());
+        return Err(tr!("core-hosting-this-hosting-service-does-not-support-3").into());
     }
     Ok(format!("{}/repos/{}/pulls/{number}", api_base(&r.service), r.path))
 }
@@ -1196,7 +1196,7 @@ pub fn review_data(r: &RemoteRepo, number: u64, expected: &str) -> Result<Review
     ensure_merge_source(Some(expected), &detail["head"]["sha"])?;
     let requested = rget(r, &format!("{url}/requested_reviewers"))?;
     let reviewers = list(&requested["users"]).iter().map(|row| s(&row["login"]))
-        .chain(list(&requested["teams"]).iter().map(|row| format!("Team {}", s(&row["slug"])))).collect();
+        .chain(list(&requested["teams"]).iter().map(|row| tr!("core-hosting-team-reviewer", team = s(&row["slug"])))).collect();
     let reviews = list(&rget(r, &format!("{url}/reviews?per_page=100"))?).iter()
         .filter(|&row| row["state"] != "PENDING").map(|row| (s(&row["user"]["login"]), s(&row["state"]), s(&row["body"])))
         .collect();
@@ -1227,7 +1227,7 @@ pub fn submit_review(r: &RemoteRepo, number: u64, expected: &str, action: Review
     let url = github_review_url(r, number)?;
     let detail = rget(r, &url)?;
     ensure_merge_source(Some(expected), &detail["head"]["sha"])?;
-    if detail["state"] != "open" { return Err("The pull request must be open to submit a review.".into()); }
+    if detail["state"] != "open" { return Err(tr!("core-hosting-the-pull-request-must-be-open").into()); }
     let body_ok = |body: &str| body.len() <= 64 * 1024 && !body.contains('\0');
     let (endpoint, body) = match action {
         ReviewAction::Approve { body } if body_ok(&body) => ("reviews", json!({ "event": "APPROVE", "commit_id": expected, "body": body.trim() })),
@@ -1236,7 +1236,7 @@ pub fn submit_review(r: &RemoteRepo, number: u64, expected: &str, action: Review
             ("requested_reviewers", json!({ "reviewers": reviewers })),
         ReviewAction::Inline { path, line, side, body, .. } if line > 0 && !path.is_empty() && !path.contains('\0') && path.len() <= 4096 && matches!(side.as_str(), "LEFT" | "RIGHT") && body_ok(&body) && !body.trim().is_empty() =>
             ("comments", json!({ "path": path, "line": line, "side": side, "commit_id": expected, "body": body.trim() })),
-        _ => return Err("Review the selected line, message or reviewer names and try again.".into()),
+        _ => return Err(tr!("core-hosting-review-the-selected-line-message-or").into()),
     };
     rsend(r, "POST", &format!("{url}/{endpoint}"), body).map(|_| ())
 }
@@ -1273,20 +1273,20 @@ fn gitlab_review_data(r: &RemoteRepo, number: u64, expected: &str) -> Result<Rev
 
 fn gitlab_review_mutation(r: &RemoteRepo, operation: &str, query: &str, variables: Value) -> Result<(), String> {
     let api = api_base(&r.service);
-    let origin = api.strip_suffix("/api/v4").ok_or("Invalid GitLab endpoint.")?;
+    let origin = api.strip_suffix("/api/v4").ok_or(tr!("core-hosting-invalid-gitlab-endpoint"))?;
     let result = rsend(r, "POST", &format!("{origin}/api/graphql"), json!({ "query": query, "variables": variables }))?;
     let value = &result["data"][operation];
     let messages: Vec<_> = list(&result["errors"]).iter().map(|row| s(&row["message"]))
         .chain(list(&value["errors"]).iter().map(s)).filter(|message| !message.is_empty()).collect();
     if !messages.is_empty() { return Err(messages.join("\n")); }
-    if value["mergeRequest"]["id"].is_string() { Ok(()) } else { Err("GitLab did not confirm the review update.".into()) }
+    if value["mergeRequest"]["id"].is_string() { Ok(()) } else { Err(tr!("core-hosting-gitlab-did-not-confirm-the-review").into()) }
 }
 
 fn submit_gitlab_review(r: &RemoteRepo, number: u64, expected: &str, action: ReviewAction) -> Result<(), String> {
     let url = gitlab_review_url(r, number);
     let detail = rget(r, &url)?;
     ensure_merge_source(Some(expected), &detail["sha"])?;
-    if detail["state"] != "opened" { return Err("The merge request must be open to submit a review.".into()); }
+    if detail["state"] != "opened" { return Err(tr!("core-hosting-the-merge-request-must-be-open").into()); }
     let body_ok = |body: &str| body.len() <= 64 * 1024 && !body.contains('\0');
     let approve = matches!(&action, ReviewAction::Approve { .. });
     match action {
@@ -1304,17 +1304,17 @@ fn submit_gitlab_review(r: &RemoteRepo, number: u64, expected: &str, action: Rev
                     json!({ "input": { "projectPath": r.path, "iid": number.to_string() } }))?;
             }
             if !body.trim().is_empty() {
-                add_comment(r, number, body.trim()).map_err(|error| format!("The review decision was saved. The summary comment could not be posted: {error}"))?;
+                add_comment(r, number, body.trim()).map_err(|error| tr!("core-hosting-the-review-decision-was-saved-the", error = error))?;
             }
             Ok(())
         }
         ReviewAction::Inline { path, line, side, body, old_line } if line > 0 && !path.is_empty() && !path.contains('\0') &&
             path.len() <= 4096 && matches!(side.as_str(), "LEFT" | "RIGHT") && body_ok(&body) && !body.trim().is_empty() => {
             let revisions = rget(r, &format!("{url}/versions?per_page=1"))?;
-            let revision = revisions.get(0).ok_or("GitLab did not return an available diff version.")?;
+            let revision = revisions.get(0).ok_or(tr!("core-hosting-gitlab-did-not-return-an-available"))?;
             ensure_merge_source(Some(expected), &revision["head_commit_sha"])?;
             let diff = list(&rget(r, &format!("{url}/diffs?per_page=100"))?).into_iter().find(|row| row["new_path"] == path)
-                .ok_or("The file is no longer in the diff.")?;
+                .ok_or(tr!("core-hosting-the-file-is-no-longer-in"))?;
             let mut position = json!({
                 "head_sha": expected, "base_sha": revision["base_commit_sha"], "start_sha": revision["start_commit_sha"],
                 "position_type": "text", "new_path": diff["new_path"], "old_path": diff["old_path"]
@@ -1326,13 +1326,13 @@ fn submit_gitlab_review(r: &RemoteRepo, number: u64, expected: &str, action: Rev
             }
             rsend(r, "POST", &format!("{url}/discussions"), json!({ "body": body.trim(), "position": position })).map(|_| ())
         }
-        _ => Err("Review the selected line, message or reviewer names and try again.".into()),
+        _ => Err(tr!("core-hosting-review-the-selected-line-message-or").into()),
     }
 }
 
 fn ensure_merge_source(expected: Option<&str>, actual: &Value) -> Result<(), String> {
     if expected.is_some() && expected != actual.as_str() {
-        Err("The pull request source changed after review. Refresh it before merging.".into())
+        Err(tr!("core-hosting-the-pull-request-source-changed-after").into())
     } else { Ok(()) }
 }
 
@@ -1350,12 +1350,12 @@ pub fn merged_source(r: &RemoteRepo, number: u64, expected: &str) -> Result<Pull
         pr
     } else { pull_request(r, number)? };
     if !matches!(pr.state.to_ascii_lowercase().as_str(), "merged" | "completed") {
-        return Err("The hosting service has not confirmed that this pull request merged.".into());
+        return Err(tr!("core-hosting-the-hosting-service-has-not-confirmed").into());
     }
     if !matches!(expected.len(), 40 | 64) || !expected.bytes().all(|byte| byte.is_ascii_hexdigit()) || pr.source_sha != expected {
-        return Err("The merged source is different from the reviewed commit. Review the branch before deleting it.".into());
+        return Err(tr!("core-hosting-the-merged-source-is-different-from").into());
     }
-    if pr.source.is_empty() || pr.source == pr.target { return Err("The source branch cannot be safely identified.".into()); }
+    if pr.source.is_empty() || pr.source == pr.target { return Err(tr!("core-hosting-the-source-branch-cannot-be-safely").into()); }
     if !pr.source_url.is_empty() && !url::Url::parse(&pr.source_url).is_ok_and(|url| url.scheme() == "https" && url.host_str().is_some() && url.username().is_empty() && url.password().is_none() && url.query().is_none() && url.fragment().is_none()) {
         pr.source_url.clear();
     }
@@ -1647,14 +1647,14 @@ fn stack_retarget_from_response(
     if pr["number"].as_u64() != Some(number) || pr["state"] != "open"
         || !in_repository(&pr["head"]) || !in_repository(&pr["base"])
     {
-        return Err("The pull request is no longer open in the reviewed repository.".into());
+        return Err(tr!("core-hosting-the-pull-request-is-no-longer").into());
     }
     let source = s(&pr["head"]["ref"]);
     let current_base = s(&pr["base"]["ref"]);
     if target.is_empty() || source.is_empty() || current_base.is_empty()
         || target == source || target == current_base || branch["name"] != target
     {
-        return Err("Choose a different existing target branch in this repository.".into());
+        return Err(tr!("core-hosting-choose-a-different-existing-target-branch").into());
     }
     Ok(StackRetarget {
         service: service.into(),
@@ -1663,15 +1663,15 @@ fn stack_retarget_from_response(
         current_base,
         requested_base: target.into(),
         source,
-        source_sha: oid(&pr["head"]["sha"]).ok_or("The source commit is unavailable.")?,
-        current_base_sha: oid(&pr["base"]["sha"]).ok_or("The current base commit is unavailable.")?,
-        requested_base_sha: oid(&branch["commit"]["sha"]).ok_or("The requested base commit is unavailable.")?,
+        source_sha: oid(&pr["head"]["sha"]).ok_or(tr!("core-hosting-the-source-commit-is-unavailable"))?,
+        current_base_sha: oid(&pr["base"]["sha"]).ok_or(tr!("core-hosting-the-current-base-commit-is-unavailable"))?,
+        requested_base_sha: oid(&branch["commit"]["sha"]).ok_or(tr!("core-hosting-the-requested-base-commit-is-unavailable"))?,
     })
 }
 
 pub fn review_stack_retarget(service: &str, repository: &str, number: u64, target: &str) -> Result<StackRetarget, String> {
     if !matches!(service, "github" | "github-enterprise") || !github_repository_path(repository) || number == 0 || target.is_empty() {
-        return Err("This pull request cannot be retargeted here.".into());
+        return Err(tr!("core-hosting-this-pull-request-cannot-be-retargeted").into());
     }
     let pr = get(service, &format!("/repos/{repository}/pulls/{number}"))?;
     let branch = get(service, &format!("/repos/{repository}/branches/{}", q(target)))?;
@@ -1683,7 +1683,7 @@ pub fn apply_stack_retarget(reviewed: &StackRetarget) -> Result<bool, String> {
     let repository = &reviewed.repository;
     let number = reviewed.number;
     if review_stack_retarget(service, repository, number, &reviewed.requested_base)? != *reviewed {
-        return Err("The source or a base branch changed after review. Review the pull request again.".into());
+        return Err(tr!("core-hosting-the-source-or-a-base-branch").into());
     }
     let updated = send(service, "PATCH", &format!("/repos/{repository}/pulls/{number}"), json!({ "base": reviewed.requested_base }))?;
     Ok(updated["base"]["ref"] == reviewed.requested_base
@@ -1712,7 +1712,7 @@ fn stack_retarget_requires_the_same_repository_and_tracks_all_reviewed_tips() {
 
 /// Open pull requests and issues that involve you, across every connected service.
 pub fn launchpad_page(service: &str, cursor: Option<&str>) -> Result<crate::pagination::Page<Launchpad>, String> {
-    if !crate::hosting::SERVICES.contains(&service) { return Err("Unknown integration".into()); }
+    if !crate::hosting::SERVICES.contains(&service) { return Err(tr!("core-hosting-unknown-integration").into()); }
     let binding = format!("launchpad:{service}:{}", api_base(service));
     crate::pagination::composite_page(&binding, cursor, || Ok(launchpad_service(service)))
 }
@@ -1729,7 +1729,7 @@ fn parallel_launchpad(ids: &[&str], work: impl Fn(&str) -> Launchpad + Sync) -> 
             for task in tasks {
                 match task.join() {
                     Ok(result) => { out.pull_requests.extend(result.pull_requests); out.issues.extend(result.issues); out.errors.extend(result.errors); },
-                    Err(_) => out.errors.push("A connected service stopped unexpectedly; other results are available.".into()),
+                    Err(_) => out.errors.push(tr!("core-hosting-a-connected-service-stopped-unexpectedly-other").into()),
                 }
             }
         });
@@ -1778,7 +1778,7 @@ fn launchpad_service(only: &str) -> Launchpad {
             });
         }
         if pipelines.values().any(Result::is_err) {
-            out.errors.push(format!("{} could not load pipeline details for some merge requests.", label(id)));
+            out.errors.push(tr!("core-hosting-could-not-load-pipeline-details-for", service = label(id)));
         }
         out.pull_requests.extend(merge_requests.into_iter().map(|(mut item, scope)| {
             let lookup = item["project_id"].as_u64().zip(item["iid"].as_u64());
@@ -1909,7 +1909,7 @@ pub fn repositories(id: &str) -> Result<Vec<HostedRepo>, String> {
                 repo(s(&r["name"]), full, String::new(), r["project"]["visibility"] != "public", s(&r["remoteUrl"]), s(&r["sshUrl"]), String::new())
             })
             .collect(),
-        _ => return Err(format!("{} doesn't host repositories.", label(id))),
+        _ => return Err(tr!("core-hosting-doesnt-host-repositories", service = label(id))),
     })
 }
 
@@ -1937,7 +1937,7 @@ pub fn add_ssh_key(id: &str, title: &str, key: &str) -> Result<(), String> {
             send(id, "POST", &format!("/users/{}/ssh-keys", q(&uuid)), json!({ "key": key, "label": title })).map(|_| ())
         }
         "bitbucket-server" => http("POST", &format!("https://{}/rest/ssh/1.0/keys", host_of(id)), &auth(id)?, Some(json!({ "text": key, "label": title }))).map(|_| ()),
-        _ => Err(format!("{} doesn't accept SSH keys from other apps; copy the key and paste it on its page.", label(id))),
+        _ => Err(tr!("core-hosting-doesnt-accept-ssh-keys-from-other", service = label(id))),
     }
 }
 

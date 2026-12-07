@@ -116,7 +116,7 @@ fn show_file_editor(
             d.json_check = Some((revision, json_syntax_error(shown)));
         }
         if let Some((_, Some(error))) = &d.json_check {
-            ui.label(egui::RichText::new(format!("JSON syntax error. {error}")).color(REMOVED));
+            ui.label(egui::RichText::new(tr!("diff-json-syntax-error", error = error)).color(REMOVED));
         }
     }
     if file.editable || shown.len() <= VIRTUAL_PREVIEW_THRESHOLD {
@@ -154,7 +154,7 @@ pub(super) fn split_ratio(ui: &Ui, id: egui::Id, rect: Rect) -> f32 {
         .interact(handle, id, Sense::click_and_drag())
         .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
     response.widget_info(|| {
-        egui::WidgetInfo::slider(ui.is_enabled(), f64::from(ratio), "Resize comparison panes")
+        egui::WidgetInfo::slider(ui.is_enabled(), f64::from(ratio), tr!("diff-resize-comparison-panes"))
     });
     if response.clicked() {
         response.request_focus();
@@ -281,8 +281,8 @@ pub(super) fn edit_comparison(
     modified.set_clip_rect(ui.clip_rect().intersect(right));
     ui.painter()
         .vline(x, rect.y_range(), Stroke::new(1.0, p().line));
-    old.label("Original");
-    modified.label("Modified");
+    old.label(tr!("diff-original"));
+    modified.label(tr!("diff-modified"));
 
     // Retain the exactly aligned rows used for small unwrapped edits. Large or wrapped
     // documents stay in their own layouts and scroll together by corresponding logical line.
@@ -1188,12 +1188,12 @@ fn editor(
                         Sense::click(),
                     );
                     let collapsed = d.folds.collapsed(line.original);
-                    let label = if collapsed { "Unfold" } else { "Fold" };
+                    let action = if collapsed { "unfold" } else { "fold" };
                     button.widget_info(|| {
                         egui::WidgetInfo::labeled(
                             egui::Role::Button,
                             ui.is_enabled(),
-                            format!("{label} line {}", line.original + 1),
+                            tr!("diff-fold-line", action = action, line = line.original + 1),
                         )
                     });
                     widgets::chevron(
@@ -1219,8 +1219,8 @@ fn editor(
                 out.response.context_menu(|ui| {
                     let history = &mut d.editor_cache.cursor_history;
                     for (label, action) in [
-                        ("Cursor Undo", Direction::Undo),
-                        ("Cursor Redo", Direction::Redo),
+                        (tr!("diff-cursor-undo"), Direction::Undo),
+                        (tr!("diff-cursor-redo"), Direction::Redo),
                     ] {
                         if ui
                             .add_enabled(history.enabled(action), egui::Button::new(label))
@@ -1232,7 +1232,7 @@ fn editor(
                         }
                     }
                     if let Some(cursor) = active_selection
-                        && ui.button("Copy With Syntax Highlighting").clicked()
+                        && ui.button(tr!("diff-copy-with-syntax-highlighting")).clicked()
                     {
                         if removed.is_empty() || spacers || d.cursors.multiple() {
                             editing::copy(
@@ -1258,12 +1258,12 @@ fn editor(
                         ui.close();
                     }
                     if d.folds.any() {
-                        if ui.button("Fold All").clicked() {
+                        if ui.button(tr!("diff-fold-all")).clicked() {
                             fold_all = Some(true);
                             ui.close();
                         }
                         if ui
-                            .add_enabled(d.folds.has_collapsed(), egui::Button::new("Unfold All"))
+                            .add_enabled(d.folds.has_collapsed(), egui::Button::new(tr!("diff-unfold-all")))
                             .clicked()
                         {
                             fold_all = Some(false);

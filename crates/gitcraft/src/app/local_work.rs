@@ -41,7 +41,7 @@ impl Overview {
 
     fn from_repo(repo: &RepoTab) -> Option<Self> {
         let data = &repo.view.as_ref()?.data;
-        let branch = data.head_branch.clone().unwrap_or_else(|| format!("Detached {}", data.head_sha.chars().take(7).collect::<String>()));
+        let branch = data.head_branch.clone().unwrap_or_else(|| tr!("repo-detached", sha = data.head_sha.chars().take(7).collect::<String>()));
         Some(Self::new(branch, &data.status, data.state_note.clone(), data.worktrees.len(), !data.remotes.is_empty()))
     }
 
@@ -52,7 +52,7 @@ impl Overview {
         let branch = if branch.ok {
             branch.stdout.trim().to_owned()
         } else {
-            format!("Detached {}", git::run(dir, &["rev-parse", "--short", "HEAD"]).stdout.trim())
+            tr!("repo-detached", sha = git::run(dir, &["rev-parse", "--short", "HEAD"]).stdout.trim())
         };
         let worktrees = git::try_worktrees(dir)?;
         let remote = git::run(dir, &["remote"]);
@@ -69,19 +69,19 @@ impl Overview {
 fn fetch_label(repo: &RepoTab, has_remote: bool, now: Instant, interval: Duration) -> (&'static str, Color32) {
     let c = p();
     if !has_remote {
-        return ("No remote", c.fg3);
+        return (tr!("repo-no-remote"), c.fg3);
     }
     let (success, failed) = repo.fetch_history.summary();
     if failed {
-        return ("Last fetch failed", BAD);
+        return (tr!("repo-last-fetch-failed"), BAD);
     }
     if interval.is_zero() {
-        return ("Auto-fetch off", c.fg3);
+        return (tr!("repo-auto-fetch-off"), c.fg3);
     }
     match success {
-        None => ("Fetch pending", c.fg3),
-        Some(last) if now.saturating_duration_since(last) >= interval => ("Fetch overdue", WARN),
-        Some(_) => ("Fetched recently", GOOD),
+        None => (tr!("repo-fetch-pending"), c.fg3),
+        Some(last) if now.saturating_duration_since(last) >= interval => (tr!("repo-fetch-overdue"), WARN),
+        Some(_) => (tr!("repo-fetched-recently"), GOOD),
     }
 }
 
@@ -157,21 +157,21 @@ impl App {
                     ui.set_width(width);
                     ui.add_space(24.0);
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new("Local Work").font(super::fonts::semibold(18.0)).color(c.white(1.0)));
-                        if widgets::small(ui, widgets::Kind::Default, "Reviews").clicked() {
+                        ui.label(RichText::new(tr!("repo-local-work")).font(super::fonts::semibold(18.0)).color(c.white(1.0)));
+                        if widgets::small(ui, widgets::Kind::Default, tr!("repo-reviews")).clicked() {
                             self.launchpad.show_local_work = false;
                         }
                     });
                     ui.add_space(12.0);
                     if !self.tabs.iter().any(|tab| tab.path().is_some()) {
-                        ui.label(RichText::new("Open a repository to see its working changes, worktrees, and fetch status.").color(c.fg2));
-                        if widgets::link(ui, "Open a repository", 13.0).clicked() {
+                        ui.label(RichText::new(tr!("repo-open-a-repository-to-see-its")).color(c.fg2));
+                        if widgets::link(ui, tr!("repo-open-a-repository"), 13.0).clicked() {
                             browse = true;
                         }
                         return;
                     }
                     ui.add(egui::TextEdit::singleline(&mut self.launchpad.local_search)
-                        .hint_text("Filter repositories or branches").desired_width(width));
+                        .hint_text(tr!("repo-filter-repositories-or-branches")).desired_width(width));
                     ui.add_space(12.0);
                     let search = self.launchpad.local_search.trim().to_lowercase();
                     let mut rows: Vec<_> = self.tabs.iter().filter_map(|tab| {
@@ -192,7 +192,7 @@ impl App {
                     }
                     rows.sort_by_key(|(_, _, overview, error)| activity(overview.as_ref(), *error));
                     if rows.is_empty() {
-                        ui.label(RichText::new("No open repositories match this filter.").color(c.fg2));
+                        ui.label(RichText::new(tr!("repo-no-open-repositories-match-this-filter")).color(c.fg2));
                     }
                     for (tab, repo, overview, error) in rows {
                         let selected = local_repo_card(ui, tab, repo, overview.as_ref(), error, now, interval);
@@ -205,7 +205,7 @@ impl App {
             });
         });
         if browse {
-            self.pick_folder("Open a Git repository", super::dialogs::Pick::OpenRepo);
+            self.pick_folder(tr!("repo-open-a-git-repository"), super::dialogs::Pick::OpenRepo);
         }
         if let Some(tab) = open {
             let navigate = move |app: &mut App| {
@@ -232,14 +232,14 @@ fn local_repo_card(ui: &mut Ui, tab: &super::Tab, repo: &RepoTab, overview: Opti
                 if let Some(view) = overview {
                     ui.label(RichText::new(&view.branch).size(12.0).color(c.link));
                     if view.conflicted {
-                        ui.label(RichText::new("Conflicts").size(12.0).color(BAD));
+                        ui.label(RichText::new(tr!("repo-conflicts")).size(12.0).color(BAD));
                     } else if let Some(operation) = &view.operation {
                         let label = match operation.as_str() {
-                            "merging" => "Merge in progress",
-                            "rebasing" => "Rebase in progress",
-                            "cherry-picking" => "Cherry-pick in progress",
-                            "reverting" => "Revert in progress",
-                            _ => "Git operation in progress",
+                            "merging" => tr!("repo-merge-in-progress"),
+                            "rebasing" => tr!("repo-rebase-in-progress"),
+                            "cherry-picking" => tr!("repo-cherry-pick-in-progress"),
+                            "reverting" => tr!("repo-revert-in-progress"),
+                            _ => tr!("repo-git-operation-in-progress"),
                         };
                         ui.label(RichText::new(label).size(12.0).color(WARN));
                     }
@@ -250,19 +250,19 @@ fn local_repo_card(ui: &mut Ui, tab: &super::Tab, repo: &RepoTab, overview: Opti
             }
             ui.add_space(5.0);
             if let Some(error) = error {
-                let status = if overview.is_some() { "Repository unavailable. Showing last known details." } else { "Repository unavailable" };
+                let status = if overview.is_some() { tr!("repo-repository-unavailable-showing-last-known-detail") } else { tr!("repo-repository-unavailable") };
                 ui.add(egui::Label::new(RichText::new(status).size(12.0).color(BAD)).truncate()).tip(error);
             }
             if let Some(view) = overview {
                 ui.horizontal_wrapped(|ui| {
                     let changes = if view.staged == 0 && view.unstaged == 0 {
-                        "Working tree clean".to_owned()
+                        tr!("repo-working-tree-clean").to_owned()
                     } else {
-                        format!("{} staged · {} unstaged", view.staged, view.unstaged)
+                        tr!("repo-staged-and-unstaged", staged = view.staged, unstaged = view.unstaged)
                     };
                     let linked = view.linked;
                     ui.label(RichText::new(changes).size(12.0).color(c.fg2));
-                    ui.label(RichText::new(format!("{linked} linked worktree{}", if linked == 1 { "" } else { "s" })).size(12.0).color(c.fg2));
+                    ui.label(RichText::new(tr!("repo-linked-worktrees", count = linked)).size(12.0).color(c.fg2));
                     let (status, ink) = fetch_label(repo, view.has_remote, now, interval);
                     let response = ui.label(RichText::new(status).size(12.0).color(ink));
                     if response.hovered() && view.has_remote {
@@ -271,16 +271,16 @@ fn local_repo_card(ui: &mut Ui, tab: &super::Tab, repo: &RepoTab, overview: Opti
                             let age = now.saturating_duration_since(success).as_secs();
                             let unix = chrono::Local::now().timestamp();
                             let (text, _) = super::history::time_since(unix.saturating_sub(age as i64), unix);
-                            response.tip(format!("Last successful fetch {text}"));
+                            response.tip(tr!("repo-last-successful-fetch", time = text));
                         }
                     }
                 });
             } else if error.is_none() {
-                ui.label(RichText::new("Repository details pending").size(12.0).color(c.fg3));
+                ui.label(RichText::new(tr!("repo-repository-details-pending")).size(12.0).color(c.fg3));
             }
             ui.add_space(5.0);
-            clicked = widgets::button_labeled(ui, widgets::Kind::Default, None, "Open Working Changes",
-                &format!("Open Working Changes for {}", tab.title), 24.0, true).clicked();
+            clicked = widgets::button_labeled(ui, widgets::Kind::Default, None, tr!("repo-open-working-changes"),
+                &tr!("repo-open-working-changes-for", repository = tab.title), 24.0, true).clicked();
         });
     clicked
 }

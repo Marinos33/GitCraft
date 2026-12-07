@@ -29,7 +29,7 @@ impl std::fmt::Display for StartError {
         match self {
             Self::Spawn(error) => write!(formatter, "{error}"),
             Self::Tree(error) => formatter.write_str(error),
-            Self::Shutdown => formatter.write_str("GitCraft is closing."),
+            Self::Shutdown => formatter.write_str(tr!("core-system-gitcraft-is-closing")),
         }
     }
 }

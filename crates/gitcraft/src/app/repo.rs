@@ -116,18 +116,18 @@ impl FetchHistory {
         let mut lines = Vec::new();
         let mut describe = |name: &str, attempt: &FetchAttempt| {
             if let Some(time) = &attempt.failed {
-                lines.push(format!("{name} failed at {time}."));
+                lines.push(tr!("repo-failed-at", name = name, time = time));
             }
             if let Some(time) = &attempt.success {
-                lines.push(format!("{name} last succeeded at {time}."));
+                lines.push(tr!("repo-last-succeeded-at", name = name, time = time));
             }
         };
         if let Some((remote, attempt)) = remote.and_then(|remote| self.remotes.get(remote).map(|attempt| (remote, attempt))) {
-            describe(&format!("Fetch {remote}"), attempt);
+            describe(&tr!("repo-fetch", remote = remote), attempt);
         }
-        describe("Fetch all", &self.all);
+        describe(tr!("repo-fetch-all"), &self.all);
         if lines.is_empty() {
-            "No matching fetch recorded in this GitCraft session.".into()
+            tr!("repo-no-matching-fetch-recorded-in-this").into()
         } else {
             lines.join("\n")
         }
@@ -771,52 +771,52 @@ pub fn predict_status(s: &WorkStatus, a: &Action) -> Option<WorkStatus> {
 
 fn action_caption(action: &Action) -> &'static str {
     match action {
-        Action::CreateBranch { .. } => "Create branch",
-        Action::RenameBranch { .. } => "Rename branch",
-        Action::DeleteBranch { .. } | Action::DeleteRemoteBranch { .. } | Action::DeleteBranchAndRemote { .. } => "Delete branch",
-        Action::Checkout { .. } | Action::CheckoutRemote { .. } => "Checkout",
-        Action::SetUpstream { .. } => "Set upstream",
-        Action::Fetch | Action::FetchRemote { .. } | Action::FetchHistory { .. } => "Fetch",
-        Action::Pull { .. } | Action::PullBranch { .. } => "Pull",
-        Action::Push { .. } | Action::PushBranch { .. } | Action::ForcePushBranch { .. } | Action::PushTag { .. } => "Push",
-        Action::Merge { .. } | Action::MergeSquash { .. } => "Merge",
-        Action::AbortMerge { .. } => "Abort merge",
-        Action::Rebase { .. } => "Rebase",
-        Action::Commit { .. } => "Commit",
-        Action::StashPop { .. } => "Pop stash",
-        Action::StashApply { .. } => "Apply stash",
-        Action::StashBranch { .. } => "Create branch from stash",
-        Action::Discard { .. } | Action::DiscardAll | Action::DiscardReviewed { .. } => "Discard changes",
-        Action::DeleteWorkingFile { .. } => "Delete file",
-        Action::LfsFetchObject { .. } => "Download LFS object",
-        Action::LfsCheckoutObject { .. } => "Restore LFS working file",
-        Action::SubmoduleSetUrl { .. } => "Update submodule URL",
-        _ => "Git operation",
+        Action::CreateBranch { .. } => tr!("repo-create-branch"),
+        Action::RenameBranch { .. } => tr!("repo-rename-branch"),
+        Action::DeleteBranch { .. } | Action::DeleteRemoteBranch { .. } | Action::DeleteBranchAndRemote { .. } => tr!("repo-delete-branch"),
+        Action::Checkout { .. } | Action::CheckoutRemote { .. } => tr!("repo-checkout"),
+        Action::SetUpstream { .. } => tr!("repo-set-upstream"),
+        Action::Fetch | Action::FetchRemote { .. } | Action::FetchHistory { .. } => tr!("repo-fetch-2"),
+        Action::Pull { .. } | Action::PullBranch { .. } => tr!("repo-pull"),
+        Action::Push { .. } | Action::PushBranch { .. } | Action::ForcePushBranch { .. } | Action::PushTag { .. } => tr!("repo-push"),
+        Action::Merge { .. } | Action::MergeSquash { .. } => tr!("repo-merge"),
+        Action::AbortMerge { .. } => tr!("repo-abort-merge"),
+        Action::Rebase { .. } => tr!("repo-rebase"),
+        Action::Commit { .. } => tr!("repo-commit"),
+        Action::StashPop { .. } => tr!("repo-pop-stash"),
+        Action::StashApply { .. } => tr!("repo-apply-stash"),
+        Action::StashBranch { .. } => tr!("repo-create-branch-from-stash"),
+        Action::Discard { .. } | Action::DiscardAll | Action::DiscardReviewed { .. } => tr!("repo-discard-changes"),
+        Action::DeleteWorkingFile { .. } => tr!("repo-delete-file"),
+        Action::LfsFetchObject { .. } => tr!("repo-download-lfs-object"),
+        Action::LfsCheckoutObject { .. } => tr!("repo-restore-lfs-working-file"),
+        Action::SubmoduleSetUrl { .. } => tr!("repo-update-submodule-url"),
+        _ => tr!("repo-git-operation"),
     }
 }
 
 fn busy_label(a: &Action) -> &'static str {
     match a {
-        Action::Stage { .. } => "Staging…",
-        Action::StageAll => "Staging all changes…",
-        Action::Unstage { .. } => "Unstaging…",
-        Action::UnstageAll => "Unstaging all changes…",
-        Action::Patch { .. } => "Updating…",
-        Action::Fetch => "Fetching…",
-        Action::FetchHistory { .. } => "Fetching history…",
-        Action::Pull { .. } => "Pulling…",
-        Action::Push { .. } | Action::PushBranch { .. } | Action::ForcePushBranch { .. } => "Pushing…",
-        Action::PushTag { .. } => "Pushing tag…",
-        Action::DeleteRemoteTag { .. } => "Deleting remote tag…",
-        Action::Commit { .. } => "Committing…",
-        Action::Checkout { .. } => "Checking out…",
-        Action::CheckoutRemote { .. } => "Checking out remote branch…",
-        Action::Merge { .. } => "Merging…",
-        Action::Rebase { .. } => "Rebasing…",
-        Action::LfsFetchObject { .. } => "Downloading LFS object…",
-        Action::LfsCheckoutObject { .. } => "Restoring LFS working file…",
-        Action::Stash { .. } | Action::StashTracked { .. } | Action::StashKeepIndex { .. } | Action::StashUntracked { .. } => "Stashing…",
-        _ => "Working…",
+        Action::Stage { .. } => tr!("repo-staging"),
+        Action::StageAll => tr!("repo-staging-all-changes"),
+        Action::Unstage { .. } => tr!("repo-unstaging"),
+        Action::UnstageAll => tr!("repo-unstaging-all-changes"),
+        Action::Patch { .. } => tr!("repo-updating"),
+        Action::Fetch => tr!("repo-fetching"),
+        Action::FetchHistory { .. } => tr!("repo-fetching-history"),
+        Action::Pull { .. } => tr!("repo-pulling"),
+        Action::Push { .. } | Action::PushBranch { .. } | Action::ForcePushBranch { .. } => tr!("repo-pushing"),
+        Action::PushTag { .. } => tr!("repo-pushing-tag"),
+        Action::DeleteRemoteTag { .. } => tr!("repo-deleting-remote-tag"),
+        Action::Commit { .. } => tr!("repo-committing"),
+        Action::Checkout { .. } => tr!("repo-checking-out"),
+        Action::CheckoutRemote { .. } => tr!("repo-checking-out-remote-branch"),
+        Action::Merge { .. } => tr!("repo-merging"),
+        Action::Rebase { .. } => tr!("repo-rebasing"),
+        Action::LfsFetchObject { .. } => tr!("repo-downloading-lfs-object"),
+        Action::LfsCheckoutObject { .. } => tr!("repo-restoring-lfs-working-file"),
+        Action::Stash { .. } | Action::StashTracked { .. } | Action::StashKeepIndex { .. } | Action::StashUntracked { .. } => tr!("repo-stashing"),
+        _ => tr!("repo-working"),
     }
 }
 
@@ -945,7 +945,7 @@ impl App {
         r.page_loading = false;
         super::bench::mark("repo-read");
         if let Some(early) = take_prefetch(&path, &view, max) {
-            return self.spawn(move || Msg::Repo { tab, generation, result: Box::new(early.recv().unwrap_or_else(|_| Err("The repository read stopped unexpectedly.".into()))) });
+            return self.spawn(move || Msg::Repo { tab, generation, result: Box::new(early.recv().unwrap_or_else(|_| Err(tr!("repo-the-repository-read-stopped-unexpectedly").into()))) });
         }
         self.spawn(move || Msg::Repo { tab, generation, result: Box::new(gitcraft_core::read_jobs::scope(Some(id), || session::open_repo(&engine, &path, Some(max), Some(view)))) });
     }
@@ -1169,7 +1169,7 @@ impl App {
                 ctx.request_repaint();
             }, move |error| {
                 if !told.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                    error_inbox.post(Msg::Toast(false, format!("GitCraft stopped receiving file change events from the system, so changes made outside it may not show until you refresh: {error}")));
+                    error_inbox.post(Msg::Toast(false, tr!("repo-gitcraft-stopped-receiving-file-change-events", error = error)));
                     error_ctx.request_repaint();
                 }
             });
@@ -1184,7 +1184,7 @@ impl App {
             Ok(Err(_)) => {}
             Err(e) => {
                 r.watching = false;
-                self.toast(false, format!("Changes made outside GitCraft won't show until you refresh: {e}"));
+                self.toast(false, tr!("repo-changes-made-outside-gitcraft-wont-show", error = e));
             }
         }
     }
@@ -1257,11 +1257,11 @@ impl App {
         let Some(dialog) = self.dialog.as_mut() else { return };
         let token = dialog.token;
         let Some(repo) = self.repos.get_mut(&tab) else {
-            dialog.error = Some("The repository is no longer open.".into());
+            dialog.error = Some(tr!("repo-the-repository-is-no-longer-open").into());
             return;
         };
         dialog.error = None;
-        dialog.busy = Some("Working…".into());
+        dialog.busy = Some(tr!("repo-working").into());
         repo.queue.push_back((action, false, Some(token)));
         if repo.running.is_none() {
             self.next_action(tab);
@@ -1283,8 +1283,8 @@ impl App {
             Action::Rebase { branch: Some(target), changes, .. } => (target.clone(), *changes, false),
             _ => return false,
         };
-        let choose = changes == CheckoutChanges::Ask && msg == "Choose how to handle your uncommitted changes before checkout.";
-        let blocked = !matches!(changes, CheckoutChanges::Stash | CheckoutChanges::Discard) && !remote_stash && msg.starts_with("Local changes block this checkout.");
+        let choose = changes == CheckoutChanges::Ask && msg == tr!("core-git-choose-how-to-handle-your-uncommitted");
+        let blocked = !matches!(changes, CheckoutChanges::Stash | CheckoutChanges::Discard) && !remote_stash && gitcraft_l10n::mentions!(msg, "core-git-local-changes-block-this-checkout", message);
         if !choose && !blocked {
             return false;
         }
@@ -1302,23 +1302,23 @@ impl App {
             _ => with(CheckoutChanges::Stash),
         };
         let (carry, discard) = (with(CheckoutChanges::Carry), with(CheckoutChanges::Discard));
-        let mut text = if choose { format!("Choose what to do with your uncommitted changes before checking out {target}.") } else { msg.to_owned() };
+        let mut text = if choose { tr!("repo-choose-what-to-do-with-your", target = target) } else { msg.to_owned() };
         if choose {
-            text.push_str("\n\nBring changes: carry compatible edits over and keep staged files staged.");
+            text.push_str(tr!("repo-bring-changes-carry-compatible-edits-over"));
         }
-        text.push_str("\n\nStash: save staged, unstaged, and untracked work in a named stash.\n\nCommit first: stay on the current branch and open the commit panel.\n\nDiscard: clear uncommitted changes after confirming.");
-        let mut d = Dialog::new(if choose { "Switch with uncommitted changes?" } else { "Local changes block checkout" }, Body::Text(text)).width(520.0);
+        text.push_str(tr!("repo-stash-save-staged-unstaged-and-untracked"));
+        let mut d = Dialog::new(if choose { tr!("repo-switch-with-uncommitted-changes") } else { tr!("repo-local-changes-block-checkout") }, Body::Text(text)).width(520.0);
         if choose {
-            d = d.choice("Bring changes", Kind::Primary, move |app, _| app.act(tab, carry));
+            d = d.choice(tr!("repo-bring-changes"), Kind::Primary, move |app, _| app.act(tab, carry));
         }
         d = d
-            .choice(if choose { "Stash and switch" } else { "Stash and continue" }, Kind::Default, move |app, _| app.act(tab, stash))
-            .choice("Commit first", Kind::Default, move |app, _| app.focus_commit_summary(tab))
-            .choice("Discard and switch", Kind::Danger, move |app, _| {
+            .choice(if choose { tr!("repo-stash-and-switch") } else { tr!("repo-stash-and-continue") }, Kind::Default, move |app, _| app.act(tab, stash))
+            .choice(tr!("repo-commit-first"), Kind::Default, move |app, _| app.focus_commit_summary(tab))
+            .choice(tr!("repo-discard-and-switch"), Kind::Danger, move |app, _| {
                 app.dialog = Some(Dialog::confirm_with(
-                    "Discard changes and switch?",
-                    &format!("Staged, unstaged, and untracked changes will be discarded before checking out {target}. GitCraft keeps a recovery backup."),
-                    "Discard and switch",
+                    tr!("repo-discard-changes-and-switch"),
+                    &tr!("repo-staged-unstaged-and-untracked-changes-will", target = target),
+                    tr!("repo-discard-and-switch"),
                     true,
                     move |app, _| app.act(tab, discard),
                 ));
@@ -1387,13 +1387,13 @@ impl App {
         let branch = review.branch.trim_start_matches("refs/heads/");
         let destination = review.remote_ref.trim_start_matches("refs/heads/");
         let remote = review.remote.clone();
-        let pull = if menu { "" } else { " Pull integrates changes from your configured upstream and may ask you to stash local edits first." };
-        let text = format!("The remote branch has commits you don't have. Fetch {remote} to review the latest references.{pull}\n\nForce Push sends {branch} to {remote}/{destination}, replacing the reviewed remote tip. Git refuses the update if the remote changes again.");
+        let pull = if menu { "" } else { tr!("repo-pull-integrates-changes-from-your-configured") };
+        let text = tr!("repo-the-remote-branch-has-commits-you", remote = remote, pull = pull, branch = branch, destination = destination);
         self.dialog = Some(Dialog::new(
-            "Push rejected",
+            tr!("repo-push-rejected"),
             Body::Text(text),
-        ).choice("Fetch Remote", Kind::Primary, move |app, _| app.act(tab, Action::FetchRemote { remote }))
-            .choice("Force Push", Kind::Danger, move |app, _| {
+        ).choice(tr!("repo-fetch-remote"), Kind::Primary, move |app, _| app.act(tab, Action::FetchRemote { remote }))
+            .choice(tr!("repo-force-push"), Kind::Danger, move |app, _| {
                 let action = if menu { Action::ForcePushBranch { review } } else { Action::Push { force: true, lease: Some(true), review: Some(review) } };
                 app.act(tab, action)
             }));
@@ -1405,7 +1405,9 @@ impl App {
         let dialog_handled = dialog_token.is_some_and(|token| self.finish_ref_dialog(token, &result));
         let handled = self.after_action(tab, &action, &result, quiet) || dialog_handled || push_prompt;
         // A checkout that stashed or discarded local changes always says so (and where they went).
-        let stashed = matches!(action, Action::Checkout { .. } | Action::CheckoutRemote { .. } | Action::Merge { .. } | Action::MergeSquash { .. } | Action::Rebase { .. }) && (result.message.contains("Your local changes are saved in the stash") || result.message.contains("Discarded changes."));
+        let stashed = matches!(action, Action::Checkout { .. } | Action::CheckoutRemote { .. } | Action::Merge { .. } | Action::MergeSquash { .. } | Action::Rebase { .. }) && (gitcraft_l10n::mentions!(&result.message, "core-git-your-local-changes-are-saved-in", name)
+            || gitcraft_l10n::mentions!(&result.message, "core-git-discarded-changes-a-backup-is-available")
+            || gitcraft_l10n::mentions!(&result.message, "core-git-discarded-changes-the-backup-was-kept"));
         if !handled && (!result.ok || (!quiet && (notify || stashed))) {
             self.toast_with_context(result.ok, result.message.clone(), Some((tab, action_caption(&action))));
         }
@@ -1529,17 +1531,17 @@ impl App {
             return false;
         }
         let msg = result.message.as_str();
-        let push_destination_changed = || msg.contains("changed after confirmation") || msg.contains("stale info")
-            || msg.contains("changed while checking the remote")
+        let push_destination_changed = || gitcraft_l10n::mentions!(msg, "core-git-the-branch-commit-push-destination-or") || msg.contains("stale info")
+            || gitcraft_l10n::mentions!(msg, "core-git-the-branch-commit-or-push-destination")
             || msg.lines().any(|line| line.contains("[rejected]") && (line.ends_with("(fetch first)") || line.ends_with("(non-fast-forward)")));
         let push_rejected = || msg.lines().any(|line| line.contains("[remote rejected]"));
         match action {
             Action::Checkout { .. } | Action::CheckoutRemote { .. } | Action::Merge { into: Some(_), .. } | Action::MergeSquash { into: Some(_), .. } | Action::Rebase { branch: Some(_), .. } if !quiet && self.checkout_changes_dialog(tab, action, msg) => true,
-            Action::Push { force: false, .. } if msg == "This repository has no remote to push to. Add one first." => {
+            Action::Push { force: false, .. } if msg == tr!("core-git-this-repository-has-no-remote-to") => {
                 self.dialog = Some(Dialog::confirm(
-                    "No remote to push to",
-                    "This repository has no remote to push to. Would you like to add one? Connect an existing URL or create a repository on a connected hosting account.",
-                    "Add Remote",
+                    tr!("repo-no-remote-to-push-to"),
+                    tr!("repo-this-repository-has-no-remote-to"),
+                    tr!("repo-add-remote"),
                     false,
                     super::dialogs::Then::AddRemote(tab),
                 ));
@@ -1551,9 +1553,9 @@ impl App {
                 use super::widgets::Kind;
                 if push_destination_changed() {
                     self.dialog = Some(Dialog::choice_list(
-                        "Update push destination",
-                        "The remote or push destination needs a fresh review. Fetch the remotes, check the destination and its latest commits, then retry Push to review the new state. Pull can guide you through temporarily stashing local edits if they block integration.",
-                        vec![("Fetch Remotes".into(), Kind::Primary, Then::Act(tab, Action::Fetch))],
+                        tr!("repo-update-push-destination"),
+                        tr!("repo-the-remote-or-push-destination-needs"),
+                        vec![(tr!("repo-fetch-remotes").into(), Kind::Primary, Then::Act(tab, Action::Fetch))],
                     ));
                 } else {
                     let mut remote_notes = msg.lines().filter_map(|line| line.trim().strip_prefix("remote: ")).take(6).collect::<Vec<_>>();
@@ -1562,22 +1564,22 @@ impl App {
                     }
                     let details = remote_notes.join("\n");
                     self.dialog = Some(Dialog::choice_list(
-                        "Remote rejected the push",
-                        &format!("Review the server's reason and use an allowed destination or resolve the stated requirement before retrying.\n\n{details}"),
-                        vec![("Open Terminal".into(), Kind::Default, Then::OpenTerminal(tab))],
+                        tr!("repo-remote-rejected-the-push"),
+                        &tr!("repo-review-the-servers-reason-and-use", details = details),
+                        vec![(tr!("repo-open-terminal").into(), Kind::Default, Then::OpenTerminal(tab))],
                     ));
                 }
                 true
             }
-            Action::Pull { .. } if !quiet && msg == "Set an upstream branch before pulling." => {
+            Action::Pull { .. } if !quiet && msg == tr!("core-git-set-an-upstream-branch-before-pulling") => {
                 self.prompt_upstream(tab);
                 true
             }
             Action::Pull { mode, autostash } if !quiet && *autostash != Some(true) && pull_blocked_by_local_changes(msg) => {
                 self.dialog = Some(Dialog::confirm(
-                    "Local changes block the pull",
-                    "Temporarily stash your tracked changes, pull, and reapply them. If reapplying causes conflicts, GitCraft will show the files to resolve and keep the stash. Review the staging of your changes afterward.",
-                    "Stash and Pull",
+                    tr!("repo-local-changes-block-the-pull"),
+                    tr!("repo-temporarily-stash-your-tracked-changes-pull"),
+                    tr!("repo-stash-and-pull"),
                     false,
                     super::dialogs::Then::Act(tab, Action::Pull { mode: mode.clone(), autostash: Some(true) }),
                 ));
@@ -1586,17 +1588,17 @@ impl App {
             _ if network(action) && !quiet && ssh_host_key_problem(msg).is_some() => {
                 let changed = ssh_host_key_problem(msg) == Some(true);
                 let instructions = if changed {
-                    "SSH found a different key than the one saved for this host. Ask the server administrator to confirm the new fingerprint. Once verified, update the host's entry in your SSH known_hosts file and retry the Git command."
+                    tr!("repo-ssh-found-a-different-key-than")
                 } else {
-                    "SSH could not verify the server's identity. Check the expected fingerprint with your host or server administrator. Retry the Git command in a terminal and accept the key only if its displayed fingerprint matches."
+                    tr!("repo-ssh-could-not-verify-the-servers")
                 };
                 let fingerprint = msg.split_whitespace().find(|w| w.starts_with("SHA256:")).map(|f| f.trim_end_matches(['.', ',']));
                 let text = match fingerprint {
-                    Some(f) => format!("{instructions}\n\nFingerprint reported by SSH: {f}"),
+                    Some(f) => tr!("repo-fingerprint-reported-by-ssh", instructions = instructions, fingerprint = f),
                     None => instructions.to_owned(),
                 };
-                let title = if changed { "SSH host key changed" } else { "SSH host key needs verification" };
-                self.dialog = Some(Dialog::choice_list(title, &text, vec![("Open Terminal".into(), widgets_kind_primary(), super::dialogs::Then::OpenTerminal(tab))]));
+                let title = if changed { tr!("repo-ssh-host-key-changed") } else { tr!("repo-ssh-host-key-needs-verification") };
+                self.dialog = Some(Dialog::choice_list(title, &text, vec![(tr!("repo-open-terminal").into(), widgets_kind_primary(), super::dialogs::Then::OpenTerminal(tab))]));
                 true
             }
             _ => false,
@@ -1608,7 +1610,7 @@ impl App {
         let tabs = match running.len() {
             0 => None,
             1 => Some(running[0].clone()),
-            n => Some(format!("Working in {n} repositories…")),
+            n => Some(tr!("repo-working-in-repositories", count = n)),
         };
         // A bulk fetch or pull reports beside whatever the tabs are doing.
         self.busy = match (tabs, self.bulk_message.clone()) {
@@ -1661,7 +1663,7 @@ impl App {
                 return Msg::Nothing;
             }
             match gitcraft_core::prefs::delete_orig_selected(dir, &candidates) {
-                Ok(removed) if !removed.is_empty() => Msg::Toast(true, format!("Removed {} .orig backup file{}", removed.len(), if removed.len() == 1 { "" } else { "s" })),
+                Ok(removed) if !removed.is_empty() => Msg::Toast(true, tr!("repo-removed-orig-backup-files", count = removed.len())),
                 Ok(_) => Msg::Nothing,
                 Err(e) => Msg::Toast(false, e),
             }
@@ -1676,7 +1678,7 @@ impl App {
             return;
         }
         let head = into.map(super::ctxmenu::short_ref).map(str::to_owned).or_else(|| r.view.as_ref().and_then(|v| v.data.head_branch.clone())).unwrap_or_else(|| "HEAD".into());
-        self.pending_drafts.push((path, Draft { summary: format!("Squash merge {} into {head}", super::ctxmenu::short_ref(branch)), description: String::new(), amend: false }));
+        self.pending_drafts.push((path, Draft { summary: tr!("repo-squash-merge-into", branch = super::ctxmenu::short_ref(branch), into = head), description: String::new(), amend: false }));
     }
 
     pub(crate) fn set_draft(&mut self, path: &str, draft: Draft) {

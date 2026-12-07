@@ -520,13 +520,13 @@ impl LaunchpadProblem {
 
     fn heading(&self) -> &'static str {
         if self.access_issue() {
-            "Check permissions or reconnect"
+            tr!("hosting-check-permissions-or-reconnect")
         } else if self.connection {
-            "Connection check failed"
+            tr!("hosting-connection-check-failed")
         } else if self.has_results {
-            "Some results are unavailable"
+            tr!("hosting-some-results-are-unavailable")
         } else {
-            "Results unavailable"
+            tr!("hosting-results-unavailable")
         }
     }
 }
@@ -665,13 +665,13 @@ fn launchpad_matches(row: &Value, search: &str) -> bool {
 }
 
 const PR_ATTENTION: [(&str, &str); 7] = [
-    ("changes_requested", "Changes requested"),
-    ("review_needed", "Review needed"),
-    ("checks_blocked", "Checks blocked"),
-    ("merge_blocked", "Merge blocked"),
-    ("ready", "Ready"),
-    ("draft", "Drafts"),
-    ("unknown", "Status unavailable"),
+    ("changes_requested", msg!("hosting-changes-requested")),
+    ("review_needed", msg!("hosting-review-needed")),
+    ("checks_blocked", msg!("hosting-checks-blocked")),
+    ("merge_blocked", msg!("hosting-merge-blocked")),
+    ("ready", msg!("hosting-ready")),
+    ("draft", msg!("hosting-drafts")),
+    ("unknown", msg!("hosting-status-unavailable")),
 ];
 
 fn launchpad_attention(row: &Value) -> &str {
@@ -682,7 +682,7 @@ fn launchpad_attention(row: &Value) -> &str {
 fn launchpad_repository_groups(rows: &[Value]) -> std::collections::BTreeMap<&str, Vec<&Value>> {
     let mut groups = std::collections::BTreeMap::<&str, Vec<&Value>>::new();
     for row in rows {
-        let name = row["repo"].as_str().filter(|name| !name.is_empty()).unwrap_or("Unknown repository");
+        let name = row["repo"].as_str().filter(|name| !name.is_empty()).unwrap_or(tr!("hosting-unknown-repository"));
         groups.entry(name).or_default().push(row);
     }
     groups
@@ -692,13 +692,13 @@ fn launchpad_reviewer_groups(rows: &[Value]) -> std::collections::BTreeMap<Strin
     let mut groups = std::collections::BTreeMap::<String, Vec<&Value>>::new();
     for row in rows {
         let Some(reviewers) = row["requested_reviewers"].as_array() else {
-            groups.entry("Reviewer unavailable".into()).or_default().push(row);
+            groups.entry(tr!("hosting-reviewer-unavailable").into()).or_default().push(row);
             continue;
         };
         let reviewers: std::collections::BTreeSet<_> = reviewers.iter().filter_map(Value::as_str)
             .map(str::trim).filter(|name| !name.is_empty()).map(str::to_lowercase).collect();
         if reviewers.is_empty() {
-            groups.entry("No reviewers requested".into()).or_default().push(row);
+            groups.entry(tr!("hosting-no-reviewers-requested").into()).or_default().push(row);
         }
         for reviewer in reviewers {
             groups.entry(format!("@{reviewer}")).or_default().push(row);
@@ -752,12 +752,12 @@ impl App {
         let candidate = parent.as_ref().filter(|parent| current.can_retarget
             && matches!(current.provider.as_str(), "github" | "github-enterprise")
             && parent.target != current.source && !current.source_sha.is_empty()).map(|parent| parent.target.clone());
-        let title = format!("Pull request stack · #{}", current.number);
+        let title = tr!("hosting-pull-request-stack", number = current.number);
         self.dialog = Some(Dialog::new(&title, Body::Custom(Box::new(move |app, ui| {
             let c = p();
             ui.label(egui::RichText::new(&current.title).strong().size(15.0));
             ui.add(egui::Label::new(egui::RichText::new(format!("{} → {}", current.source, current.target)).monospace().size(12.0).color(c.fg2)).wrap());
-            for (label, entries) in [("Parent", parent.as_slice()), ("Dependents", dependents.as_slice())] {
+            for (label, entries) in [(tr!("hosting-parent"), parent.as_slice()), (tr!("hosting-dependents"), dependents.as_slice())] {
                 if entries.is_empty() {
                     continue;
                 }
@@ -773,13 +773,13 @@ impl App {
             }
             if let Some(target) = &candidate {
                 ui.add_space(12.0);
-                if widgets::small(ui, Kind::Default, "Review Base Change…").clicked() {
+                if widgets::small(ui, Kind::Default, tr!("hosting-review-base-change")).clicked() {
                     app.review_pull_request_base(current.clone(), target.clone());
                     return true;
                 }
             }
             false
-        }))).width(540.0).cancel_label("Close"));
+        }))).width(540.0).cancel_label(tr!("hosting-close")));
     }
 
     fn review_pull_request_base(&mut self, current: StackRequest, target: String) {
@@ -792,22 +792,18 @@ impl App {
                 }
                 let reviewed = match review {
                     Ok(reviewed) if reviewed.source == current.source && reviewed.source_sha == current.source_sha && reviewed.current_base == current.target => reviewed,
-                    Ok(_) => return app.toast(false, "The pull request changed. Refresh Launchpad and review its stack again."),
+                    Ok(_) => return app.toast(false, tr!("hosting-the-pull-request-changed-refresh-launchpad")),
                     Err(error) => return app.toast(false, error),
                 };
-                let title = format!("Change the base of pull request #{}?", current.number);
-                let details = format!(
-                    "{}\n\nSource · {}\n{}\n\nCurrent base · {}\n{}\n\nNew base · {}\n{}",
-                    current.repository, reviewed.source, reviewed.source_sha, reviewed.current_base,
-                    reviewed.current_base_sha, reviewed.requested_base, reviewed.requested_base_sha,
-                );
-                app.dialog = Some(Dialog::confirm_with(&title, &details, "Change Base", false, move |app, _| {
+                let title = tr!("hosting-change-the-base-of-pull-request", number = current.number);
+                let details = tr!("hosting-source-current-base-new-base", title = current.repository, source = reviewed.source, source_sha = reviewed.source_sha, current_base = reviewed.current_base, current_base_sha = reviewed.current_base_sha, requested_base = reviewed.requested_base, requested_base_sha = reviewed.requested_base_sha);
+                app.dialog = Some(Dialog::confirm_with(&title, &details, tr!("hosting-change-base"), false, move |app, _| {
                     app.spawn(move || {
                         let result = hosting::apply_stack_retarget(&reviewed);
                         super::Msg::Apply(Box::new(move |app: &mut App| match result {
                             Ok(confirmed) => {
-                                let note = if confirmed { "Pull request base updated." }
-                                    else { "GitHub accepted the base update. Launchpad is refreshing the current branch tips." };
+                                let note = if confirmed { tr!("hosting-pull-request-base-updated") }
+                                    else { tr!("hosting-github-accepted-the-base-update-launchpad") };
                                 app.toast(true, note);
                                 if let Some(service) = LAUNCHPAD_SERVICES.iter().copied().find(|service| *service == current.provider) {
                                     app.want_launchpad(service, false, true);
@@ -828,7 +824,7 @@ impl App {
 
     fn launchpad_view_menu(&mut self, ui: &mut Ui) -> Option<LaunchpadViewAction> {
         let mut action = None;
-        ui.menu_button("Saved Views", |ui| {
+        ui.menu_button(tr!("hosting-saved-views"), |ui| {
             let saved = self.named_launchpad_views();
             let selected = saved.iter().find(|view| self.launchpad.selected_view.as_ref() == Some(&view.name));
             let current = self.launchpad.view();
@@ -843,16 +839,16 @@ impl App {
             if !saved.is_empty() {
                 ui.separator();
             }
-            if ui.button("Save Current View…").clicked() {
+            if ui.button(tr!("hosting-save-current-view")).clicked() {
                 action = Some(LaunchpadViewAction::Save);
                 ui.close();
             }
             if let Some(selected) = selected {
-                if ui.button(format!("Rename {}", selected.name)).clicked() {
+                if ui.button(tr!("hosting-rename", name = selected.name)).clicked() {
                     action = Some(LaunchpadViewAction::Rename(selected.name.clone()));
                     ui.close();
                 }
-                if ui.button(format!("Delete {}", selected.name)).clicked() {
+                if ui.button(tr!("hosting-delete", name = selected.name)).clicked() {
                     action = Some(LaunchpadViewAction::Delete(selected.name.clone()));
                     ui.close();
                 }
@@ -866,8 +862,8 @@ impl App {
             LaunchpadViewAction::Save => None,
             LaunchpadViewAction::Rename(name) => Some(name),
             LaunchpadViewAction::Delete(name) => {
-                let summary = format!("Delete the saved Launchpad view “{name}”?");
-                self.dialog = Some(Dialog::confirm_with("Delete saved view", &summary, "Delete View", true, move |app, _| {
+                let summary = tr!("hosting-delete-the-saved-launchpad-view", name = name);
+                self.dialog = Some(Dialog::confirm_with(tr!("hosting-delete-saved-view"), &summary, tr!("hosting-delete-view"), true, move |app, _| {
                     let mut views = app.named_launchpad_views();
                     views.retain(|view| view.name != name);
                     app.settings.set("launchpadViews", views);
@@ -880,19 +876,19 @@ impl App {
         };
         let filters = self.launchpad.view();
         let prefill = rename.as_deref().unwrap_or("").to_owned();
-        let label = if rename.is_some() { "Rename View" } else { "Save View" };
+        let label = if rename.is_some() { tr!("hosting-rename-view") } else { tr!("hosting-save-view") };
         let existing: Vec<_> = self.named_launchpad_views().into_iter()
             .filter(|view| rename.as_ref() != Some(&view.name)).map(|view| view.name.to_lowercase()).collect();
-        self.dialog = Some(Dialog::prompt(label, "View name", &prefill, label, move |app, values| {
+        self.dialog = Some(Dialog::prompt(label, tr!("hosting-view-name"), &prefill, label, move |app, values| {
             let name = values.text("value").trim().to_owned();
             let mut saved = app.named_launchpad_views();
             if saved.iter().any(|view| rename.as_ref() != Some(&view.name) && view.name.to_lowercase() == name.to_lowercase()) {
-                app.toast(false, "A saved view already uses this name.");
+                app.toast(false, tr!("hosting-a-saved-view-already-uses-this"));
                 return;
             }
             if let Some(previous) = rename {
                 let Some(view) = saved.iter_mut().find(|view| view.name == previous) else {
-                    app.toast(false, "This saved view is no longer available.");
+                    app.toast(false, tr!("hosting-this-saved-view-is-no-longer"));
                     return;
                 };
                 view.name = name.clone();
@@ -907,9 +903,9 @@ impl App {
             if name.is_empty() {
                 Some(String::new())
             } else if name.chars().count() > 48 || name.chars().any(char::is_control) {
-                Some("Use up to 48 characters on a single line.".into())
+                Some(tr!("hosting-use-up-to-48-characters-on").into())
             } else if existing.contains(&name.to_lowercase()) {
-                Some("A saved view already uses this name.".into())
+                Some(tr!("hosting-a-saved-view-already-uses-this").into())
             } else {
                 None
             }
@@ -1083,9 +1079,9 @@ impl App {
         let Some((number, url)) = self.merged_pr(tab, branch, sha, later) else { return };
         let purple = egui::Color32::from_rgb(0x8f, 0x6f, 0xe0);
         let resp = egui::Frame::new().fill(purple.gamma_multiply(0.25)).stroke(Stroke::new(1.0, purple)).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::symmetric(6, 1)).show(ui, |ui| {
-            ui.label(egui::RichText::new(format!("Merged #{number}")).size(11.0).color(egui::Color32::WHITE));
+            ui.label(egui::RichText::new(tr!("hosting-merged", number = number)).size(11.0).color(egui::Color32::WHITE));
         }).response.interact(Sense::click());
-        if resp.tip("Its pull request was merged. Click to open it.").clicked() {
+        if resp.tip(tr!("hosting-its-pull-request-was-merged-click")).clicked() {
             later.push(Box::new(move |app| app.open_url(&url)));
         }
     }
@@ -1236,22 +1232,22 @@ impl App {
         let matches = |text: String| needle.is_empty() || text.to_lowercase().contains(&needle);
         let note = |ui: &mut Ui, list: &List| {
             if !on {
-                super::left::section_note(ui, "This repository's remote is outside the configured hosting services.");
+                super::left::section_note(ui, tr!("hosting-this-repositorys-remote-is-outside-the"));
             } else if list.loading && list.items.is_empty() {
-                super::left::section_note(ui, "Loading…");
+                super::left::section_note(ui, tr!("hosting-loading"));
             } else if let Some(e) = &list.error {
                 super::left::section_note(ui, e);
             }
         };
         if !show_issues {
-            let title = if provider == "gitlab" { "MERGE REQUESTS" } else { "PULL REQUESTS" };
+            let title = if provider == "gitlab" { tr!("hosting-merge-requests-heading") } else { tr!("hosting-pull-requests-heading") };
             let mut action = |ui: &mut Ui| {
                 if let Some(b) = head.clone() {
                     later.push(Box::new(move |app| app.start_pull_request(tab, &b)));
                 }
                 let _ = ui;
             };
-            let pr_action = (on && head.is_some()).then_some((Icon::Plus, "Start a pull request"));
+            let pr_action = (on && head.is_some()).then_some((Icon::Plus, tr!("hosting-start-a-pull-request")));
             let (clicked, _) = super::left::section_head(ui, title, Icon::GitPullRequest, Some(prs.items.len()), is_open("prs", open), pr_action, &mut action);
             if clicked {
                 let now = is_open("prs", open);
@@ -1265,8 +1261,8 @@ impl App {
                     ui.horizontal(|ui| {
                         ui.add_space(12.0);
                         let current = h.map(|h| h.filter.clone()).filter(|f| !f.is_empty()).unwrap_or_else(|| "open".into());
-                        let options = [("open", "Open"), ("closed", "Closed"), ("merged", "Merged"), ("mine", "Created by me"), ("reviewRequested", "Review requested")];
-                        let shown = options.iter().find(|(v, _)| *v == current).map_or("Open", |(_, l)| *l);
+                        let options = [("open", tr!("hosting-open")), ("closed", tr!("hosting-closed")), ("merged", tr!("hosting-merged-2")), ("mine", tr!("hosting-created-by-me")), ("reviewRequested", tr!("hosting-review-requested"))];
+                        let shown = options.iter().find(|(v, _)| *v == current).map_or(tr!("hosting-open"), |(_, l)| *l);
                         let mut chosen = None;
                         egui::ComboBox::from_id_salt(("pr_filter", tab)).selected_text(shown).width(ui.available_width() - 24.0).show_ui(ui, |ui| {
                             for (v, l) in options {
@@ -1291,28 +1287,28 @@ impl App {
                     let number = pr["number"].as_u64().unwrap_or(0);
                     let draft = pr["draft"].as_bool().unwrap_or(false);
                     let label = s(pr, "title");
-                    let resp = super::left::section_row(ui, 1, Icon::GitPullRequest, &label, Some(&format!("#{number}")), Some(if draft { c.fg3 } else { GOOD })).tip(format!("{} → {}\nby {}", s(pr, "source"), s(pr, "target"), s(pr, "author")));
+                    let resp = super::left::section_row(ui, 1, Icon::GitPullRequest, &label, Some(&format!("#{number}")), Some(if draft { c.fg3 } else { GOOD })).tip(tr!("hosting-pull-request-tip", source = s(pr, "source"), target = s(pr, "target"), author = s(pr, "author")));
                     if resp.clicked() {
                         later.push(Box::new(move |app| app.open_pr(tab, number)));
                     }
                     let url = s(pr, "url");
                     let sl = service_label;
-                    ctxmenu::attach_row(ui, &resp, false, later, || vec![item("View pull request", move |app| app.open_pr(tab, number)), item(format!("View on {sl}"), move |app| app.open_url(&url))]);
+                    ctxmenu::attach_row(ui, &resp, false, later, || vec![item(tr!("hosting-view-pull-request"), move |app| app.open_pr(tab, number)), item(tr!("hosting-view-on", service = sl), move |app| app.open_url(&url))]);
                 }
                 if prs.cursor.is_some() {
                     ui.horizontal(|ui| {
                         ui.add_space(30.0);
-                        if widgets::link(ui, if prs.loading { "Loading more…" } else { "Load more pull requests" }, 12.0).clicked() {
+                        if widgets::link(ui, if prs.loading { tr!("hosting-loading-more") } else { tr!("hosting-load-more-pull-requests") }, 12.0).clicked() {
                             later.push(Box::new(move |app| app.want_prs(tab, true)));
                         }
                     });
                 }
                 if on && prs.started && !prs.loading && prs.error.is_none() && prs.items.is_empty() {
-                    super::left::section_note(ui, if prs.cursor.is_some() { "No matching pull requests on the loaded pages." } else { "No matching pull requests." });
+                    super::left::section_note(ui, if prs.cursor.is_some() { tr!("hosting-no-matching-pull-requests-on-the") } else { tr!("hosting-no-matching-pull-requests") });
                 }
             }
         } else {
-            let (clicked, _) = super::left::section_head(ui, "ISSUES", Icon::CircleDot, Some(issues.items.len()), is_open("issues", open), None, &mut |_| {});
+            let (clicked, _) = super::left::section_head(ui, tr!("hosting-issues-heading"), Icon::CircleDot, Some(issues.items.len()), is_open("issues", open), None, &mut |_| {});
             if clicked {
                 let now = is_open("issues", open);
                 open.insert("issues".into(), !now);
@@ -1337,23 +1333,23 @@ impl App {
                         let id2 = id.clone();
                         let (number, title) = (if s(&issue, "key").is_empty() { issue["number"].as_u64().unwrap_or(0).to_string() } else { s(&issue, "key") }, s(&issue, "title"));
                         vec![
-                            item("View issue", move |app| app.open_issue(tab, &id2)),
-                            item("Start an Agent Session", move |app| app.start_agent_for_issue(tab, &number, &title)),
-                            item("Create branch for this issue", move |app| app.branch_from_issue(tab, &issue)),
-                            item(format!("View issue in {sl}"), move |app| app.open_url(&url)),
+                            item(tr!("hosting-view-issue"), move |app| app.open_issue(tab, &id2)),
+                            item(tr!("hosting-start-an-agent-session"), move |app| app.start_agent_for_issue(tab, &number, &title)),
+                            item(tr!("hosting-create-branch-for-this-issue"), move |app| app.branch_from_issue(tab, &issue)),
+                            item(tr!("hosting-view-issue-in", service = sl), move |app| app.open_url(&url)),
                         ]
                     });
                 }
                 if issues.cursor.is_some() {
                     ui.horizontal(|ui| {
                         ui.add_space(30.0);
-                        if widgets::link(ui, if issues.loading { "Loading more…" } else { "Load more issues" }, 12.0).clicked() {
+                        if widgets::link(ui, if issues.loading { tr!("hosting-loading-more") } else { tr!("hosting-load-more-issues") }, 12.0).clicked() {
                             later.push(Box::new(move |app| app.want_issues(tab, true)));
                         }
                     });
                 }
                 if on && issues.started && !issues.loading && issues.error.is_none() && issues.items.is_empty() {
-                    super::left::section_note(ui, "No open issues.");
+                    super::left::section_note(ui, tr!("hosting-no-open-issues"));
                 }
             }
         }
@@ -1389,7 +1385,7 @@ impl App {
             format!("{}-{slug}", key.to_lowercase())
         };
         let label = if key.is_empty() { format!("#{number}") } else { key };
-        let mut d = Dialog::prompt(&format!("Create a branch for {label}"), "Branch name", &name, "Create and Checkout", move |app, v| app.act(tab, Action::CreateBranch { name: v.text("value").trim().to_owned(), at: None, checkout: true }));
+        let mut d = Dialog::prompt(&tr!("hosting-create-a-branch-for", issue = label), tr!("hosting-branch-name"), &name, tr!("hosting-create-and-checkout"), move |app, v| app.act(tab, Action::CreateBranch { name: v.text("value").trim().to_owned(), at: None, checkout: true }));
         d.check = Some(Box::new(|v| v.text("value").trim().is_empty().then(String::new)));
         self.dialog = Some(d);
     }
@@ -1461,7 +1457,7 @@ impl App {
         ui.horizontal(|ui| {
             let (r, resp) = ui.allocate_exact_size(vec2(12.0, 16.0), Sense::click());
             widgets::chevron(ui, r, open, 12.0, c.fg2);
-            let l = ui.add(egui::Label::new(egui::RichText::new(format!("Checks{count}")).size(12.0).color(c.fg2)).sense(Sense::click()));
+            let l = ui.add(egui::Label::new(egui::RichText::new(format!("{}{count}", tr!("hosting-checks"))).size(12.0).color(c.fg2)).sense(Sense::click()));
             if resp.clicked() || l.clicked() {
                 open = !open;
             }
@@ -1474,17 +1470,17 @@ impl App {
             None => {
                 let (k, sha, remote) = (key.clone(), sha.to_owned(), remote.clone());
                 later.push(Box::new(move |app| app.want_checks(tab, k, sha, number, remote)));
-                ui.label(egui::RichText::new("Loading checks…").size(12.0).color(c.fg2));
+                ui.label(egui::RichText::new(tr!("hosting-loading-checks")).size(12.0).color(c.fg2));
             }
             Some(Loaded::Loading) => {
-                ui.label(egui::RichText::new("Loading checks…").size(12.0).color(c.fg2));
+                ui.label(egui::RichText::new(tr!("hosting-loading-checks")).size(12.0).color(c.fg2));
             }
             Some(Loaded::Failed(e)) => {
                 ui.add(egui::Label::new(egui::RichText::new(e).size(12.0).color(c.fg2)).wrap());
             }
             Some(Loaded::Ready(list)) => {
                 if list.is_empty() {
-                    ui.label(egui::RichText::new("No checks were reported.").size(12.0).color(c.fg2));
+                    ui.label(egui::RichText::new(tr!("hosting-no-checks-were-reported")).size(12.0).color(c.fg2));
                 }
                 for check in list {
                     ui.horizontal(|ui| {
@@ -1510,7 +1506,7 @@ impl App {
                 }
             }
         }
-        if !matches!(state, None | Some(Loaded::Loading)) && widgets::link(ui, "Refresh checks", 12.0).clicked() {
+        if !matches!(state, None | Some(Loaded::Loading)) && widgets::link(ui, tr!("hosting-refresh-checks"), 12.0).clicked() {
             let k = key.clone();
             later.push(Box::new(move |app| {
                 app.hosted_mut(tab).checks.remove(&k);
@@ -1534,7 +1530,7 @@ impl App {
                         if !o.ok {
                             return Err(o.message());
                         }
-                        gitcraft_core::hosting::parse_remote(o.stdout.trim(), &gitlab).ok_or("This branch's remote is outside the configured hosting services.")?
+                        gitcraft_core::hosting::parse_remote(o.stdout.trim(), &gitlab).ok_or(tr!("hosting-this-branchs-remote-is-outside-the"))?
                     }
                     None => gitcraft_core::session::remote_of(&path, &gitlab)?,
                 };
@@ -1581,11 +1577,11 @@ impl App {
         ui.painter().galley(pos2(bar.left() + 34.0, bar.center().y - g.size().y / 2.0), g, c.white(1.0));
         let mut close = false;
         let mut right = ui.new_child(egui::UiBuilder::new().max_rect(bar.shrink2(vec2(8.0, 0.0))).layout(egui::Layout::right_to_left(egui::Align::Center)));
-        if widgets::icon_button(&mut right, Icon::X, 16.0, "Close (Esc)").clicked() {
+        if widgets::icon_button(&mut right, Icon::X, 16.0, tr!("hosting-close-esc")).clicked() {
             close = true;
         }
         if let Some(prv) = &pr
-            && widgets::icon_button(&mut right, Icon::ExternalLink, 14.0, "Open in browser").clicked()
+            && widgets::icon_button(&mut right, Icon::ExternalLink, 14.0, tr!("hosting-open-in-browser")).clicked()
         {
             let u = s(prv, "url");
             later.push(Box::new(move |app| app.open_url(&u)));
@@ -1600,7 +1596,7 @@ impl App {
         let Some(pr) = pr else {
             let text = match h.and_then(|h| h.pr.get(&number)) {
                 Some(Loaded::Failed(e)) => e.clone(),
-                _ => "Loading…".into(),
+                _ => tr!("hosting-loading").into(),
             };
             ui.add_space(16.0);
             ui.horizontal(|ui| {
@@ -1614,17 +1610,17 @@ impl App {
         let methods: Vec<String> = pr["merge_methods"].as_array().map(|a| a.iter().filter_map(|m| m.as_str().map(str::to_owned)).collect()).filter(|m: &Vec<String>| !m.is_empty()).unwrap_or_else(|| if service == "bitbucket-server" { vec!["default".into()] } else { Vec::new() });
         let selected = if methods.contains(&pu.method) { pu.method.clone() } else { methods.first().cloned().unwrap_or_default() };
         let method_label = |m: &str| match m {
-            "default" => "Server default",
-            "unsquashed" => "Merge without squashing",
-            "merge" => "Merge commit",
-            "squash" => "Squash and merge",
-            "rebase" => "Rebase and merge",
-            "fast_forward" => "Fast-forward",
-            "rebase_merge" => "Rebase with merge commit",
-            other => if other.is_empty() { "" } else { "Merge" },
+            "default" => tr!("hosting-server-default"),
+            "unsquashed" => tr!("hosting-merge-without-squashing"),
+            "merge" => tr!("hosting-merge-commit"),
+            "squash" => tr!("hosting-squash-and-merge"),
+            "rebase" => tr!("hosting-rebase-and-merge"),
+            "fast_forward" => tr!("hosting-fast-forward"),
+            "rebase_merge" => tr!("hosting-rebase-with-merge-commit"),
+            other => if other.is_empty() { "" } else { tr!("hosting-merge") },
         };
         let draft = pr["draft"].as_bool().unwrap_or(false);
-        let merge_status = pr["merge_status"].as_str().map(str::to_owned).or_else(|| draft.then(|| "Draft pull requests cannot be merged.".into()));
+        let merge_status = pr["merge_status"].as_str().map(str::to_owned).or_else(|| draft.then(|| tr!("hosting-draft-pull-requests-cannot-be-merged").into()));
         let source_sha = s(&pr, "source_sha");
         let (source, target) = (s(&pr, "source"), s(&pr, "target"));
         let state = s(&pr, "state").to_lowercase();
@@ -1642,25 +1638,25 @@ impl App {
                 ui.horizontal_wrapped(|ui| {
                     widgets::avatar(ui, 20.0, &s(&pr, "author"), &s(&pr, "author"));
                     ui.label(egui::RichText::new(s(&pr, "author")).size(12.5).color(c.white(1.0)));
-                    ui.label(egui::RichText::new("wants to merge").size(12.5).color(c.fg2));
+                    ui.label(egui::RichText::new(tr!("hosting-wants-to-merge")).size(12.5).color(c.fg2));
                     let pill = |ui: &mut Ui, t: &str| {
                         egui::Frame::new().fill(c.white(0.1)).corner_radius(CornerRadius::same(3)).inner_margin(egui::Margin::symmetric(6, 1)).show(ui, |ui| {
                             ui.label(egui::RichText::new(t).monospace().size(12.0).color(c.white(1.0)));
                         });
                     };
                     pill(ui, &source);
-                    ui.label(egui::RichText::new("into").size(12.5).color(c.fg2));
+                    ui.label(egui::RichText::new(tr!("hosting-into-target-branch")).size(12.5).color(c.fg2));
                     pill(ui, &target);
                     if draft {
-                        pill(ui, "Draft");
+                        pill(ui, tr!("hosting-draft"));
                     }
                     let (age, color) = iso_age(&s(&pr, "updated"));
-                    ui.label(egui::RichText::new("· updated").size(12.5).color(c.fg2));
+                    ui.label(egui::RichText::new(tr!("hosting-updated")).size(12.5).color(c.fg2));
                     ui.label(egui::RichText::new(age).size(12.5).color(color));
                 });
                 ui.add_space(8.0);
                 ui.horizontal_wrapped(|ui| {
-                    if widgets::small(ui, Kind::Default, &format!("Checkout {source}")).tip("Check out this pull request’s exact source commit in detached HEAD mode").clicked() && !pu.busy {
+                    if widgets::small(ui, Kind::Default, &tr!("hosting-checkout", source = source)).tip(tr!("hosting-check-out-this-pull-request-s")).clicked() && !pu.busy {
                         later.push(Box::new(move |app| app.checkout_pr(tab, number)));
                     }
                     if merged_source.is_none() && !methods.is_empty() {
@@ -1674,45 +1670,45 @@ impl App {
                     }
                     if merged_source.is_none() {
                         let enabled = !pu.busy && merge_status.is_none() && !selected.is_empty();
-                        if widgets::button(ui, Kind::Success, None, "Merge Pull Request", 24.0, enabled).tip(merge_status.clone().unwrap_or_default()).clicked() {
+                        if widgets::button(ui, Kind::Success, None, tr!("hosting-merge-pull-request"), 24.0, enabled).tip(merge_status.clone().unwrap_or_default()).clicked() {
                             let (m, sha, squash, src, tgt) = (selected.clone(), source_sha.clone(), pu.squash.trim().to_owned(), source.clone(), target.clone());
-                            let label = if m == "default" { "server default strategy".to_owned() } else { method_label(&m).to_owned() };
+                            let label = if m == "default" { tr!("hosting-server-default-strategy").to_owned() } else { method_label(&m).to_owned() };
                             later.push(Box::new(move |app| {
-                                app.dialog = Some(Dialog::confirm_with(&format!("Merge #{number}?"), &format!("This merges {src} into {tgt} on the server ({label})."), "Merge", true, move |app, _| app.merge_pr(tab, number, m, sha, squash, src)));
+                                app.dialog = Some(Dialog::confirm_with(&tr!("hosting-merge-2", number = number), &tr!("hosting-this-merges-into-on-the-server", source = src, target = tgt, method = label), tr!("hosting-merge"), true, move |app, _| app.merge_pr(tab, number, m, sha, squash, src)));
                             }));
                         }
                     }
-                    if widgets::button(ui, Kind::Default, None, "Refresh merge status", 24.0, !pu.busy).clicked() {
+                    if widgets::button(ui, Kind::Default, None, tr!("hosting-refresh-merge-status"), 24.0, !pu.busy).clicked() {
                         later.push(Box::new(move |app| app.want_pr(tab, number, true)));
                     }
                     if let Some((src, sha)) = &merged_source {
-                        if !pu.remote_deleted && widgets::button(ui, Kind::Default, None, "Delete remote source branch", 24.0, !pu.busy).clicked() {
+                        if !pu.remote_deleted && widgets::button(ui, Kind::Default, None, tr!("hosting-delete-remote-source-branch"), 24.0, !pu.busy).clicked() {
                             let (src, sha) = (src.clone(), sha.clone());
                             later.push(Box::new(move |app| app.delete_merged_source(tab, number, src, sha, true)));
                         }
-                        if local_source && widgets::button(ui, Kind::Default, None, "Delete local source branch", 24.0, !pu.busy).clicked() {
+                        if local_source && widgets::button(ui, Kind::Default, None, tr!("hosting-delete-local-source-branch"), 24.0, !pu.busy).clicked() {
                             let (src, sha) = (src.clone(), sha.clone());
                             later.push(Box::new(move |app| app.delete_merged_source(tab, number, src, sha, false)));
                         }
                     }
                 });
                 if merged_source.is_none() && selected == "squash" && merge_status.is_none() {
-                    ui.label(egui::RichText::new("Squash commit message").size(12.5).color(c.fg2));
+                    ui.label(egui::RichText::new(tr!("hosting-squash-commit-message")).size(12.5).color(c.fg2));
                     egui::Frame::new().fill(c.field).stroke(Stroke::new(1.0, c.line)).corner_radius(CornerRadius::same(3)).inner_margin(egui::Margin::same(6)).show(ui, |ui| {
-                        ui.add(egui::TextEdit::multiline(&mut pu.squash).frame(egui::Frame::NONE).hint_text("Leave blank to use the server default").desired_rows(2).desired_width(f32::INFINITY));
+                        ui.add(egui::TextEdit::multiline(&mut pu.squash).frame(egui::Frame::NONE).hint_text(tr!("hosting-leave-blank-to-use-the-server")).desired_rows(2).desired_width(f32::INFINITY));
                     });
                 }
                 if merged_source.is_some() {
-                    ui.label(egui::RichText::new("Merged").size(12.5).color(GOOD));
+                    ui.label(egui::RichText::new(tr!("hosting-merged-2")).size(12.5).color(GOOD));
                 } else if merge_status.is_some() || selected.is_empty() {
-                    ui.label(egui::RichText::new(merge_status.clone().unwrap_or_else(|| "The hosting service did not provide an available merge method. Check it in the browser.".into())).size(12.5).color(c.fg2));
+                    ui.label(egui::RichText::new(merge_status.clone().unwrap_or_else(|| tr!("hosting-the-hosting-service-did-not-provide").into())).size(12.5).color(c.fg2));
                 }
                 ui.add_space(8.0);
                 egui::Frame::new().fill(c.panel).stroke(Stroke::new(1.0, c.white(0.1))).corner_radius(CornerRadius::same(4)).inner_margin(egui::Margin::same(12)).show(ui, |ui| {
                     ui.set_width(w - 56.0);
                     let body = s(&pr, "body");
                     if body.trim().is_empty() {
-                        ui.label(egui::RichText::new("No description.").size(13.0).color(c.fg3));
+                        ui.label(egui::RichText::new(tr!("hosting-no-description")).size(13.0).color(c.fg3));
                     } else if let Some(link) = super::markdown::show(ui, &body, &url) {
                         later.push(Box::new(move |app| app.open_url(&link)));
                     }
@@ -1724,12 +1720,12 @@ impl App {
                     }
                 }
                 ui.add_space(12.0);
-                ui.label(egui::RichText::new("COMMENTS").font(super::fonts::semibold(12.0)).color(c.fg2));
+                ui.label(egui::RichText::new(tr!("hosting-comments-heading")).font(super::fonts::semibold(12.0)).color(c.fg2));
                 self.comments_ui(ui, tab, number, false, &url, later);
                 egui::Frame::new().fill(c.field).stroke(Stroke::new(1.0, c.white(0.1))).corner_radius(CornerRadius::same(3)).inner_margin(egui::Margin::same(6)).show(ui, |ui| {
-                    ui.add(egui::TextEdit::multiline(&mut pu.comment).frame(egui::Frame::NONE).hint_text("Leave a comment").desired_rows(4).desired_width(f32::INFINITY));
+                    ui.add(egui::TextEdit::multiline(&mut pu.comment).frame(egui::Frame::NONE).hint_text(tr!("hosting-leave-a-comment")).desired_rows(4).desired_width(f32::INFINITY));
                 });
-                if widgets::button(ui, Kind::Primary, None, "Comment", 24.0, !pu.busy && !pu.comment.trim().is_empty()).clicked() {
+                if widgets::button(ui, Kind::Primary, None, tr!("hosting-comment"), 24.0, !pu.busy && !pu.comment.trim().is_empty()).clicked() {
                     let draft = pu.comment.clone();
                     pu.busy = true;
                     later.push(Box::new(move |app| app.send_pr_comment(tab, number, draft)));
@@ -1744,13 +1740,13 @@ impl App {
         let list = self.hosted.get(&tab).and_then(|h| h.comments.get(&key));
         let Some(list) = list else {
             later.push(Box::new(move |app| app.want_comments(tab, key, false, issue, number)));
-            ui.label(egui::RichText::new("Loading comments…").size(12.5).color(c.fg3));
+            ui.label(egui::RichText::new(tr!("hosting-loading-comments")).size(12.5).color(c.fg3));
             return;
         };
         if list.loading && list.items.is_empty() {
-            ui.label(egui::RichText::new("Loading comments…").size(12.5).color(c.fg3));
+            ui.label(egui::RichText::new(tr!("hosting-loading-comments")).size(12.5).color(c.fg3));
         } else if list.items.is_empty() && list.error.is_none() {
-            ui.label(egui::RichText::new("No comments yet.").size(12.5).color(c.fg3));
+            ui.label(egui::RichText::new(tr!("hosting-no-comments-yet")).size(12.5).color(c.fg3));
         }
         for cm in &list.items {
             ui.horizontal_top(|ui| {
@@ -1772,9 +1768,9 @@ impl App {
         if let Some(e) = &list.error {
             ui.label(egui::RichText::new(e).size(12.5).color(REMOVED));
         }
-        if list.cursor.is_some() && widgets::link(ui, "Load more comments", 12.5).clicked() {
+        if list.cursor.is_some() && widgets::link(ui, tr!("hosting-load-more-comments"), 12.5).clicked() {
             later.push(Box::new(move |app| app.want_comments(tab, key, true, issue, number)));
-        } else if list.cursor.is_none() && list.started && !list.loading && list.error.is_some() && widgets::link(ui, "Retry", 12.5).clicked() {
+        } else if list.cursor.is_none() && list.started && !list.loading && list.error.is_some() && widgets::link(ui, tr!("hosting-retry"), 12.5).clicked() {
             // The first page failed: start the list over (a later page's failure keeps its cursor instead).
             later.push(Box::new(move |app| {
                 app.hosted_mut(tab).comments.remove(&key);
@@ -1788,7 +1784,7 @@ impl App {
         ui.horizontal(|ui| {
             let (r, resp) = ui.allocate_exact_size(vec2(12.0, 16.0), Sense::click());
             widgets::chevron(ui, r, pu.review_open, 12.0, c.fg2);
-            if resp.clicked() || ui.add(egui::Label::new(egui::RichText::new("Review").size(12.5).color(c.fg2)).sense(Sense::click())).clicked() {
+            if resp.clicked() || ui.add(egui::Label::new(egui::RichText::new(tr!("hosting-review")).size(12.5).color(c.fg2)).sense(Sense::click())).clicked() {
                 pu.review_open = !pu.review_open;
             }
         });
@@ -1801,12 +1797,12 @@ impl App {
         let Some(data) = data else {
             let sha2 = sha.clone();
             later.push(Box::new(move |app| app.want_review(tab, number, sha2)));
-            ui.label(egui::RichText::new("Loading review…").size(12.5).color(c.fg2));
+            ui.label(egui::RichText::new(tr!("hosting-loading-review")).size(12.5).color(c.fg2));
             return;
         };
         match data {
             Loaded::Loading => {
-                ui.label(egui::RichText::new("Loading review…").size(12.5).color(c.fg2));
+                ui.label(egui::RichText::new(tr!("hosting-loading-review")).size(12.5).color(c.fg2));
             }
             Loaded::Failed(e) => {
                 ui.label(egui::RichText::new(e).size(12.5).color(REMOVED));
@@ -1816,7 +1812,7 @@ impl App {
                     ui.label(egui::RichText::new(text).size(12.5).color(if *ok { GOOD } else { REMOVED }));
                 }
                 let reviewers: Vec<String> = d["reviewers"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_default();
-                ui.label(egui::RichText::new(if reviewers.is_empty() { "No reviewers requested.".to_owned() } else { format!("Requested reviewers · {}", reviewers.join(", ")) }).size(12.5).color(c.fg2));
+                ui.label(egui::RichText::new(if reviewers.is_empty() { tr!("hosting-no-reviewers-requested-2").to_owned() } else { tr!("hosting-requested-reviewers", reviewers = reviewers.join(", ")) }).size(12.5).color(c.fg2));
                 for rv in d["reviews"].as_array().cloned().unwrap_or_default() {
                     let a = rv.as_array().cloned().unwrap_or_default();
                     let (author, state, body) = (a.first().and_then(Value::as_str).unwrap_or(""), a.get(1).and_then(Value::as_str).unwrap_or(""), a.get(2).and_then(Value::as_str).unwrap_or(""));
@@ -1831,23 +1827,23 @@ impl App {
                 if open {
                     ui.horizontal(|ui| {
                         let w = ui.available_width() - 130.0;
-                        widgets::field(ui, &mut pu.reviewers, "Comma-separated usernames", w, 26.0, 12.5);
-                        if widgets::button(ui, Kind::Default, None, "Request review", 24.0, !pu.busy && !pu.reviewers.trim().is_empty()).clicked() {
+                        widgets::field(ui, &mut pu.reviewers, tr!("hosting-comma-separated-usernames"), w, 26.0, 12.5);
+                        if widgets::button(ui, Kind::Default, None, tr!("hosting-request-review"), 24.0, !pu.busy && !pu.reviewers.trim().is_empty()).clicked() {
                             let names: Vec<String> = pu.reviewers.split(',').map(|n| n.trim().to_owned()).filter(|n| !n.is_empty()).collect();
                             let (sha2, sent) = (sha.clone(), Sent::Reviewers(pu.reviewers.clone()));
                             later.push(Box::new(move |app| app.submit_review(tab, number, sha2, serde_json::json!({"kind": "requestReviewers", "reviewers": names}), sent)));
                         }
                     });
                     egui::Frame::new().fill(c.field).stroke(Stroke::new(1.0, c.line)).corner_radius(CornerRadius::same(3)).inner_margin(egui::Margin::same(6)).show(ui, |ui| {
-                        ui.add(egui::TextEdit::multiline(&mut pu.review_text).frame(egui::Frame::NONE).hint_text("Review message").desired_rows(3).desired_width(f32::INFINITY));
+                        ui.add(egui::TextEdit::multiline(&mut pu.review_text).frame(egui::Frame::NONE).hint_text(tr!("hosting-review-message")).desired_rows(3).desired_width(f32::INFINITY));
                     });
                     ui.horizontal(|ui| {
-                        if widgets::button(ui, Kind::Default, None, "Approve", 24.0, !pu.busy).clicked() {
+                        if widgets::button(ui, Kind::Default, None, tr!("hosting-approve"), 24.0, !pu.busy).clicked() {
                             let body = pu.review_text.clone();
                             let (sha2, sent) = (sha.clone(), Sent::Message(body.clone()));
                             later.push(Box::new(move |app| app.submit_review(tab, number, sha2, serde_json::json!({"kind": "approve", "body": body}), sent)));
                         }
-                        if widgets::button(ui, Kind::Default, None, "Request changes", 24.0, !pu.busy && !pu.review_text.trim().is_empty()).clicked() {
+                        if widgets::button(ui, Kind::Default, None, tr!("hosting-request-changes"), 24.0, !pu.busy && !pu.review_text.trim().is_empty()).clicked() {
                             let body = pu.review_text.clone();
                             let (sha2, sent) = (sha.clone(), Sent::Message(body.clone()));
                             later.push(Box::new(move |app| app.submit_review(tab, number, sha2, serde_json::json!({"kind": "requestChanges", "body": body}), sent)));
@@ -1867,9 +1863,9 @@ impl App {
         let files = d["files"].as_array().cloned().unwrap_or_default();
         if !files.is_empty() {
             ui.add_space(6.0);
-            let shown = if pu.review_file.is_empty() { "Choose a file".to_owned() } else { pu.review_file.clone() };
+            let shown = if pu.review_file.is_empty() { tr!("hosting-choose-a-file").to_owned() } else { pu.review_file.clone() };
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("Changed file").size(12.5).color(c.fg2));
+                ui.label(egui::RichText::new(tr!("hosting-changed-file")).size(12.5).color(c.fg2));
                 egui::ComboBox::from_id_salt(("review_file", tab, number)).selected_text(shown).width(ui.available_width().min(420.0)).show_ui(ui, |ui| {
                     for f in &files {
                         let path = f["path"].as_str().unwrap_or("").to_owned();
@@ -1898,24 +1894,24 @@ impl App {
                         };
                         let text = egui::RichText::new(format!("{:>5} {}", line.number, line.text)).font(FontId::monospace(11.5)).color(color);
                         let resp = ui.add_enabled(open, egui::Button::selectable(picked, text).frame_when_inactive(false));
-                        let resp = if open { resp.on_hover_text("Select this line for an inline comment") } else { resp };
+                        let resp = if open { resp.on_hover_text(tr!("hosting-select-this-line-for-an-inline")) } else { resp };
                         if resp.clicked() {
                             pu.review_line = Some(line.clone());
                         }
                     }
                     if lines.len() > MAX {
-                        ui.label(egui::RichText::new("Showing the first 1,500 diff lines. Open the pull request in your browser to review later lines.").size(12.0).color(c.fg3));
+                        ui.label(egui::RichText::new(tr!("hosting-showing-the-first-1-500-diff")).size(12.0).color(c.fg3));
                     }
                 });
             });
         }
         if open && let Some(line) = pu.review_line.clone() {
             ui.add_space(6.0);
-            ui.label(egui::RichText::new(format!("Comment on line {} ({})", line.number, if line.side == "RIGHT" { "new" } else { "old" })).size(12.5).color(c.fg2));
+            ui.label(egui::RichText::new(tr!("hosting-comment-on-line", number = line.number, side = line.side)).size(12.5).color(c.fg2));
             egui::Frame::new().fill(c.field).stroke(Stroke::new(1.0, c.line)).corner_radius(CornerRadius::same(3)).inner_margin(egui::Margin::same(6)).show(ui, |ui| {
-                ui.add(egui::TextEdit::multiline(&mut pu.inline_text).frame(egui::Frame::NONE).hint_text("Inline comment").desired_rows(2).desired_width(f32::INFINITY));
+                ui.add(egui::TextEdit::multiline(&mut pu.inline_text).frame(egui::Frame::NONE).hint_text(tr!("hosting-inline-comment")).desired_rows(2).desired_width(f32::INFINITY));
             });
-            if widgets::button(ui, Kind::Default, None, "Post inline comment", 24.0, !pu.busy && !pu.inline_text.trim().is_empty()).clicked() {
+            if widgets::button(ui, Kind::Default, None, tr!("hosting-post-inline-comment"), 24.0, !pu.busy && !pu.inline_text.trim().is_empty()).clicked() {
                 let body = pu.inline_text.clone();
                 let action = serde_json::json!({"kind": "inline", "path": pu.review_file, "side": line.side, "line": line.number, "body": body, "old_line": line.previous});
                 let (sha2, sent) = (sha.to_owned(), Sent::Inline(body, line));
@@ -1927,7 +1923,7 @@ impl App {
             if !pu.review_file.is_empty() && path != pu.review_file {
                 continue;
             }
-            let at = cm["line"].as_u64().map(|l| format!(" · line {l}")).unwrap_or_default();
+            let at = cm["line"].as_u64().map(|l| format!(" {}", tr!("hosting-comment-line-number", line = l))).unwrap_or_default();
             ui.add_space(4.0);
             ui.label(egui::RichText::new(format!("{} · {path}{at}", cm["author"].as_str().unwrap_or(""))).size(12.5).color(c.fg2));
             if let Some(link) = super::markdown::show(ui, cm["body"].as_str().unwrap_or(""), url) {
@@ -1992,7 +1988,7 @@ impl App {
                         }
                     }
                     t.pr_ui.review_note = Some(match &r {
-                        Ok(()) => (true, "Review updated.".into()),
+                        Ok(()) => (true, tr!("hosting-review-updated").into()),
                         Err(e) => (false, e.clone()),
                     });
                 }
@@ -2015,7 +2011,7 @@ impl App {
         self.spawn(move || {
             let r = gitcraft_core::session::remote_of(&path, &gitlab).and_then(|remote| {
                 if reviewed.as_ref().is_some_and(|url| !launchpad_pr_matches(&remote, url, number)) {
-                    return Err("The repository’s destination remote changed. Open the pull request again.".into());
+                    return Err(tr!("hosting-the-repository-s-destination-remote-changed").into());
                 }
                 let pr = gitcraft_core::hosting::pull_request(&remote, number)?;
                 gitcraft_core::hosting::pr_checkout(&remote, &pr)
@@ -2048,7 +2044,7 @@ impl App {
                         {
                             t.pr_ui.merged = Some((number, source, sha));
                         }
-                        app.toast(true, format!("Merged #{number}"));
+                        app.toast(true, tr!("hosting-merged", number = number));
                         let h = app.hosted_mut(tab);
                         h.prs = List::default();
                         h.pr.remove(&number);
@@ -2063,9 +2059,12 @@ impl App {
     }
 
     fn delete_merged_source(&mut self, tab: u64, number: u64, source: String, sha: String, remote: bool) {
-        let where_ = if remote { "the source repository" } else { "this clone" };
-        let text = format!("Delete {source} from {where_} if it still matches the merged commit?");
-        self.dialog = Some(Dialog::confirm_with("Delete merged branch?", &text, "Delete Branch", true, move |app, _| {
+        let text = if remote {
+            tr!("hosting-delete-merged-source-remote", branch = source)
+        } else {
+            tr!("hosting-delete-merged-source-local", branch = source)
+        };
+        self.dialog = Some(Dialog::confirm_with(tr!("hosting-delete-merged-branch"), &text, tr!("hosting-delete-branch"), true, move |app, _| {
             if !remote {
                 app.act(tab, Action::DeleteMergedLocal { name: source, expected: sha });
                 return;
@@ -2076,11 +2075,11 @@ impl App {
                 let r = (|| {
                     let target = gitcraft_core::session::remote_of(&path, &gitlab)?;
                     let pr = gitcraft_core::hosting::merged_source(&target, number, &sha)?;
-                    let src = gitcraft_core::hosting::parse_remote(&pr.source_url, &gitlab).filter(|x| x.service == target.service && x.host == target.host).ok_or("The hosting service did not return a verified HTTPS source repository.")?;
+                    let src = gitcraft_core::hosting::parse_remote(&pr.source_url, &gitlab).filter(|x| x.service == target.service && x.host == target.host).ok_or(tr!("hosting-the-hosting-service-did-not-return"))?;
                     let dir = Path::new(&path);
                     let reference = format!("refs/heads/{}", pr.source);
                     if !gitcraft_core::git::run(dir, &["check-ref-format", &reference]).ok {
-                        return Err("The source branch name is invalid.".to_owned());
+                        return Err(tr!("hosting-the-source-branch-name-is-invalid").to_owned());
                     }
                     let head = gitcraft_core::git::run(dir, &["ls-remote", "--symref", "--", &pr.source_url, "HEAD"]);
                     if !head.ok {
@@ -2088,7 +2087,7 @@ impl App {
                     }
                     let default = head.stdout.lines().find_map(|l| l.strip_prefix("ref: ").and_then(|l| l.split_once('\t')).filter(|(_, n)| *n == "HEAD").map(|(r, _)| r.to_owned()));
                     if default.is_none() || default.as_deref() == Some(reference.as_str()) {
-                        return Err(format!("Could not confirm that {} is safe to delete from {}.", pr.source, src.web));
+                        return Err(tr!("hosting-could-not-confirm-that-is-safe", source = pr.source, repository = src.web));
                     }
                     let guard = format!("--force-with-lease={reference}:{sha}");
                     let refspec = format!(":{reference}");
@@ -2100,7 +2099,7 @@ impl App {
                         if let Some(t) = app.repo_mut(tab) {
                             t.pr_ui.remote_deleted = true;
                         }
-                        app.toast(true, format!("Deleted {name} from the source repository"));
+                        app.toast(true, tr!("hosting-deleted-from-the-source-repository", name = name));
                         app.act_quiet(tab, Action::Fetch, true);
                     }
                     Err(e) => app.toast(false, e),
@@ -2149,16 +2148,16 @@ impl App {
         let label = issue.as_ref().map(|i| {
             let key = s(i, "key");
             format!("{} {}", if key.is_empty() { format!("#{}", i["number"].as_u64().unwrap_or(0)) } else { key }, s(i, "title"))
-        }).unwrap_or_else(|| "Issue".into());
+        }).unwrap_or_else(|| tr!("hosting-issue").into());
         let g = widgets::fit(ui, &label, super::fonts::semibold(13.0), c.white(1.0), w - 110.0);
         ui.painter().galley(pos2(bar.left() + 34.0, bar.center().y - g.size().y / 2.0), g, c.white(1.0));
         let mut close = false;
         let mut right = ui.new_child(egui::UiBuilder::new().max_rect(bar.shrink2(vec2(8.0, 0.0))).layout(egui::Layout::right_to_left(egui::Align::Center)));
-        if widgets::icon_button(&mut right, Icon::X, 16.0, "Close (Esc)").clicked() {
+        if widgets::icon_button(&mut right, Icon::X, 16.0, tr!("hosting-close-esc")).clicked() {
             close = true;
         }
         if let Some(i) = &issue
-            && widgets::icon_button(&mut right, Icon::ExternalLink, 14.0, "Open in browser").clicked()
+            && widgets::icon_button(&mut right, Icon::ExternalLink, 14.0, tr!("hosting-open-in-browser")).clicked()
         {
             let u = s(i, "url");
             later.push(Box::new(move |app| app.open_url(&u)));
@@ -2174,7 +2173,7 @@ impl App {
             ui.add_space(16.0);
             ui.horizontal(|ui| {
                 ui.add_space(16.0);
-                ui.label(egui::RichText::new(if h.is_some_and(|h| h.issues.loading) { "Loading…" } else { "This issue is no longer open." }).size(13.0).color(c.fg3));
+                ui.label(egui::RichText::new(if h.is_some_and(|h| h.issues.loading) { tr!("hosting-loading") } else { tr!("hosting-this-issue-is-no-longer-open") }).size(13.0).color(c.fg3));
             });
             return;
         };
@@ -2184,7 +2183,7 @@ impl App {
                 ui.set_width(w - 32.0);
                 ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(egui::RichText::new("opened by").size(12.5).color(c.fg2));
+                    ui.label(egui::RichText::new(tr!("hosting-opened-by")).size(12.5).color(c.fg2));
                     ui.label(egui::RichText::new(s(&issue, "author")).size(12.5).color(c.white(1.0)));
                     for l in issue["labels"].as_array().cloned().unwrap_or_default() {
                         egui::Frame::new().fill(super::theme::ACCENT.gamma_multiply(0.2)).corner_radius(CornerRadius::same(3)).inner_margin(egui::Margin::symmetric(6, 1)).show(ui, |ui| {
@@ -2192,11 +2191,11 @@ impl App {
                         });
                     }
                 });
-                if widgets::small(ui, Kind::Primary, "Create branch for this issue").clicked() {
+                if widgets::small(ui, Kind::Primary, tr!("hosting-create-branch-for-this-issue")).clicked() {
                     let i2 = issue.clone();
                     later.push(Box::new(move |app| app.branch_from_issue(tab, &i2)));
                 }
-                if widgets::small(ui, Kind::Default, "Start an Agent Session").clicked() {
+                if widgets::small(ui, Kind::Default, tr!("hosting-start-an-agent-session")).clicked() {
                     let number = if s(&issue, "key").is_empty() { issue["number"].as_u64().unwrap_or(0).to_string() } else { s(&issue, "key") };
                     let title = s(&issue, "title");
                     later.push(Box::new(move |app| app.start_agent_for_issue(tab, &number, &title)));
@@ -2206,14 +2205,14 @@ impl App {
                     ui.set_width(w - 56.0);
                     let body = s(&issue, "body");
                     if body.trim().is_empty() {
-                        ui.label(egui::RichText::new("No description.").size(13.0).color(c.fg3));
+                        ui.label(egui::RichText::new(tr!("hosting-no-description")).size(13.0).color(c.fg3));
                     } else if let Some(link) = super::markdown::show(ui, &body, &url) {
                         later.push(Box::new(move |app| app.open_url(&link)));
                     }
                 });
                 if ["github", "gitlab", "bitbucket", "gitea", "forgejo", "codeberg"].contains(&s(&issue, "tracker").as_str()) {
                     ui.add_space(12.0);
-                    ui.label(egui::RichText::new("COMMENTS").font(super::fonts::semibold(12.0)).color(c.fg2));
+                    ui.label(egui::RichText::new(tr!("hosting-comments-heading")).font(super::fonts::semibold(12.0)).color(c.fg2));
                     self.comments_ui(ui, tab, issue["number"].as_u64().unwrap_or(0), true, &url, later);
                 }
             });
@@ -2251,7 +2250,7 @@ impl App {
                 // The nearest: the one with the fewest commits between it and this branch.
                 .min_by_key(|pr| gitcraft_core::git::run(dir, &["rev-list", "--count", &format!("{}..{branch}", pr.source_sha)]).stdout.trim().parse::<u64>().unwrap_or(u64::MAX))
                 .cloned();
-            let stack = if into.is_some() { None } else { below.as_ref().map(|pr| format!("This pull request stacks on #{} ({}), so it targets {}.", pr.number, pr.title, pr.source)) };
+            let stack = if into.is_some() { None } else { below.as_ref().map(|pr| tr!("hosting-this-pull-request-stacks-on-so", number = pr.number, title = pr.title, source = pr.source)) };
             let target = into.or_else(|| below.as_ref().map(|pr| pr.source.clone())).or(target);
             let stack_key = (tab, branch.clone());
             super::Msg::Apply(Box::new(move |app: &mut App| {
@@ -2264,9 +2263,9 @@ impl App {
     fn pull_request_form(&mut self, tab: u64, branch: String, target: Option<String>, templates: Vec<(String, String)>) {
         if templates.len() >= 2 {
             let mut options: Vec<(String, String)> = templates.iter().map(|(n, _)| (n.clone(), n.clone())).collect();
-            options.push((String::new(), "No template".into()));
+            options.push((String::new(), tr!("hosting-no-template").into()));
             let first = templates[0].0.clone();
-            let d = Dialog::form("Choose a pull request template", vec![Field::new("template", "Template", FieldKind::Select(options))], "Continue", move |app, v| {
+            let d = Dialog::form(tr!("hosting-choose-a-pull-request-template"), vec![Field::new("template", tr!("hosting-template"), FieldKind::Select(options))], tr!("hosting-continue"), move |app, v| {
                 let body = templates.iter().find(|(n, _)| *n == v.text("template")).map(|(_, b)| b.clone());
                 app.pull_request_dialog(tab, branch, target, body, None);
             })
@@ -2285,31 +2284,31 @@ impl App {
         let head = r.as_ref().and_then(|r| v.data.commits.iter().find(|c| c.sha == r.sha)).cloned();
         let needs_push = r.as_ref().is_none_or(|r| r.upstream.is_empty() || r.ahead > 0);
         let fields = vec![
-            Field::new("target", "Into branch", FieldKind::Text),
-            Field::new("title", "Title", FieldKind::Text),
-            Field::new("body", "Description", FieldKind::Multiline(8)),
-            Field::new("draft", "Create as a draft", FieldKind::Check),
+            Field::new("target", tr!("hosting-into-branch"), FieldKind::Text),
+            Field::new("title", tr!("hosting-title"), FieldKind::Text),
+            Field::new("body", tr!("hosting-description"), FieldKind::Multiline(8)),
+            Field::new("draft", tr!("hosting-create-as-a-draft"), FieldKind::Check),
         ];
         let body = [head.as_ref().map(|h| h.body.clone()).filter(|b| !b.is_empty()), template].into_iter().flatten().collect::<Vec<_>>().join("\n\n");
         let b2 = branch.clone();
         let (title, body, draft) = text.unwrap_or_else(|| (head.map(|h| h.summary).unwrap_or_else(|| branch.clone()), body, false));
-        let mut intro = "The branch is pushed first if the remote doesn't have it yet.".to_owned();
+        let mut intro = tr!("hosting-the-branch-is-pushed-first-if").to_owned();
         if let Some((_, _, note)) = self.pr_stack.as_ref().filter(|(t, b, _)| *t == tab && *b == branch) {
             intro = format!("{note}\n{intro}");
         }
-        let d = Dialog::new(&format!("Start a pull request from {branch}"), super::dialogs::Body::Form { intro, fields, grid: false })
+        let d = Dialog::new(&tr!("hosting-start-a-pull-request-from", branch = branch), super::dialogs::Body::Form { intro, fields, grid: false })
             .width(560.0)
             .text_value("target", &target.unwrap_or_else(|| "main".into()))
             .text_value("title", &title)
             .text_value("body", &body)
             .flag_value("draft", draft)
-            .choice("Write with AI", Kind::Ai, move |app, v| {
+            .choice(tr!("hosting-write-with-ai"), Kind::Ai, move |app, v| {
                 let target = v.text("target").trim().to_owned();
                 let request = super::unique_id();
                 app.pr_waiting = Some((tab, b2.clone(), target.clone(), v.flag("draft"), request));
                 app.ai_pull_request(tab, request, b2, target);
             })
-            .choice("Create Pull Request", Kind::Primary, move |app, v| {
+            .choice(tr!("hosting-create-pull-request"), Kind::Primary, move |app, v| {
                 let (target, title, body, draft) = (v.text("target").trim().to_owned(), v.text("title").trim().to_owned(), v.text("body"), v.flag("draft"));
                 app.create_pull_request(tab, branch, target, title, body, draft, needs_push);
             });
@@ -2337,7 +2336,7 @@ impl App {
     fn create_pull_request(&mut self, tab: u64, branch: String, target: String, title: String, body: String, draft: bool, push: bool) {
         let Some(path) = self.repo(tab).map(|r| r.path.clone()) else { return };
         let (engine, gitlab) = (self.engine.clone(), self.gitlab());
-        self.busy = Some("Creating pull request…".into());
+        self.busy = Some(tr!("hosting-creating-pull-request").into());
         self.spawn(move || {
             let r = (|| {
                 if push {
@@ -2353,7 +2352,7 @@ impl App {
                 app.busy = None;
                 match r {
                     Ok(pr) => {
-                        app.toast(true, format!("Created #{}: {}", pr.number, pr.title));
+                        app.toast(true, tr!("hosting-created", number = pr.number, title = pr.title));
                         app.hosted_mut(tab).prs = List::default();
                         app.invalidate_open_prs(tab);
                         app.open_pr(tab, pr.number);
@@ -2507,11 +2506,11 @@ impl App {
                     if checkout {
                         let repository = path.clone();
                         app.dialog = Some(Dialog::confirm_with(
-                            &format!("Check out pull request #{number}?"),
-                            &format!("GitCraft will check out the pull request’s source commit in detached HEAD mode in:\n{path}"),
-                            "Check Out", false, move |app, _| {
+                            &tr!("hosting-check-out-pull-request", number = number),
+                            &tr!("hosting-gitcraft-will-check-out-the-pull", path = path),
+                            tr!("hosting-check-out"), false, move |app, _| {
                                 if !app.repo(id).is_some_and(|repo| repo.path == repository) {
-                                    app.toast(false, "The selected repository is no longer open.");
+                                    app.toast(false, tr!("hosting-the-selected-repository-is-no-longer"));
                                     return;
                                 }
                                 app.open_repo(&repository);
@@ -2523,7 +2522,7 @@ impl App {
                         app.open_pr(id, number);
                     }
                 } else if checkout {
-                    app.toast(false, "Open the pull request’s destination repository in GitCraft before checking it out.");
+                    app.toast(false, tr!("hosting-open-the-pull-request-s-destination"));
                 } else {
                     app.open_url(&url);
                 }
@@ -2629,19 +2628,19 @@ impl App {
                     ui.horizontal(|ui| {
                         let (r, _) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
                         icons::paint(ui, r, Icon::Rocket, 22.0, c.link);
-                        ui.label(egui::RichText::new("Launchpad").font(super::fonts::semibold(18.0)).color(c.white(1.0)));
+                        ui.label(egui::RichText::new(tr!("hosting-launchpad")).font(super::fonts::semibold(18.0)).color(c.white(1.0)));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if widgets::link(ui, if loading { "Refreshing…" } else { "Refresh" }, 12.5).clicked() {
+                            if widgets::link(ui, if loading { tr!("hosting-refreshing") } else { tr!("hosting-refresh") }, 12.5).clicked() {
                                 refresh = true;
                             }
-                            if widgets::small(ui, super::widgets::Kind::Default, "Local Work").clicked() {
+                            if widgets::small(ui, super::widgets::Kind::Default, tr!("hosting-local-work")).clicked() {
                                 self.launchpad.show_local_work = true;
                             }
                         });
                     });
                     ui.add_space(16.0);
                     ui.horizontal_wrapped(|ui| {
-                        for (scope, label) in [(LaunchpadScope::All, "All"), (LaunchpadScope::PullRequests, "Pull Requests"), (LaunchpadScope::Issues, "Issues")] {
+                        for (scope, label) in [(LaunchpadScope::All, tr!("hosting-all")), (LaunchpadScope::PullRequests, tr!("hosting-pull-requests")), (LaunchpadScope::Issues, tr!("hosting-issues"))] {
                             ui.selectable_value(&mut self.launchpad.scope, scope, label);
                         }
                         view_action = self.launchpad_view_menu(ui);
@@ -2649,40 +2648,40 @@ impl App {
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
                         let search = egui::TextEdit::singleline(&mut self.launchpad.search)
-                            .hint_text("Search title, repository, person, label or number")
+                            .hint_text(tr!("hosting-search-title-repository-person-label-or"))
                             .desired_width((ui.available_width() - 60.0).max(80.0));
                         ui.add(search);
-                        if !self.launchpad.search.is_empty() && widgets::link(ui, "Clear", 12.5).clicked() {
+                        if !self.launchpad.search.is_empty() && widgets::link(ui, tr!("hosting-clear"), 12.5).clicked() {
                             self.launchpad.search.clear();
                         }
                     });
                     ui.add_space(6.0);
                     ui.horizontal_wrapped(|ui| {
                         egui::ComboBox::from_id_salt("launchpad_provider")
-                            .selected_text(if self.launchpad.provider.is_empty() { "All providers" } else { hosting::label(&self.launchpad.provider) })
+                            .selected_text(if self.launchpad.provider.is_empty() { tr!("hosting-all-providers") } else { hosting::label(&self.launchpad.provider) })
                             .show_ui(ui, |ui| {
-                                ui.selectable_value(&mut self.launchpad.provider, String::new(), "All providers");
+                                ui.selectable_value(&mut self.launchpad.provider, String::new(), tr!("hosting-all-providers"));
                                 for provider in LAUNCHPAD_SERVICES.iter().filter(|provider| connected.iter().any(|id| id == **provider)) {
                                     ui.selectable_value(&mut self.launchpad.provider, (*provider).into(), hosting::label(provider));
                                 }
                             });
                         egui::ComboBox::from_id_salt("launchpad_role")
                             .selected_text(match self.launchpad.role.as_str() {
-                                "author" => "Authored by me",
-                                "requested reviewer" => "Review requested from me",
-                                "assignee" => "Assigned to me",
-                                _ => "Any role",
+                                "author" => tr!("hosting-authored-by-me"),
+                                "requested reviewer" => tr!("hosting-review-requested-from-me"),
+                                "assignee" => tr!("hosting-assigned-to-me"),
+                                _ => tr!("hosting-any-role"),
                             }).show_ui(ui, |ui| {
-                                for (value, label) in [("", "Any role"), ("author", "Authored by me"), ("requested reviewer", "Review requested from me"), ("assignee", "Assigned to me")] {
+                                for (value, label) in [("", tr!("hosting-any-role")), ("author", tr!("hosting-authored-by-me")), ("requested reviewer", tr!("hosting-review-requested-from-me")), ("assignee", tr!("hosting-assigned-to-me"))] {
                                     ui.selectable_value(&mut self.launchpad.role, value.into(), label);
                                 }
                             });
                         if !workspaces.is_empty() {
                             let workspace = workspaces.iter().find(|row| row["id"] == self.launchpad.workspace);
-                            let label = workspace.and_then(|row| row["name"].as_str()).unwrap_or("All workspaces");
+                            let label = workspace.and_then(|row| row["name"].as_str()).unwrap_or(tr!("hosting-all-workspaces"));
                             let previous = self.launchpad.workspace.clone();
                             egui::ComboBox::from_id_salt("launchpad_workspace").selected_text(label).show_ui(ui, |ui| {
-                                ui.selectable_value(&mut self.launchpad.workspace, String::new(), "All workspaces");
+                                ui.selectable_value(&mut self.launchpad.workspace, String::new(), tr!("hosting-all-workspaces"));
                                 for record in &workspaces {
                                     ui.selectable_value(&mut self.launchpad.workspace, s(record, "id"), s(record, "name"));
                                 }
@@ -2692,21 +2691,21 @@ impl App {
                             }
                         }
                         let group = match self.launchpad.group {
-                            LaunchpadGroup::Attention => "By attention",
-                            LaunchpadGroup::Repository => "By repository",
-                            LaunchpadGroup::Reviewer => "By reviewer",
-                            LaunchpadGroup::Flat => "Flat list",
+                            LaunchpadGroup::Attention => tr!("hosting-by-attention"),
+                            LaunchpadGroup::Repository => tr!("hosting-by-repository"),
+                            LaunchpadGroup::Reviewer => tr!("hosting-by-reviewer"),
+                            LaunchpadGroup::Flat => tr!("hosting-flat-list"),
                         };
                         egui::ComboBox::from_id_salt("launchpad_group").selected_text(group).show_ui(ui, |ui| {
-                            ui.selectable_value(&mut self.launchpad.group, LaunchpadGroup::Attention, "By attention");
-                            ui.selectable_value(&mut self.launchpad.group, LaunchpadGroup::Repository, "By repository");
-                            ui.selectable_value(&mut self.launchpad.group, LaunchpadGroup::Reviewer, "By reviewer");
-                            ui.selectable_value(&mut self.launchpad.group, LaunchpadGroup::Flat, "Flat list");
+                            ui.selectable_value(&mut self.launchpad.group, LaunchpadGroup::Attention, tr!("hosting-by-attention"));
+                            ui.selectable_value(&mut self.launchpad.group, LaunchpadGroup::Repository, tr!("hosting-by-repository"));
+                            ui.selectable_value(&mut self.launchpad.group, LaunchpadGroup::Reviewer, tr!("hosting-by-reviewer"));
+                            ui.selectable_value(&mut self.launchpad.group, LaunchpadGroup::Flat, tr!("hosting-flat-list"));
                         });
-                        let density = if self.launchpad.density == LaunchpadDensity::Compact { "Compact" } else { "Comfortable" };
+                        let density = if self.launchpad.density == LaunchpadDensity::Compact { tr!("hosting-compact") } else { tr!("hosting-comfortable") };
                         egui::ComboBox::from_id_salt("launchpad_density").selected_text(density).show_ui(ui, |ui| {
-                            ui.selectable_value(&mut self.launchpad.density, LaunchpadDensity::Comfortable, "Comfortable");
-                            ui.selectable_value(&mut self.launchpad.density, LaunchpadDensity::Compact, "Compact");
+                            ui.selectable_value(&mut self.launchpad.density, LaunchpadDensity::Comfortable, tr!("hosting-comfortable"));
+                            ui.selectable_value(&mut self.launchpad.density, LaunchpadDensity::Compact, tr!("hosting-compact"));
                         });
                     });
                     let needle = self.launchpad.search.trim().to_lowercase();
@@ -2749,7 +2748,7 @@ impl App {
                     );
                     if snoozed_count > 0 || self.launchpad.show_snoozed {
                         ui.add_space(4.0);
-                        let label = if self.launchpad.show_snoozed { "Back to Active".to_owned() } else { format!("Snoozed ({snoozed_count})") };
+                        let label = if self.launchpad.show_snoozed { tr!("hosting-back-to-active").to_owned() } else { tr!("hosting-snoozed", count = snoozed_count) };
                         if widgets::small(ui, Kind::Default, &label).clicked() {
                             self.launchpad.show_snoozed = !self.launchpad.show_snoozed;
                         }
@@ -2759,24 +2758,24 @@ impl App {
                     if let Some(Loaded::Ready(result)) = &self.launchpad.workspace_remotes
                         && !self.launchpad.workspace.is_empty() && !result.errors.is_empty()
                     {
-                        ui.label(egui::RichText::new("Some workspace repositories could not be read. Refresh to retry.").size(12.0).color(super::theme::WARN))
+                        ui.label(egui::RichText::new(tr!("hosting-some-workspace-repositories-could-not-be")).size(12.0).color(super::theme::WARN))
                             .tip(result.errors.join("\n"));
                     } else if !self.launchpad.workspace.is_empty() && workspace.is_none() {
                         if let Some(Loaded::Failed(error)) = &self.launchpad.workspace_remotes {
-                            ui.label(egui::RichText::new("Could not read this workspace. Refresh to retry.").size(12.0).color(super::theme::WARN)).tip(error);
+                            ui.label(egui::RichText::new(tr!("hosting-could-not-read-this-workspace-refresh")).size(12.0).color(super::theme::WARN)).tip(error);
                         } else {
-                            ui.label(egui::RichText::new("Matching workspace repositories...").size(12.0).color(c.fg3));
+                            ui.label(egui::RichText::new(tr!("hosting-matching-workspace-repositories")).size(12.0).color(c.fg3));
                         }
                     }
                     if !connected.is_empty() {
-                        ui.label(egui::RichText::new(format!("{} of {loaded_total} loaded results", count(prs.len(), issues.len()))).size(12.0).color(c.fg3));
+                        ui.label(egui::RichText::new(tr!("hosting-loaded-results-shown", shown = count(prs.len(), issues.len()), total = loaded_total)).size(12.0).color(c.fg3));
                     }
                     let disconnected = statuses.is_some() && connected.is_empty() && problems.is_empty();
                     if disconnected {
                         egui::Frame::new().fill(c.panel).stroke(Stroke::new(1.0, c.white(0.1))).corner_radius(CornerRadius::same(4)).inner_margin(egui::Margin::same(16)).show(ui, |ui| {
                             ui.horizontal_wrapped(|ui| {
-                                ui.label(egui::RichText::new("Connect a hosting or issue tracking account to see your pull requests and issues here.").size(13.0).color(c.fg2));
-                                if widgets::link(ui, "Open Accounts", 13.0).clicked() {
+                                ui.label(egui::RichText::new(tr!("hosting-connect-a-hosting-or-issue-tracking")).size(13.0).color(c.fg2));
+                                if widgets::link(ui, tr!("hosting-open-accounts"), 13.0).clicked() {
                                     open = Some(LaunchpadOpen::Accounts);
                                 }
                             });
@@ -2797,12 +2796,12 @@ impl App {
                                 });
                                 ui.add(egui::Label::new(egui::RichText::new(&problem.error).size(12.0).color(c.fg2)).wrap());
                                 ui.horizontal_wrapped(|ui| {
-                                    if widgets::button_labeled(ui, Kind::Default, None, if busy { "Retrying…" } else { "Retry" },
-                                        &format!("Retry {}", hosting::label(service)), 24.0, !busy).clicked()
+                                    if widgets::button_labeled(ui, Kind::Default, None, if busy { tr!("hosting-retrying") } else { tr!("hosting-retry") },
+                                        &tr!("hosting-retry-2", service = hosting::label(service)), 24.0, !busy).clicked()
                                     {
                                         retry_provider = Some((service, problem.connection));
                                     }
-                                    if problem.access_issue() && widgets::link(ui, "Account Settings", 12.5).clicked() {
+                                    if problem.access_issue() && widgets::link(ui, tr!("hosting-account-settings"), 12.5).clicked() {
                                         open = Some(LaunchpadOpen::ProviderAccount(service));
                                     }
                                 });
@@ -2819,12 +2818,12 @@ impl App {
                                 ui.add_space(10.0);
                                 ui.horizontal(|ui| {
                                     ui.add_space(12.0);
-                                    let empty = if self.launchpad.show_snoozed { "No snoozed items match this view." }
-                                        else if loading { "Loading results…" }
-                                        else if filtered { "No loaded results match these filters." }
-                                        else if !problems.is_empty() { "Some connected services could not return results." }
-                                        else if issue { "No open issues assigned to you." }
-                                        else { "Nothing needs you right now." };
+                                    let empty = if self.launchpad.show_snoozed { tr!("hosting-no-snoozed-items-match-this-view") }
+                                        else if loading { tr!("hosting-loading-results") }
+                                        else if filtered { tr!("hosting-no-loaded-results-match-these-filters") }
+                                        else if !problems.is_empty() { tr!("hosting-some-connected-services-could-not-return") }
+                                        else if issue { tr!("hosting-no-open-issues-assigned-to-you") }
+                                        else { tr!("hosting-nothing-needs-you-right-now") };
                                     ui.label(egui::RichText::new(empty).size(12.5).color(c.fg3));
                                 });
                                 ui.add_space(10.0);
@@ -2866,8 +2865,8 @@ impl App {
                                 let icon_rect = Rect::from_center_size(pos2(r.left() + 19.0, r.center().y), Vec2::splat(24.0));
                                 icons::paint(ui, icon_rect, row_icon, 14.0, icon_tone);
                                 let opened_stack = stack.is_some() && {
-                                    let link = ui.interact(icon_rect, resp.id.with("stack"), Sense::click()).tip("View pull request stack");
-                                    link.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "View pull request stack"));
+                                    let link = ui.interact(icon_rect, resp.id.with("stack"), Sense::click()).tip(tr!("hosting-view-pull-request-stack"));
+                                    link.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("hosting-view-pull-request-stack")));
                                     link.clicked()
                                 };
                                 if opened_stack {
@@ -2884,10 +2883,10 @@ impl App {
                                 let text_y = if compact { r.top() + 13.0 } else { r.center().y };
                                 let meta_y = if compact { r.bottom() - 13.0 } else { r.center().y };
                                 let (checks, check_tone) = match row["checks"].as_str() {
-                                    Some("passing") => ("Checks passed", GOOD),
-                                    Some("pending") => ("Checks pending", super::theme::WARN),
-                                    Some("failing") => ("Checks failed", BAD),
-                                    _ => ("Checks unavailable", c.fg3),
+                                    Some("passing") => (tr!("hosting-checks-passed"), GOOD),
+                                    Some("pending") => (tr!("hosting-checks-pending"), super::theme::WARN),
+                                    Some("failing") => (tr!("hosting-checks-failed"), BAD),
+                                    _ => (tr!("hosting-checks-unavailable"), c.fg3),
                                 };
                                 let check_url = row["checks_url"].as_str();
                                 let mut badge_left = age_x;
@@ -2906,7 +2905,7 @@ impl App {
                                         ui.painter().galley(badge.center() - caption.size() / 2.0, caption, check_tone);
                                         badge_resp.widget_info(|| egui::WidgetInfo::labeled(
                                             if check_url.is_some() { egui::Role::Button } else { egui::Role::Label }, true, checks));
-                                        let badge_resp = badge_resp.tip(if check_url.is_some() { format!("{checks} · Open check details") } else { checks.to_owned() });
+                                        let badge_resp = badge_resp.tip(if check_url.is_some() { tr!("hosting-open-check-details", checks = checks) } else { checks.to_owned() });
                                         if let Some(url) = check_url.filter(|_| badge_resp.clicked()) {
                                             *open = Some(LaunchpadOpen::Browser(url.to_owned()));
                                             opened_check = true;
@@ -2934,7 +2933,7 @@ impl App {
                                 if row_actions {
                                     let menu_rect = Rect::from_center_size(
                                         pos2(r.right() - 16.0, r.center().y), vec2(24.0, height - 4.0));
-                                    let menu_label = if issue { "Issue actions" } else { "Pull request actions" };
+                                    let menu_label = if issue { tr!("hosting-issue-actions") } else { tr!("hosting-pull-request-actions") };
                                     let menu = ui.interact(menu_rect, resp.id.with("actions"), Sense::click()).tip(menu_label);
                                     menu.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, menu_label));
                                     if menu.hovered() {
@@ -2944,15 +2943,15 @@ impl App {
                                     opened_menu = menu.clicked();
                                     let mut actions = |ui: &mut Ui| {
                                         let mut actions = vec![
-                                            ("Copy Link", LaunchpadOpen::CopyLink(url.clone())),
-                                            ("Open in Browser", LaunchpadOpen::Browser(url.clone())),
+                                            (tr!("hosting-copy-link"), LaunchpadOpen::CopyLink(url.clone())),
+                                            (tr!("hosting-open-in-browser-2"), LaunchpadOpen::Browser(url.clone())),
                                         ];
                                         if !issue && number != 0 {
-                                            actions.insert(0, ("Open Pull Request", LaunchpadOpen::PullRequest { url: url.clone(), number }));
-                                            actions.insert(1, ("Check Out…", LaunchpadOpen::CheckoutPullRequest { url: url.clone(), number }));
+                                            actions.insert(0, (tr!("hosting-open-pull-request"), LaunchpadOpen::PullRequest { url: url.clone(), number }));
+                                            actions.insert(1, (tr!("hosting-check-out-2"), LaunchpadOpen::CheckoutPullRequest { url: url.clone(), number }));
                                         }
                                         if stack.is_some() {
-                                            actions.insert(1, ("View Stack", LaunchpadOpen::Stack(url.clone())));
+                                            actions.insert(1, (tr!("hosting-view-stack"), LaunchpadOpen::Stack(url.clone())));
                                         }
                                         for (label, action) in actions {
                                             if ui.button(label).clicked() {
@@ -2969,15 +2968,15 @@ impl App {
                                             };
                                             ui.separator();
                                             if self.launchpad.show_snoozed {
-                                                set(ui, "Move to Active", None);
+                                                set(ui, tr!("hosting-move-to-active"), None);
                                             } else if matches!(marked, Some(LaunchpadTriage::Pinned)) {
-                                                set(ui, "Unpin", None);
+                                                set(ui, tr!("hosting-unpin"), None);
                                             } else {
-                                                set(ui, "Pin", Some(LaunchpadTriage::Pinned));
-                                                set(ui, "Snooze for 24 hours", Some(LaunchpadTriage::SnoozedUntil(now + 86_400)));
-                                                set(ui, "Snooze for 7 days", Some(LaunchpadTriage::SnoozedUntil(now + 604_800)));
+                                                set(ui, tr!("hosting-pin"), Some(LaunchpadTriage::Pinned));
+                                                set(ui, tr!("hosting-snooze-for-24-hours"), Some(LaunchpadTriage::SnoozedUntil(now + 86_400)));
+                                                set(ui, tr!("hosting-snooze-for-7-days"), Some(LaunchpadTriage::SnoozedUntil(now + 604_800)));
                                                 if let Some(updated) = launchpad_updated(row) {
-                                                    set(ui, "Snooze until updated", Some(LaunchpadTriage::SnoozedUntilUpdate(updated)));
+                                                    set(ui, tr!("hosting-snooze-until-updated"), Some(LaunchpadTriage::SnoozedUntilUpdate(updated)));
                                                 }
                                             }
                                         }
@@ -2999,33 +2998,33 @@ impl App {
                     let (pinned_prs, prs): (Vec<_>, Vec<_>) = prs.into_iter().partition(pinned);
                     let (pinned_issues, issues): (Vec<_>, Vec<_>) = issues.into_iter().partition(pinned);
                     if self.launchpad.scope != LaunchpadScope::Issues && !pinned_prs.is_empty() {
-                        list(ui, "Pinned pull requests", &pinned_prs.iter().collect::<Vec<_>>(), false, &mut open);
+                        list(ui, tr!("hosting-pinned-pull-requests"), &pinned_prs.iter().collect::<Vec<_>>(), false, &mut open);
                     }
                     if self.launchpad.scope != LaunchpadScope::PullRequests && !pinned_issues.is_empty() {
-                        list(ui, "Pinned issues", &pinned_issues.iter().collect::<Vec<_>>(), true, &mut open);
+                        list(ui, tr!("hosting-pinned-issues"), &pinned_issues.iter().collect::<Vec<_>>(), true, &mut open);
                     }
                     if !connected.is_empty() && self.launchpad.scope != LaunchpadScope::Issues {
                         if prs.is_empty() {
                             if pinned_prs.is_empty() {
-                                list(ui, "Pull requests", &[], false, &mut open);
+                                list(ui, tr!("hosting-pull-requests-2"), &[], false, &mut open);
                             }
                         } else {
                             match self.launchpad.group {
                                 LaunchpadGroup::Attention => for (status, label) in PR_ATTENTION {
                                     let group: Vec<_> = prs.iter().filter(|row| launchpad_attention(row) == status).collect();
                                     if !group.is_empty() {
-                                        list(ui, label, &group, false, &mut open);
+                                        list(ui, gitcraft_l10n::text(label), &group, false, &mut open);
                                     }
                                 },
                                 LaunchpadGroup::Repository => for (repo, rows) in launchpad_repository_groups(&prs) {
-                                    list(ui, &format!("{repo} pull requests"), &rows, false, &mut open);
+                                    list(ui, &tr!("hosting-pull-requests-3", repository = repo), &rows, false, &mut open);
                                 },
                                 LaunchpadGroup::Reviewer => for (reviewer, rows) in launchpad_reviewer_groups(&prs) {
                                     list(ui, &reviewer, &rows, false, &mut open);
                                 },
                                 LaunchpadGroup::Flat => {
                                     let rows: Vec<_> = prs.iter().collect();
-                                    list(ui, "Pull requests", &rows, false, &mut open);
+                                    list(ui, tr!("hosting-pull-requests-2"), &rows, false, &mut open);
                                 }
                             }
                         }
@@ -3035,24 +3034,24 @@ impl App {
                     {
                         if self.launchpad.group == LaunchpadGroup::Repository && !issues.is_empty() {
                             for (repo, rows) in launchpad_repository_groups(&issues) {
-                                list(ui, &format!("{repo} issues"), &rows, true, &mut open);
+                                list(ui, &tr!("hosting-repository-issues", repository = repo), &rows, true, &mut open);
                             }
                         } else {
                             let issues: Vec<_> = issues.iter().collect();
-                            list(ui, "Issues assigned to you", &issues, true, &mut open);
+                            list(ui, tr!("hosting-issues-assigned-to-you"), &issues, true, &mut open);
                         }
                     }
                     if loading {
                         ui.add_space(12.0);
-                        let label = if statuses.is_none() { "Checking account connections…" } else { "Loading results from connected services…" };
+                        let label = if statuses.is_none() { tr!("hosting-checking-account-connections") } else { tr!("hosting-loading-results-from-connected-services") };
                         ui.label(egui::RichText::new(label).size(13.0).color(c.fg3));
                     }
                     if self.launchpad.opening_pr.is_some() {
-                        ui.label(egui::RichText::new("Looking for a matching repository…").size(12.0).color(c.fg3));
+                        ui.label(egui::RichText::new(tr!("hosting-looking-for-a-matching-repository")).size(12.0).color(c.fg3));
                     }
                     if has_more {
                         ui.add_space(12.0);
-                        if widgets::link(ui, "Load more results", 13.0).clicked() {
+                        if widgets::link(ui, tr!("hosting-load-more-results"), 13.0).clicked() {
                             more = true;
                         }
                     }
@@ -3173,7 +3172,7 @@ impl App {
                     }
                 };
                 if error {
-                    let text = format!("{} could not load all Launchpad results.", hosting::label(service));
+                    let text = tr!("hosting-could-not-load-all-launchpad-results", service = hosting::label(service));
                     if !app.notices.iter().any(|notice| !notice.read && notice.category == super::NoticeCategory::Hosting && notice.text == text) {
                         app.notify(&text, None, None, super::NoticeCategory::Hosting);
                     }
@@ -3192,7 +3191,7 @@ impl App {
         let Some(Loaded::Ready(statuses)) = &self.launchpad.statuses else { return None };
         let connected: Vec<String> = statuses.iter().filter(|s| s.connected).map(|s| s.id.clone()).collect();
         if connected.is_empty() {
-            return Some(("Connect an integration".into(), false));
+            return Some((tr!("hosting-connect-an-integration").into(), false));
         }
         let tab = self.active;
         self.repo(tab)?;
@@ -3205,14 +3204,14 @@ impl App {
             _ => return None,
         };
         if !connected.contains(&service) {
-            return Some(("Select an integration".into(), false));
+            return Some((tr!("hosting-select-an-integration").into(), false));
         }
         let pages = self.launchpad.pages.get(&service)?;
         if pages.items.is_empty() {
             return None;
         }
         let (prs, _) = self.launchpad_items();
-        Some((prs.iter().find(|p| p["draft"].as_bool().unwrap_or(false)).map(|p| format!("{}#{} is in draft", s(p, "repo"), p["number"].as_u64().unwrap_or(0))).unwrap_or_else(|| "No Pull Requests".into()), true))
+        Some((prs.iter().find(|p| p["draft"].as_bool().unwrap_or(false)).map(|p| tr!("hosting-is-in-draft", repository = s(p, "repo"), number = p["number"].as_u64().unwrap_or(0))).unwrap_or_else(|| tr!("hosting-no-pull-requests").into()), true))
     }
 }
 

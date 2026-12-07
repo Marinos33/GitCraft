@@ -36,13 +36,13 @@ pub fn patch_name(summary: &str) -> String {
 /// Write `bytes` to `file`, replacing an existing file only once the new one is completely written.
 fn write_replacing(file: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
     let file = if file.parent().is_some_and(|d| d.as_os_str().is_empty()) { std::path::Path::new(".").join(file) } else { file.to_path_buf() };
-    gitcraft_core::files::write_replacing(&file, bytes).map_err(|e| format!("Could not save the patch: {e}"))
+    gitcraft_core::files::write_replacing(&file, bytes).map_err(|e| tr!("dialogs-could-not-save-the-patch", error = e))
 }
 
 impl App {
     /// Ask where to save the commits `shas` (none: the uncommitted changes) as a patch.
     pub(crate) fn save_patch(&mut self, tab: u64, shas: Vec<String>, name: &str) {
-        let dialog = craft_dialogs::FileDialog::save().title("Save patch").file_name(name).filter("Patch", &["patch", "diff"]);
+        let dialog = craft_dialogs::FileDialog::save().title(tr!("dialogs-save-patch")).file_name(name).filter(tr!("dialogs-patch"), &["patch", "diff"]);
         self.pickers.ask(dialog, Pick::SavePatch(tab, shas));
     }
 
@@ -51,7 +51,7 @@ impl App {
         self.spawn(move || {
             let result = gitcraft_core::extras::make_patch(std::path::Path::new(&path), &shas).and_then(|bytes| write_replacing(std::path::Path::new(&file), &bytes));
             match result {
-                Ok(()) => super::Msg::Toast(true, format!("Patch saved to {file}")),
+                Ok(()) => super::Msg::Toast(true, tr!("dialogs-patch-saved-to", file = file)),
                 Err(e) => super::Msg::Toast(false, e),
             }
         });
@@ -59,7 +59,7 @@ impl App {
 
     pub(crate) fn save_file_patch(&mut self, tab: u64, file: String, staged: bool, untracked: bool) {
         let name = patch_name(file.rsplit('/').next().unwrap_or(&file));
-        let dialog = craft_dialogs::FileDialog::save().title("Save file patch").file_name(name).filter("Patch", &["patch", "diff"]);
+        let dialog = craft_dialogs::FileDialog::save().title(tr!("dialogs-save-file-patch")).file_name(name).filter(tr!("dialogs-patch"), &["patch", "diff"]);
         self.pickers.ask(dialog, Pick::SaveFilePatch(tab, file, staged, untracked));
     }
 
@@ -69,35 +69,35 @@ impl App {
             let result = gitcraft_core::extras::make_file_patch(std::path::Path::new(&path), &file, staged, untracked)
                 .and_then(|bytes| write_replacing(std::path::Path::new(&destination), &bytes));
             match result {
-                Ok(()) => super::Msg::Toast(true, format!("Patch saved to {destination}")),
+                Ok(()) => super::Msg::Toast(true, tr!("dialogs-patch-saved-to", file = destination)),
                 Err(e) => super::Msg::Toast(false, e),
             }
         });
     }
 
     pub(crate) fn apply_patch(&mut self, tab: u64) {
-        let dialog = craft_dialogs::FileDialog::open().title("Choose a patch to preview").filter("Patch", &["patch", "diff"]);
+        let dialog = craft_dialogs::FileDialog::open().title(tr!("dialogs-choose-a-patch-to-preview")).filter(tr!("dialogs-patch"), &["patch", "diff"]);
         self.pickers.ask(dialog, Pick::ApplyPatch(tab));
     }
 
     pub(crate) fn share_private_patch(&mut self, tab: u64, shas: Vec<String>, name: &str) {
         let Some(source) = self.repo(tab).map(|repo| repo.path.clone()) else { return; };
         let fields = vec![
-            Field::new("repository", "Private GitHub repository", FieldKind::Text).placeholder("owner/repository"),
-            Field::new("branch", "Destination branch", FieldKind::Text),
-            Field::new("file", "Patch filename", FieldKind::Text),
+            Field::new("repository", tr!("dialogs-private-github-repository"), FieldKind::Text).placeholder("owner/repository"),
+            Field::new("branch", tr!("dialogs-destination-branch"), FieldKind::Text),
+            Field::new("file", tr!("dialogs-patch-filename"), FieldKind::Text),
         ];
         let form = Body::Form {
-            intro: "Choose a private repository that you own or administer. The patch will be added under gitcraft-patches on the selected branch.".into(),
+            intro: tr!("dialogs-choose-a-private-repository-that-you").into(),
             fields, grid: false,
         };
-        self.dialog = Some(Dialog::new("Share a private patch", form).width(530.0)
+        self.dialog = Some(Dialog::new(tr!("dialogs-share-a-private-patch"), form).width(530.0)
             .text_value("file", name)
-            .choice("Review patch", Kind::Primary, move |app, values| {
+            .choice(tr!("dialogs-review-patch"), Kind::Primary, move |app, values| {
                 let repository = values.text("repository").trim().to_owned();
                 let branch = values.text("branch").trim().to_owned();
                 let file = values.text("file").trim().to_owned();
-                let dialog = Dialog::new("Share a private patch", Body::Text("Checking the destination and preparing the patch...".into()));
+                let dialog = Dialog::new(tr!("dialogs-share-a-private-patch"), Body::Text(tr!("dialogs-checking-the-destination-and-preparing-the").into()));
                 let token = dialog.token;
                 app.dialog = Some(dialog);
                 app.spawn(move || {
@@ -123,10 +123,8 @@ impl App {
     }
 
     fn confirm_private_patch(&mut self, bytes: Vec<u8>, files: Vec<String>, destination: gitcraft_core::hosting_api::PrivatePatchDestination) {
-        let mut summary = format!(
-            "GitHub account     {}\nPrivate repository {}\nBranch             {} ({}…)\nNew file           gitcraft-patches/{}\n\nPeople with access to this repository can read the patch. Upload creates a commit on the destination branch.\n\n{} affected paths · {} bytes\n",
-            destination.account, destination.repository, destination.branch, &destination.head[..10], destination.file, files.len(), bytes.len(),
-        );
+        let mut summary = tr!("dialogs-private-patch-summary", account = destination.account, repository = destination.repository, branch = destination.branch, commit = &destination.head[..10], file = destination.file, paths = files.len(), bytes = bytes.len());
+        summary.push('\n');
         for file in files {
             summary.push_str(&format!("  {}\n", file.escape_debug()));
         }
@@ -136,15 +134,15 @@ impl App {
             end = error.valid_up_to();
         }
         let excerpt = String::from_utf8_lossy(&bytes[..end]);
-        summary.push_str("\nPatch preview\n\n");
+        summary.push_str(tr!("dialogs-patch-preview"));
         summary.push_str(&excerpt);
         if matches!(excerpt, std::borrow::Cow::Owned(_)) {
-            summary.push_str("\n\nInvalid UTF-8 bytes are shown as replacement characters.");
+            summary.push_str(tr!("dialogs-invalid-utf-8-bytes-are-shown"));
         }
-        if truncated { summary.push_str("\n\nPreview ends here. Local patch export contains the full changes."); }
-        self.dialog = Some(Dialog::new("Review private patch upload", Body::Mono(summary)).width(740.0).resizable_height(620.0)
-            .choice("Upload patch", Kind::Primary, move |app, _| {
-                let dialog = Dialog::new("Share a private patch", Body::Text("Uploading the reviewed patch...".into())).cancel_label("Close");
+        if truncated { summary.push_str(tr!("dialogs-preview-ends-here-local-patch-export")); }
+        self.dialog = Some(Dialog::new(tr!("dialogs-review-private-patch-upload"), Body::Mono(summary)).width(740.0).resizable_height(620.0)
+            .choice(tr!("dialogs-upload-patch"), Kind::Primary, move |app, _| {
+                let dialog = Dialog::new(tr!("dialogs-share-a-private-patch"), Body::Text(tr!("dialogs-uploading-the-reviewed-patch").into())).cancel_label(tr!("dialogs-close"));
                 let token = dialog.token;
                 app.dialog = Some(dialog);
                 app.spawn(move || {
@@ -153,12 +151,12 @@ impl App {
                         let owns_dialog = app.dialog.as_ref().is_some_and(|dialog| dialog.token == token);
                         if owns_dialog { app.dialog = None; }
                         match uploaded {
-                            Ok(link) if !owns_dialog => app.toast(true, format!("Patch uploaded to {link}")),
+                            Ok(link) if !owns_dialog => app.toast(true, tr!("dialogs-patch-uploaded-to", link = link)),
                             Ok(link) => {
                                 let copy = link.clone();
-                                app.dialog = Some(Dialog::new("Patch uploaded", Body::Text(link.clone())).cancel_label("Close")
-                                    .choice("Copy link", Kind::Default, move |app, _| app.copy(&copy))
-                                    .choice("Open on GitHub", Kind::Primary, move |app, _| app.open_url(&link)));
+                                app.dialog = Some(Dialog::new(tr!("dialogs-patch-uploaded"), Body::Text(link.clone())).cancel_label(tr!("dialogs-close"))
+                                    .choice(tr!("dialogs-copy-link"), Kind::Default, move |app, _| app.copy(&copy))
+                                    .choice(tr!("dialogs-open-on-github"), Kind::Primary, move |app, _| app.open_url(&link)));
                             }
                             Err(error) => app.toast(false, error),
                         }
@@ -169,7 +167,7 @@ impl App {
 
     pub(crate) fn apply_patch_file(&mut self, tab: u64, file: String) {
         let Some(path) = self.repo(tab).map(|r| r.path.clone()) else { return };
-        let dialog = Dialog::new("Preview patch", Body::Text("Reading the patch and checking its changes…".into()));
+        let dialog = Dialog::new(tr!("dialogs-preview-patch"), Body::Text(tr!("dialogs-reading-the-patch-and-checking-its").into()));
         let token = dialog.token;
         self.show_dialog(dialog);
         self.spawn(move || Msg::PatchPreview { tab, token, result: preview_patch_file(Path::new(&path), Path::new(&file)), file });
@@ -182,37 +180,37 @@ impl App {
         let preview = match result {
             Ok(preview) => preview,
             Err(error) => {
-                self.show_dialog(Dialog::new("Could not preview patch", Body::Info(error)).cancel_label("Close"));
+                self.show_dialog(Dialog::new(tr!("dialogs-could-not-preview-patch"), Body::Info(error)).cancel_label(tr!("dialogs-close")));
                 return;
             }
         };
         let digest = preview.digest;
         let shown_name = Path::new(&file).file_name().and_then(|name| name.to_str()).unwrap_or(&file).to_owned();
         let full_path = file.clone();
-        let label = if preview.mailbox { "Import Commits" } else { "Apply Patch" };
+        let label = if preview.mailbox { tr!("dialogs-import-commits") } else { tr!("dialogs-apply-patch") };
         let body = Body::Custom(Box::new(move |_, ui| {
             let c = super::theme::p();
             ui.add(egui::Label::new(egui::RichText::new(&shown_name).strong()).truncate()).on_hover_text(&full_path);
             if preview.mailbox {
-                ui.label("Mailbox patch. Git checks each commit in order as it imports the series.");
+                ui.label(tr!("dialogs-mailbox-patch-git-checks-each-commit"));
             } else if let Some(error) = &preview.direct_error {
-                ui.colored_label(super::theme::WARN, "Some changes do not apply directly.");
-                ui.label("Git can try a three-way apply, which may leave conflicts to resolve.");
+                ui.colored_label(super::theme::WARN, tr!("dialogs-some-changes-do-not-apply-directly"));
+                ui.label(tr!("dialogs-git-can-try-a-three-way"));
                 ui.add(egui::Label::new(egui::RichText::new(error).size(12.0).color(c.fg2)).wrap().selectable(true));
             } else {
-                ui.colored_label(super::theme::GOOD, "The direct apply check passed.");
-                ui.label("Git checks again when you apply the patch.");
+                ui.colored_label(super::theme::GOOD, tr!("dialogs-the-direct-apply-check-passed"));
+                ui.label(tr!("dialogs-git-checks-again-when-you-apply"));
             }
             ui.separator();
-            ui.label(egui::RichText::new("Affected files").strong());
+            ui.label(egui::RichText::new(tr!("dialogs-affected-files")).strong());
             ui.add(egui::Label::new(egui::RichText::new(preview.summary.trim_end()).monospace().size(12.0)).wrap().selectable(true));
             ui.separator();
-            ui.label(egui::RichText::new(if preview.excerpt_truncated { "Patch excerpt · first 24 KiB" } else { "Patch contents" }).strong());
+            ui.label(egui::RichText::new(if preview.excerpt_truncated { tr!("dialogs-patch-excerpt-first-24-kib") } else { tr!("dialogs-patch-contents") }).strong());
             ui.add(egui::Label::new(egui::RichText::new(&preview.excerpt).monospace().size(12.0)).wrap().selectable(true));
             false
         }));
-        self.show_dialog(Dialog::new("Preview patch", body).width(780.0)
-            .choice("Recheck", Kind::Default, {
+        self.show_dialog(Dialog::new(tr!("dialogs-preview-patch"), body).width(780.0)
+            .choice(tr!("dialogs-recheck"), Kind::Default, {
                 let file = file.clone();
                 move |app, _| app.apply_patch_file(tab, file)
             })

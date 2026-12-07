@@ -213,13 +213,13 @@ pub fn claude_installed(config_dir: Option<&str>) -> bool {
 pub fn install_claude(config_dir: Option<&str>) -> Result<(), String> {
     let file = claude_settings(config_dir);
     let mut settings: Value = match std::fs::read_to_string(&file) {
-        Ok(text) if !text.trim().is_empty() => serde_json::from_str(&text).map_err(|_| format!("{} is not valid JSON, so GitCraft left it alone.", file.display()))?,
+        Ok(text) if !text.trim().is_empty() => serde_json::from_str(&text).map_err(|_| tr!("core-ai-is-not-valid-json-so-gitcraft", file = file.display()))?,
         _ => json!({}),
     };
     remove_claude_hooks(&mut settings);
     let command = hook_command("claude")?;
-    let hooks = settings.as_object_mut().ok_or("Claude Code's settings are not an object.")?.entry("hooks").or_insert_with(|| json!({}));
-    let hooks = hooks.as_object_mut().ok_or("Claude Code's hooks are not an object.")?;
+    let hooks = settings.as_object_mut().ok_or(tr!("core-ai-claude-codes-settings-are-not-an"))?.entry("hooks").or_insert_with(|| json!({}));
+    let hooks = hooks.as_object_mut().ok_or(tr!("core-ai-claude-codes-hooks-are-not-an"))?;
     for event in CLAUDE_EVENTS {
         let timeout = if event == "PermissionRequest" { ANSWER_WITHIN.as_secs() + 10 } else { 10 };
         let entry = json!({ "matcher": "*", "hooks": [{ "type": "command", "command": command, "timeout": timeout }] });
@@ -235,7 +235,7 @@ pub fn install_claude(config_dir: Option<&str>) -> Result<(), String> {
 pub fn uninstall_claude(config_dir: Option<&str>) -> Result<(), String> {
     let file = claude_settings(config_dir);
     let Ok(text) = std::fs::read_to_string(&file) else { return Ok(()) };
-    let mut settings: Value = serde_json::from_str(&text).map_err(|_| format!("{} is not valid JSON, so GitCraft left it alone.", file.display()))?;
+    let mut settings: Value = serde_json::from_str(&text).map_err(|_| tr!("core-ai-is-not-valid-json-so-gitcraft", file = file.display()))?;
     remove_claude_hooks(&mut settings);
     save_json(&file, &settings)
 }
@@ -274,7 +274,7 @@ pub fn install_codex(config_dir: Option<&str>) -> Result<(), String> {
     let file = codex_config(config_dir);
     let text = std::fs::read_to_string(&file).unwrap_or_default();
     if text.lines().any(|l| l.trim_start().starts_with("notify") && !l.contains(MARKER)) {
-        return Err("Codex already runs another notify program, so GitCraft left it in place.".into());
+        return Err(tr!("core-ai-codex-already-runs-another-notify-program").into());
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let quoted = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""));

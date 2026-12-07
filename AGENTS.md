@@ -6,6 +6,10 @@ This directory is the root of the public GitCraft app repository. Use its Git hi
 
 Apply the [architecture and dependency policy](docs/ARCHITECTURE_POLICY.md) when planning and implementing changes. Improve existing core workflows and consider External Tools for optional alternatives. For a core subsystem replacement, document the decision in the PR and obtain explicit maintainer approval there before merge. Explain dependency changes, keep `Cargo.lock` in sync, and use locked Cargo commands for verification.
 
+## Keep interface text translatable
+
+Put every string a person reads in the window in the Fluent catalogs under `crates/gitcraft-l10n/locales/en`, and use it with `tr!`, `msg!` or `mentions!` as [docs/TRANSLATING.md](docs/TRANSLATING.md) describes. Write whole sentences with plural and select variants instead of joining fragments. Never compare displayed text; compare keys or use `mentions!`. Add to `crates/gitcraft-l10n/english-in-code.txt` only text that must stay English, such as Git data, AI prompts, product names and terminal output. When you change the meaning of an English message, give it a new id and remove the old one from every language.
+
 ## Track bugs and optimizations
 
 Use [BUGS_AND_OPTIMIZATIONS.md](BUGS_AND_OPTIMIZATIONS.md) as a concise checklist of unresolved work only. Check existing IDs and Git history before adding findings or starting a fix; do not reuse retired IDs. Verify the original failure and record regression evidence in the fix commit or work summary, then remove completed entries. Keep pending validation concise. Do not accumulate completion checkpoints, rejected candidates or historical narratives in the checklist; Git preserves that history. Use [TESTING.md](TESTING.md) for reproducible validation steps.

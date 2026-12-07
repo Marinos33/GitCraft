@@ -189,7 +189,7 @@ impl Dialog {
             values: Values::default(),
             sidebar: None,
             choices: Vec::new(),
-            cancel: Some("Cancel".into()),
+            cancel: Some(tr!("dialogs-cancel").into()),
             error: None,
             busy: None,
             check: None,
@@ -292,7 +292,7 @@ impl Dialog {
 
     pub fn info(title: &str, text: &str) -> Dialog {
         let mut d = Dialog::new(title, Body::Info(text.into())).width(560.0).no_cancel();
-        d.choices.push(Choice { label: "Close".into(), kind: Kind::Primary, then: Box::new(|_, _| {}), again: None });
+        d.choices.push(Choice { label: tr!("dialogs-close").into(), kind: Kind::Primary, then: Box::new(|_, _| {}), again: None });
         d
     }
 
@@ -368,7 +368,7 @@ impl App {
                     let path = paths.swap_remove(0).to_string_lossy().into_owned();
                     self.picked(then, path);
                 }
-                craft_dialogs::Answer::Unavailable(why) => self.toast(false, format!("The file dialog couldn't be shown. {why}")),
+                craft_dialogs::Answer::Unavailable(why) => self.toast(false, tr!("dialogs-the-file-dialog-couldnt-be-shown", reason = why)),
                 _ => {}
             }
         }
@@ -389,7 +389,7 @@ impl App {
             // The tab stays, with its retry controls, until the folder turns out to be a repository.
             Pick::Locate(tab) => self.spawn(move || match gitcraft_core::git::repo_root(std::path::Path::new(&path)) {
                 Some(root) => super::Msg::Located { tab, path: root.to_string_lossy().into_owned() },
-                None => super::Msg::Toast(false, format!("{path} is not a Git repository")),
+                None => super::Msg::Toast(false, tr!("dialogs-is-not-a-git-repository", path = path)),
             }),
             Pick::ApplyPatch(tab) => self.apply_patch_file(tab, path),
             Pick::SavePatch(tab, shas) => self.save_patch_to(tab, shas, path),
@@ -416,37 +416,37 @@ impl App {
         let path = path.to_owned();
         self.spawn(move || match gitcraft_core::git::repo_root(std::path::Path::new(&path)) {
             Some(root) => super::Msg::OpenRepo(root.to_string_lossy().into_owned()),
-            None => super::Msg::Toast(false, format!("{path} is not a Git repository")),
+            None => super::Msg::Toast(false, tr!("dialogs-is-not-a-git-repository", path = path)),
         });
     }
 
     /// File > Open Repo: straight to the system folder picker.
     pub(crate) fn open_repo_dialog(&mut self) {
-        self.pick_folder("Open a Git repository", Pick::OpenRepo);
+        self.pick_folder(tr!("dialogs-open-a-git-repository"), Pick::OpenRepo);
     }
 
     /// File > Clone Repo.
     pub(crate) fn clone_dialog(&mut self, url: &str) {
         let folder = self.settings.string("defaultCloneFolder", "");
         let fields = vec![
-            Field::new("dir", "Where to clone to", FieldKind::Folder).placeholder(if cfg!(windows) { "C:\\Users\\you\\Projects" } else { "~/Projects" }),
-            Field::new("url", "URL", FieldKind::Text).placeholder("https://github.com/owner/project.git"),
-            Field::new("folder", "Folder name", FieldKind::Text).placeholder("Suggested from the repository URL"),
-            Field::new("cloneFull", "Destination", FieldKind::Destination { suggest_from_url: true }),
-            Field::new("submodules", "Initialize submodules", FieldKind::Check),
-            Field::new("shallow", "Shallow Clone", FieldKind::Check),
-            Field::new("limit", "Limit history by", FieldKind::Select(vec![("depth".into(), "Commit depth".into()), ("since".into(), "Since date".into())])).when("shallow"),
-            Field::new("depth", "Depth", FieldKind::Text).help("How many commits to clone from the target branch.").when("shallow"),
-            Field::new("since", "Since date", FieldKind::Text).placeholder("YYYY-MM-DD").help("Commits older than this date will not be cloned.").when("shallow"),
-            Field::new("branch", "Branch to clone", FieldKind::Text).placeholder("default branch").help("The default branch is usually main or master, but you can specify a different one.").when("shallow"),
-            Field::new("flags", "Custom flags", FieldKind::Text).help("Any additional flags for git clone, entered exactly as on the command line.").when("shallow"),
-            Field::new("blobless", "Blobless clone", FieldKind::Check).help("Fetch file contents as Git needs them."),
-            Field::new("sparse", "Sparse Checkout", FieldKind::Check),
-            Field::new("paths", "Paths to include", FieldKind::Multiline(5)).placeholder("e.g.\nsrc/\ndocs/\nREADME.md").help("One path per line. Only these paths are checked out; with none, only the files in the top folder.").when("sparse"),
+            Field::new("dir", tr!("dialogs-where-to-clone-to"), FieldKind::Folder).placeholder(if cfg!(windows) { "C:\\Users\\you\\Projects" } else { "~/Projects" }),
+            Field::new("url", tr!("dialogs-url"), FieldKind::Text).placeholder("https://github.com/owner/project.git"),
+            Field::new("folder", tr!("dialogs-folder-name"), FieldKind::Text).placeholder(tr!("dialogs-suggested-from-the-repository-url")),
+            Field::new("cloneFull", tr!("dialogs-destination"), FieldKind::Destination { suggest_from_url: true }),
+            Field::new("submodules", tr!("dialogs-initialize-submodules"), FieldKind::Check),
+            Field::new("shallow", tr!("dialogs-shallow-clone"), FieldKind::Check),
+            Field::new("limit", tr!("dialogs-limit-history-by"), FieldKind::Select(vec![("depth".into(), tr!("dialogs-commit-depth").into()), ("since".into(), tr!("dialogs-since-date").into())])).when("shallow"),
+            Field::new("depth", tr!("dialogs-depth"), FieldKind::Text).help(tr!("dialogs-how-many-commits-to-clone-from")).when("shallow"),
+            Field::new("since", tr!("dialogs-since-date"), FieldKind::Text).placeholder("YYYY-MM-DD").help(tr!("dialogs-commits-older-than-this-date-will")).when("shallow"),
+            Field::new("branch", tr!("dialogs-branch-to-clone"), FieldKind::Text).placeholder(tr!("dialogs-default-branch")).help(tr!("dialogs-the-default-branch-is-usually-main")).when("shallow"),
+            Field::new("flags", tr!("dialogs-custom-flags"), FieldKind::Text).help(tr!("dialogs-any-additional-flags-for-git-clone")).when("shallow"),
+            Field::new("blobless", tr!("dialogs-blobless-clone"), FieldKind::Check).help(tr!("dialogs-fetch-file-contents-as-git-needs")),
+            Field::new("sparse", tr!("dialogs-sparse-checkout"), FieldKind::Check),
+            Field::new("paths", tr!("dialogs-paths-to-include"), FieldKind::Multiline(5)).placeholder(tr!("dialogs-sparse-paths-example")).help(tr!("dialogs-one-path-per-line-only-these")).when("sparse"),
         ];
-        let mut sources: Vec<(String, String, bool)> = vec![("url".into(), "Clone with URL".into(), true)];
+        let mut sources: Vec<(String, String, bool)> = vec![("url".into(), tr!("dialogs-clone-with-url").into(), true)];
         sources.extend(SERVICE_SOURCES.iter().map(|(id, label)| (id.to_string(), label.to_string(), true)));
-        let mut d = Dialog::new("Clone a Repository", Body::Form { intro: "Clone a Repo".into(), fields, grid: true })
+        let mut d = Dialog::new(tr!("dialogs-clone-a-repository"), Body::Form { intro: tr!("dialogs-clone-a-repo").into(), fields, grid: true })
             .width(780.0)
             .text_value("dir", &folder)
             .text_value("url", url)
@@ -459,23 +459,23 @@ impl App {
                 }
                 let folder = v.text("folder");
                 if !folder.trim().is_empty() && !gitcraft_core::session::valid_clone_folder(folder.trim()) {
-                    return Some("Enter a single folder name inside the selected directory.".into());
+                    return Some(tr!("dialogs-enter-a-single-folder-name-inside").into());
                 }
                 if v.flag("shallow") && v.text("limit") == "since" {
                     let since = v.text("since");
                     let valid = chrono::NaiveDate::parse_from_str(since.trim(), "%Y-%m-%d").ok();
                     return match valid {
-                        None => Some("Enter a valid date in 'YYYY-MM-DD' format".into()),
-                        Some(d) if d > chrono::Local::now().date_naive() => Some("Date cannot be in the future".into()),
+                        None => Some(tr!("dialogs-enter-a-valid-date-in-yyyy").into()),
+                        Some(d) if d > chrono::Local::now().date_naive() => Some(tr!("dialogs-date-cannot-be-in-the-future").into()),
                         _ => None,
                     };
                 }
                 if v.flag("shallow") && !v.text("depth").trim().parse::<u32>().is_ok_and(|depth| depth > 0) {
-                    return Some("Enter a commit depth of at least 1.".into());
+                    return Some(tr!("dialogs-enter-a-commit-depth-of-at").into());
                 }
                 None
             })
-            .retry_choice("Clone Repository", Kind::Primary, |app, v| app.start_clone(v));
+            .retry_choice(tr!("dialogs-clone-repository"), Kind::Primary, |app, v| app.start_clone(v));
         d.sidebar = Some((sources, "url".into()));
         d.stay_open = true;
         self.dialog = Some(d);
@@ -499,11 +499,11 @@ impl App {
         let (url, dir) = (v.text("url"), v.text("dir"));
         let mut token = 0;
         if let Some(d) = self.dialog.as_mut() {
-            d.busy = Some("Cloning…".into());
+            d.busy = Some(tr!("dialogs-cloning").into());
             d.error = None;
             token = d.token;
         }
-        self.busy = Some("Cloning…".into());
+        self.busy = Some(tr!("dialogs-cloning").into());
         let engine = self.engine.clone();
         self.spawn(move || super::Msg::Cloned { token, dir: dir.clone(), result: gitcraft_core::session::clone_repo(&engine, &url, &dir, Some(options)) });
     }
@@ -521,14 +521,14 @@ impl App {
                     self.dialog = None;
                 }
                 self.open_repo(&path);
-                self.toast(true, "Clone finished");
+                self.toast(true, tr!("dialogs-clone-finished"));
             }
             Err(e) => {
                 if let Some(d) = self.dialog.as_mut().filter(|_| ours) {
                     d.busy = None;
                     let note = match super::repo::ssh_host_key_problem(&e) {
-                        Some(true) => "SSH host key changed. Verify the new fingerprint with the server administrator before updating your SSH known_hosts file.\n",
-                        Some(false) => "SSH could not verify the host. Retry in a terminal and accept its key only after confirming the fingerprint with the server administrator.\n",
+                        Some(true) => tr!("dialogs-ssh-host-key-changed-verify-the"),
+                        Some(false) => tr!("dialogs-ssh-could-not-verify-the-host"),
                         None => "",
                     };
                     d.error = Some(format!("{note}{e}"));
@@ -543,26 +543,26 @@ impl App {
     pub(crate) fn init_dialog(&mut self) {
         let folder = self.settings.string("defaultCloneFolder", "");
         let branch = self.settings.string("defaultBranch", "main");
-        let mut templates: Vec<(String, String)> = vec![(String::new(), "Select...".into())];
+        let mut templates: Vec<(String, String)> = vec![(String::new(), tr!("dialogs-select").into())];
         templates.extend(gitcraft_core::manage::GITIGNORE_TEMPLATES.iter().map(|(n, _)| (n.to_string(), n.to_string())));
         let fields = vec![
-            Field::new("name", "Name", FieldKind::Text).placeholder("my-project"),
-            Field::new("dir", "Initialize in", FieldKind::Folder),
-            Field::new("full", "Full path", FieldKind::Destination { suggest_from_url: false }),
-            Field::new("branch", "Default branch name", FieldKind::Text).placeholder("main"),
-            Field::new("ignore", ".gitignore Template (optional)", FieldKind::Select(templates)),
-            Field::new("license", "License (optional)", FieldKind::Select(vec![(String::new(), "Select...".into()), ("MIT".into(), "MIT".into())])),
-            Field::new("lfs", "Initialize with LFS", FieldKind::Check),
-            Field::new("readme", "Add a README", FieldKind::Check),
+            Field::new("name", tr!("dialogs-name"), FieldKind::Text).placeholder("my-project"),
+            Field::new("dir", tr!("dialogs-initialize-in"), FieldKind::Folder),
+            Field::new("full", tr!("dialogs-full-path"), FieldKind::Destination { suggest_from_url: false }),
+            Field::new("branch", tr!("dialogs-default-branch-name"), FieldKind::Text).placeholder("main"),
+            Field::new("ignore", tr!("dialogs-gitignore-template-optional"), FieldKind::Select(templates)),
+            Field::new("license", tr!("dialogs-license-optional"), FieldKind::Select(vec![(String::new(), tr!("dialogs-select").into()), ("MIT".into(), "MIT".into())])),
+            Field::new("lfs", tr!("dialogs-initialize-with-lfs"), FieldKind::Check),
+            Field::new("readme", tr!("dialogs-add-a-readme"), FieldKind::Check),
         ];
-        let mut sources: Vec<(String, String, bool)> = vec![("local".into(), "Local Only".into(), true)];
+        let mut sources: Vec<(String, String, bool)> = vec![("local".into(), tr!("dialogs-local-only").into(), true)];
         sources.extend(SERVICE_SOURCES.iter().map(|(id, label)| (id.to_string(), label.to_string(), true)));
-        let mut d = Dialog::new("Initialize a Repository", Body::Form { intro: "Initialize a Repo".into(), fields, grid: true })
+        let mut d = Dialog::new(tr!("dialogs-initialize-a-repository"), Body::Form { intro: tr!("dialogs-initialize-a-repo").into(), fields, grid: true })
             .width(780.0)
             .text_value("dir", &folder)
             .text_value("branch", &branch)
             .checked(|v| (v.text("name").trim().is_empty() || v.text("dir").trim().is_empty()).then(String::new))
-            .retry_choice("Create Repository", Kind::Primary, move |app, v| {
+            .retry_choice(tr!("dialogs-create-repository"), Kind::Primary, move |app, v| {
                 let options = gitcraft_core::manage::InitOptions {
                     branch: Some(v.text("branch")).filter(|b| !b.trim().is_empty()).unwrap_or_else(|| branch.clone()),
                     gitignore: Some(v.text("ignore")).filter(|i| !i.is_empty()).into_iter().collect(),
@@ -586,7 +586,7 @@ impl App {
                     branch: String::new(),
                     head: String::new(),
                 });
-                d.busy = Some("Creating…".into());
+                d.busy = Some(tr!("dialogs-creating").into());
                 d.error = None;
                 let token = d.token;
                 app.spawn(move || {
@@ -612,13 +612,13 @@ impl App {
         let remotes = view.data.remotes.clone();
         let default_remote = if remotes.iter().any(|name| name == "origin") { "publish" } else { "origin" };
         let fields = vec![
-            Field::new("name", "Remote name", FieldKind::Text),
-            Field::new("url", "Remote URL", FieldKind::Text).placeholder("https://service.example/owner/project.git"),
+            Field::new("name", tr!("dialogs-remote-name"), FieldKind::Text),
+            Field::new("url", tr!("dialogs-remote-url"), FieldKind::Text).placeholder("https://service.example/owner/project.git"),
         ];
-        let mut sources = vec![("local".into(), "Existing URL".into(), true)];
+        let mut sources = vec![("local".into(), tr!("dialogs-existing-url").into(), true)];
         sources.extend(SERVICE_SOURCES.iter().map(|(id, label)| (id.to_string(), label.to_string(), true)));
         let allow_publish = branch.is_some();
-        let mut dialog = Dialog::new("Add a remote", Body::Form { intro: String::new(), fields, grid: true })
+        let mut dialog = Dialog::new(tr!("dialogs-add-a-remote"), Body::Form { intro: String::new(), fields, grid: true })
             .width(760.0)
             .text_value("name", default_remote)
             .text_value("repository", &name)
@@ -628,18 +628,18 @@ impl App {
                     return Some(String::new());
                 }
                 if remotes.iter().any(|name| name == remote.trim()) {
-                    return Some("Choose a remote name that is unused in this repository.".into());
+                    return Some(tr!("dialogs-choose-a-remote-name-that-is").into());
                 }
                 if values.flag("publishExisting") {
                     if !allow_publish {
-                        return Some("Check out a local branch before publishing.".into());
+                        return Some(tr!("dialogs-check-out-a-local-branch-before").into());
                     }
                     values.text("repository").trim().is_empty().then(String::new)
                 } else {
                     values.text("url").trim().is_empty().then(String::new)
                 }
             })
-            .retry_choice("Attach Remote", Kind::Primary, move |app, values| {
+            .retry_choice(tr!("dialogs-attach-remote"), Kind::Primary, move |app, values| {
                 let Some(dialog) = app.dialog.as_ref() else { return };
                 if dialog.blocked().is_some() {
                     return;
@@ -676,27 +676,24 @@ impl App {
     fn review_existing_publish(&mut self, tab: u64, path: &str, request: publishing::PublishRequest, destination: String) {
         let previous = self.dialog.take();
         let visibility = publishing::visibility_options(&request.service, &request.target)
-            .iter().find(|(id, _)| *id == request.visibility).map_or(request.visibility.as_str(), |(_, name)| *name);
+            .iter().find(|(id, _)| *id == request.visibility).map_or(request.visibility.as_str(), |(_, name)| gitcraft_l10n::text(name));
         let reference = format!("refs/heads/{}", request.branch);
         let push = if request.head.is_empty() {
-            format!("Branch  {reference}\nInitial push will be available after the first commit.")
+            tr!("dialogs-branch-initial-push-will-be-available", reference = reference)
         } else {
-            format!("Local branch  {reference}\nCommit  {}\nDestination branch  {reference}", request.head)
+            tr!("dialogs-local-branch-commit-destination-branch", reference = reference, commit = request.head)
         };
         let provider = hosting::label(&request.service);
-        let summary = format!(
-            "Service  {provider}\nDestination  {destination}\nRepository  {}\nVisibility  {visibility}\nLocal remote name  {}\n\n{push}",
-            request.name, request.remote,
-        );
+        let summary = tr!("dialogs-service-destination-repository-visibility-local", service = provider, destination = destination, name = request.name, visibility = visibility, remote = request.remote, branch = push);
         let path = path.to_owned();
-        let label = if request.head.is_empty() { "Create and Attach" } else { "Create and Push" };
-        let mut dialog = Dialog::new("Review hosted publishing", Body::Info(summary)).width(590.0)
-            .choice("Back", Kind::Default, move |app, _| app.dialog = previous)
+        let label = if request.head.is_empty() { tr!("dialogs-create-and-attach") } else { tr!("dialogs-create-and-push") };
+        let mut dialog = Dialog::new(tr!("dialogs-review-hosted-publishing"), Body::Info(summary)).width(590.0)
+            .choice(tr!("dialogs-back"), Kind::Default, move |app, _| app.dialog = previous)
             .retry_choice(label, Kind::Primary, move |app, values| {
                 let Some(dialog) = app.dialog.as_mut() else { return };
                 let saved_url = values.text("createdUrl");
                 dialog.error = None;
-                dialog.busy = Some(if saved_url.is_empty() { "Creating repository…" } else { "Connecting remote…" }.into());
+                dialog.busy = Some(if saved_url.is_empty() { tr!("dialogs-creating-repository") } else { tr!("dialogs-connecting-remote") }.into());
                 let token = dialog.token;
                 let engine = app.engine.clone();
                 let request = request.clone();
@@ -726,15 +723,15 @@ impl App {
             Ok(result) if result.error.is_some() => {
                 dialog.error = result.error;
                 dialog.values.0.insert("createdUrl".into(), Value::Text(result.url));
-                dialog.choices.retain(|choice| choice.label != "Back");
+                dialog.choices.retain(|choice| choice.label != tr!("dialogs-back"));
                 if let Some(retry) = dialog.choices.first_mut() {
-                    retry.label = "Retry Connection and Push".into();
+                    retry.label = tr!("dialogs-retry-connection-and-push").into();
                 }
-                dialog.cancel = Some("Close".into());
+                dialog.cancel = Some(tr!("dialogs-close").into());
             }
             Ok(result) => {
                 self.dialog = None;
-                self.toast(true, if result.pushed { "Repository created and branch pushed" } else { "Repository created and remote attached" });
+                self.toast(true, if result.pushed { tr!("dialogs-repository-created-and-branch-pushed") } else { tr!("dialogs-repository-created-and-remote-attached") });
             }
         }
     }
@@ -746,7 +743,7 @@ impl App {
             let publish = source != "local";
             dialog.values.0.insert("publishExisting".into(), Value::Flag(publish));
             if let Some(choice) = dialog.choices.first_mut() {
-                choice.label = if publish { "Review Publishing" } else { "Attach Remote" }.into();
+                choice.label = if publish { tr!("dialogs-review-publishing") } else { tr!("dialogs-attach-remote") }.into();
             }
         }
         if init.source != *source {
@@ -809,7 +806,7 @@ impl App {
                 }
                 self.open_repo(&outcome.path);
                 let ok = outcome.warning.is_none();
-                self.toast(ok, outcome.warning.unwrap_or_else(|| "Repository created".into()));
+                self.toast(ok, outcome.warning.unwrap_or_else(|| tr!("dialogs-repository-created").into()));
             }
             Err(e) => match self.dialog.as_mut().filter(|_| ours) {
                 Some(d) => {
@@ -960,9 +957,9 @@ impl App {
                                     let status = if init.source == source { &init.targets } else { &InitTargets::Loading };
                                     let label = hosting::label(&source);
                                     let message = match status {
-                                        InitTargets::Loading => Some("Loading destinations…".to_owned()),
-                                        InitTargets::Disconnected => Some(format!("Connect your {label} account to create a repository there.")),
-                                        InitTargets::Ready(targets) if targets.is_empty() => Some("No destinations are available for this connection.".into()),
+                                        InitTargets::Loading => Some(tr!("dialogs-loading-destinations").to_owned()),
+                                        InitTargets::Disconnected => Some(tr!("dialogs-connect-your-account-to-create-a", service = label)),
+                                        InitTargets::Ready(targets) if targets.is_empty() => Some(tr!("dialogs-no-destinations-are-available-for-this").into()),
                                         InitTargets::Failed(error) => Some(error.clone()),
                                         _ => None,
                                     };
@@ -974,11 +971,11 @@ impl App {
                                             ui.add_space(12.0);
                                             ui.horizontal_wrapped(|ui| {
                                                 let disconnected = matches!(status, InitTargets::Disconnected);
-                                                let action = if disconnected { "Connect Account" } else { "Manage Connection" };
+                                                let action = if disconnected { tr!("dialogs-connect-account") } else { tr!("dialogs-manage-connection") };
                                                 if widgets::button(ui, Kind::Default, Some(Icon::Plug), action, 28.0, true).clicked() {
                                                     connect = Some(source.clone());
                                                 }
-                                                if !disconnected && widgets::button(ui, Kind::Default, None, "Retry", 28.0, true).clicked() {
+                                                if !disconnected && widgets::button(ui, Kind::Default, None, tr!("dialogs-retry"), 28.0, true).clicked() {
                                                     reload_targets = true;
                                                 }
                                             });
@@ -987,7 +984,7 @@ impl App {
                                     }
                                 } else if source != "url" && source != "local" && !source.is_empty() {
                                     ui.horizontal_wrapped(|ui| {
-                                        ui.label(RichText::new("Browsing this service's repositories isn't available yet. Paste the repository URL below.").size(12.0).color(c.fg3));
+                                        ui.label(RichText::new(tr!("dialogs-browsing-this-services-repositories-isnt-availab")).size(12.0).color(c.fg3));
                                     });
                                     ui.add_space(8.0);
                                 }
@@ -1221,7 +1218,7 @@ fn body(ui: &mut Ui, dialog: &mut Dialog, browse: &mut Option<(String, String)>,
             ui.add_space(4.0);
         }
         if shown == 0 {
-            ui.label(RichText::new("No matching entries.").size(13.0).color(c.fg3));
+            ui.label(RichText::new(tr!("dialogs-no-matching-entries")).size(13.0).color(c.fg3));
         }
         return;
     }
@@ -1256,11 +1253,11 @@ fn body(ui: &mut Ui, dialog: &mut Dialog, browse: &mut Option<(String, String)>,
             let mut fields = fields.clone();
             if let Some(init) = dialog.hosted_init.as_ref().filter(|init| init.publish_existing) {
                 let text = if init.source == "local" {
-                    "Attach an existing repository"
+                    tr!("dialogs-attach-an-existing-repository")
                 } else {
                     fields.retain(|field| field.key != "url");
-                    fields.insert(0, Field::new("repository", "Repository name", FieldKind::Text));
-                    "Create a hosted repository"
+                    fields.insert(0, Field::new("repository", tr!("dialogs-repository-name"), FieldKind::Text));
+                    tr!("dialogs-create-a-hosted-repository")
                 };
                 ui.label(RichText::new(text).size(15.0).color(c.white(1.0)));
                 ui.add_space(12.0);
@@ -1270,19 +1267,19 @@ fn body(ui: &mut Ui, dialog: &mut Dialog, browse: &mut Option<(String, String)>,
                 && dialog.sidebar.as_ref().is_some_and(|(_, source)| *source == init.source)
             {
                 let destination = match init.source.as_str() {
-                    "bitbucket" => "Workspace",
-                    "azure" | "azure-server" | "bitbucket-server" => "Project",
-                    _ => "Owner",
+                    "bitbucket" => tr!("dialogs-workspace"),
+                    "azure" | "azure-server" | "bitbucket-server" => tr!("dialogs-project"),
+                    _ => tr!("dialogs-owner"),
                 };
-                let mut choices = vec![(String::new(), "Select…".into())];
+                let mut choices = vec![(String::new(), tr!("dialogs-select-2").into())];
                 choices.extend(targets.iter().map(|target| (target.id.clone(), target.label.clone())));
                 let visibility = publishing::visibility_options(&init.source, &dialog.values.text("owner"));
                 let mut hosted_fields = vec![
                     Field::new("owner", destination, FieldKind::Select(choices)),
-                    Field::new("visibility", "Visibility", FieldKind::Select(visibility.iter().map(|(id, label)| (id.to_string(), label.to_string())).collect())),
+                    Field::new("visibility", tr!("dialogs-visibility"), FieldKind::Select(visibility.iter().map(|(id, label)| (id.to_string(), gitcraft_l10n::text(label).to_string())).collect())),
                 ];
                 if publishing::supports_description(&init.source) {
-                    hosted_fields.push(Field::new("description", "Description (optional)", FieldKind::Text));
+                    hosted_fields.push(Field::new("description", tr!("dialogs-description-optional"), FieldKind::Text));
                 }
                 fields.splice(1..1, hosted_fields);
             }
@@ -1328,7 +1325,7 @@ fn body(ui: &mut Ui, dialog: &mut Dialog, browse: &mut Option<(String, String)>,
                                 if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                                     submit = true;
                                 }
-                                if browse_w > 0.0 && widgets::button(ui, Kind::Default, None, "Browse", 28.0, true).clicked() {
+                                if browse_w > 0.0 && widgets::button(ui, Kind::Default, None, tr!("dialogs-browse"), 28.0, true).clicked() {
                                     *browse = Some((f.key.clone(), f.label.clone()));
                                 }
                             });
@@ -1373,7 +1370,7 @@ fn body(ui: &mut Ui, dialog: &mut Dialog, browse: &mut Option<(String, String)>,
                                         dialog.clone_suggestion.as_ref()
                                             .filter(|suggestion| suggestion.url == url.trim() && suggestion.parent == dir)
                                             .and_then(|suggestion| suggestion.folder.clone())
-                                            .unwrap_or_else(|| Err("Checking destination...".into()))
+                                            .unwrap_or_else(|| Err(tr!("dialogs-checking-destination").into()))
                                     }
                                 } else {
                                     Ok(typed.trim().to_owned())
@@ -1383,7 +1380,7 @@ fn body(ui: &mut Ui, dialog: &mut Dialog, browse: &mut Option<(String, String)>,
                             };
                             let text = folder.map(|folder| std::path::Path::new(&dir).join(folder).to_string_lossy().into_owned())
                                 .unwrap_or_else(|error| error);
-                            let display = if dir.trim().is_empty() { "Choose a parent folder" } else { &text };
+                            let display = if dir.trim().is_empty() { tr!("dialogs-choose-a-parent-folder") } else { &text };
                             let galley = widgets::fit_path(ui, display, FontId::proportional(12.5), c.fg2, width);
                             let (rect, response) = ui.allocate_exact_size(vec2(width, 24.0), Sense::hover());
                             ui.painter().galley(pos2(rect.left(), rect.center().y - galley.size().y / 2.0), galley, c.fg2);
@@ -1392,7 +1389,7 @@ fn body(ui: &mut Ui, dialog: &mut Dialog, browse: &mut Option<(String, String)>,
                     }
                     if f.key == "depth" && !values.text("depth").trim().parse::<u32>().is_ok_and(|depth| depth > 0) {
                         ui.add_space(2.0);
-                        ui.label(RichText::new("Enter a commit depth of at least 1.").size(11.0).color(REMOVED));
+                        ui.label(RichText::new(tr!("dialogs-enter-a-commit-depth-of-at")).size(11.0).color(REMOVED));
                     } else if !f.help.is_empty() {
                         ui.add_space(2.0);
                         ui.label(RichText::new(&f.help).size(11.0).color(c.fg3));

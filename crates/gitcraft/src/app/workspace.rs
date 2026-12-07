@@ -25,10 +25,10 @@ enum Filter {
 impl Filter {
     fn label(self) -> &'static str {
         match self {
-            Filter::All => "All",
-            Filter::Changes => "Changes",
-            Filter::Behind => "Behind",
-            Filter::Missing => "Missing",
+            Filter::All => tr!("repo-all"),
+            Filter::Changes => tr!("repo-changes"),
+            Filter::Behind => tr!("repo-behind"),
+            Filter::Missing => tr!("repo-missing"),
         }
     }
 }
@@ -148,7 +148,7 @@ impl App {
     fn update_workspace(&mut self, id: &str, then: impl FnOnce(&mut Vec<WorkspaceRepo>)) {
         let mut list: Vec<serde_json::Value> = self.settings.get("workspaces").unwrap_or_default();
         let Some(record) = list.iter_mut().find(|record| record["id"].as_str() == Some(id)) else { return };
-        let name = record["name"].as_str().unwrap_or("Workspace").to_owned();
+        let name = record["name"].as_str().unwrap_or(tr!("repo-workspace")).to_owned();
         let color = record.get("color").cloned().filter(|value| !value.is_null());
         let mut repos = workspace::repos(record);
         then(&mut repos);
@@ -289,8 +289,8 @@ impl App {
 
     fn show_hosted_picker_dialog(&mut self) {
         let draw = |app: &mut App, ui: &mut Ui| -> bool { app.hosted_picker_body(ui) };
-        self.dialog = Some(Dialog::new("Add from hosting services", Body::Custom(Box::new(draw)))
-            .width(760.0).resizable_height(460.0).cancel_label("Close"));
+        self.dialog = Some(Dialog::new(tr!("repo-add-from-hosting-services"), Body::Custom(Box::new(draw)))
+            .width(760.0).resizable_height(460.0).cancel_label(tr!("repo-close")));
     }
 
     fn hosted_picker_body(&mut self, ui: &mut Ui) -> bool {
@@ -309,20 +309,20 @@ impl App {
         }
         ui.horizontal(|ui| {
             let width = (ui.available_width() - 100.0).max(160.0);
-            widgets::field(ui, &mut picker.query, "Search repositories", width, 28.0, 12.5);
+            widgets::field(ui, &mut picker.query, tr!("repo-search-repositories"), width, 28.0, 12.5);
             let count = picker.selected.len();
-            ui.label(RichText::new(format!("{count} selected")).size(12.0).color(if count > 0 { ACCENT } else { c.fg3 }));
+            ui.label(RichText::new(tr!("workspaces-selected-count", count = count)).size(12.0).color(if count > 0 { ACCENT } else { c.fg3 }));
         });
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Clone with").size(11.5).color(c.fg3));
+            ui.label(RichText::new(tr!("repo-clone-with")).size(11.5).color(c.fg3));
             for (label, ssh) in [("HTTPS", false), ("SSH", true)] {
                 if widgets::button(ui, if picker.default_ssh == ssh { Kind::Primary } else { Kind::Default }, None, label, 22.0, true).clicked() {
                     picker.default_ssh = ssh;
                     self.settings.set("workspaceCloneProtocol", if ssh { "ssh" } else { "https" });
                 }
             }
-            ui.label(RichText::new("for newly added repositories").size(11.0).color(c.fg3));
+            ui.label(RichText::new(tr!("repo-for-newly-added-repositories")).size(11.0).color(c.fg3));
         });
         ui.add_space(8.0);
         let needle = picker.query.trim().to_lowercase();
@@ -333,7 +333,7 @@ impl App {
         egui::ScrollArea::vertical().max_height(height).auto_shrink([false, true]).show(ui, |ui| {
             if services.iter().all(|service| !service.loading && !service.connected && service.error.is_none()) {
                 ui.add_space(16.0);
-                ui.label(RichText::new("No hosting account is connected. Connect GitHub, GitLab, Bitbucket or Azure DevOps in Preferences to list its repositories.").size(12.5).color(c.fg3));
+                ui.label(RichText::new(tr!("repo-no-hosting-account-is-connected-connect")).size(12.5).color(c.fg3));
                 return;
             }
             for service in services.iter_mut().filter(|service| service.connected || service.loading || service.error.is_some()) {
@@ -345,7 +345,7 @@ impl App {
                 });
                 ui.add_space(3.0);
                 if service.loading {
-                    ui.label(RichText::new("Loading repositories…").size(12.0).color(c.fg3));
+                    ui.label(RichText::new(tr!("repo-loading-repositories")).size(12.0).color(c.fg3));
                     continue;
                 }
                 if let Some(error) = &service.error {
@@ -356,7 +356,7 @@ impl App {
                     needle.is_empty() || format!("{} {}", repo.full_name, repo.description).to_lowercase().contains(&needle)
                 }).collect();
                 if repos.is_empty() {
-                    ui.label(RichText::new("No repositories.").size(12.0).color(c.fg3));
+                    ui.label(RichText::new(tr!("repo-no-repositories")).size(12.0).color(c.fg3));
                 }
                 for repo in repos {
                     let key = repo_key(&service.id, repo);
@@ -391,7 +391,7 @@ impl App {
                                     }
                                 }
                                 if repo.private {
-                                    ui.label(RichText::new("Private").size(10.5).color(c.fg3));
+                                    ui.label(RichText::new(tr!("repo-private")).size(10.5).color(c.fg3));
                                 }
                             });
                         });
@@ -408,16 +408,15 @@ impl App {
             .count();
         ui.horizontal(|ui| {
             let label = match count {
-                0 => "Add repositories".to_owned(),
-                1 => "Add 1 repository".to_owned(),
-                count => format!("Add {count} repositories"),
+                0 => tr!("repo-add-repositories").to_owned(),
+                count => tr!("repo-add-count-repositories", count = count),
             };
             if widgets::button(ui, Kind::Primary, Some(Icon::Plus), &label, 28.0, count > 0).clicked() {
                 add = true;
             }
-            widgets::checkbox(ui, clone_after, "Clone after adding", 12.0);
+            widgets::checkbox(ui, clone_after, tr!("repo-clone-after-adding"), 12.0);
             if services.iter().all(|service| !service.loading && !service.connected && service.error.is_none())
-                && widgets::button(ui, Kind::Default, Some(Icon::Plug), "Open Integrations", 28.0, true).clicked()
+                && widgets::button(ui, Kind::Default, Some(Icon::Plug), tr!("repo-open-integrations"), 28.0, true).clicked()
             {
                 connect = true;
             }
@@ -431,7 +430,7 @@ impl App {
             let workspace = picker.workspace.clone();
             let repos = selected_remote_repos(picker);
             if repos.is_empty() {
-                self.toast(false, "Select at least one repository");
+                self.toast(false, tr!("repo-select-at-least-one-repository"));
                 return false;
             }
             let count = repos.len();
@@ -439,9 +438,9 @@ impl App {
             let clone_now = clone_after && !remotes.is_empty();
             self.workspace_add(&workspace, repos);
             self.select_workspace(&workspace);
-            self.toast(true, format!("Added {count} repositories to the workspace"));
+            self.toast(true, tr!("repo-added-repositories-to-workspace", count = count));
             if clone_now {
-                self.pick_folder("Choose where to clone the new repositories", Pick::WorkspaceClone(workspace, Some(remotes)));
+                self.pick_folder(tr!("repo-choose-where-to-clone-the-new"), Pick::WorkspaceClone(workspace, Some(remotes)));
             }
             return true;
         }
@@ -452,7 +451,7 @@ impl App {
         let c = p();
         let Some(record) = self.workspace_record(id) else {
             ui.add_space(24.0);
-            ui.label(RichText::new("This workspace no longer exists.").size(13.0).color(c.fg3));
+            ui.label(RichText::new(tr!("repo-this-workspace-no-longer-exists")).size(13.0).color(c.fg3));
             return;
         };
         let repos = workspace::repos(&record);
@@ -489,19 +488,19 @@ impl App {
         ui.add_space(2.0);
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                ui.label(RichText::new("WORKSPACE").size(10.0).color(c.fg3));
+                ui.label(RichText::new(tr!("workspaces-workspace-heading")).size(10.0).color(c.fg3));
                 ui.horizontal(|ui| {
                     let (swatch, response) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::click());
-                    let response = response.tip("Change workspace colour");
+                    let response = response.tip(tr!("repo-change-workspace-colour"));
                     icons::paint(ui, swatch, Icon::Layers, 15.0, super::workspaces::color_of(&record));
                     let current = record["color"].as_u64();
                     egui::Popup::menu(&response).id(egui::Id::unique(("workspace_color", id))).show(|ui| {
-                        ui.label(RichText::new("Workspace colour").size(11.5).color(c.fg3));
+                        ui.label(RichText::new(tr!("repo-workspace-colour")).size(11.5).color(c.fg3));
                         ui.horizontal_wrapped(|ui| {
                             for index in 0..super::widgets::LANE_COLORS.len() {
                                 let color = super::widgets::lane_color(index);
                                 let (rect, hit) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::click());
-                                let hit = hit.tip(format!("Colour {}", index + 1));
+                                let hit = hit.tip(tr!("repo-colour", number = index + 1));
                                 ui.painter().circle_filled(rect.center(), 7.0, color);
                                 if current == Some(index as u64) {
                                     ui.painter().circle_stroke(rect.center(), 9.5, Stroke::new(1.5, c.white(0.9)));
@@ -513,37 +512,36 @@ impl App {
                             }
                         });
                     });
-                    ui.label(RichText::new(record["name"].as_str().unwrap_or("Workspace")).size(22.0).color(c.fg));
+                    ui.label(RichText::new(record["name"].as_str().unwrap_or(tr!("repo-workspace"))).size(22.0).color(c.fg));
                 });
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if widgets::button(ui, Kind::Default, Some(Icon::Upload), "Export", 28.0, true).tip("Save this workspace as a file to share or back up").clicked() {
+                if widgets::button(ui, Kind::Default, Some(Icon::Upload), tr!("repo-export"), 28.0, true).tip(tr!("repo-save-this-workspace-as-a-file")).clicked() {
                     export = true;
                 }
-                if widgets::button(ui, Kind::Primary, Some(Icon::Plus), "Add repositories", 28.0, true).tip("Add a folder, a remote URL or a hosted repository").clicked() {
+                if widgets::button(ui, Kind::Primary, Some(Icon::Plus), tr!("repo-add-repositories"), 28.0, true).tip(tr!("repo-add-a-folder-a-remote-url")).clicked() {
                     add = true;
                 }
             });
         });
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
-            let noun = if repos.len() == 1 { "repository" } else { "repositories" };
-            ui.label(RichText::new(format!("{} {noun}", repos.len())).size(12.5).color(c.fg2));
-            let mut note = |count: usize, one: &str, many: &str, color| {
+            ui.label(RichText::new(tr!("workspaces-repository-count", count = repos.len())).size(12.5).color(c.fg2));
+            let mut note = |count: usize, status: &str, color| {
                 if count > 0 {
                     ui.label(RichText::new("·").size(12.0).color(c.fg3));
-                    ui.label(RichText::new(format!("{count} {}", if count == 1 { one } else { many })).size(12.0).color(color));
+                    ui.label(RichText::new(tr!("repo-workspace-status-count", status = status, count = count)).size(12.0).color(color));
                 }
             };
-            note(conflicts, "conflict", "conflicts", BAD);
-            note(changes, "changed", "with changes", WARN);
-            note(behind, "behind", "behind", ACCENT);
-            note(missing, "missing", "missing", c.fg3);
+            note(conflicts, "conflicts", BAD);
+            note(changes, "changes", WARN);
+            note(behind, "behind", ACCENT);
+            note(missing, "missing", c.fg3);
         });
         ui.add_space(10.0);
         ui.horizontal_wrapped(|ui| {
             let width = (ui.available_width() - 250.0).clamp(180.0, 430.0);
-            widgets::field(ui, &mut state.query, "Search repositories", width, 28.0, 12.5);
+            widgets::field(ui, &mut state.query, tr!("repo-search-repositories"), width, 28.0, 12.5);
             for filter_choice in [Filter::All, Filter::Changes, Filter::Behind, Filter::Missing] {
                 let kind = if state.filter == filter_choice { Kind::Primary } else { Kind::Default };
                 if widgets::button(ui, kind, None, filter_choice.label(), 24.0, true).clicked() {
@@ -553,20 +551,20 @@ impl App {
         });
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
-            if widgets::button(ui, Kind::Default, None, "Refresh", 26.0, true).tip("Read branch and working-copy status again").clicked() {
+            if widgets::button(ui, Kind::Default, None, tr!("repo-refresh"), 26.0, true).tip(tr!("repo-read-branch-and-working-copy-status")).clicked() {
                 state.reads.lock().unwrap_or_else(|error| error.into_inner()).refresh();
             }
-            if widgets::button(ui, Kind::Default, Some(Icon::CloudDownload), "Fetch all", 26.0, true).tip("Fetch every cloned repository").clicked() {
+            if widgets::button(ui, Kind::Default, Some(Icon::CloudDownload), tr!("repo-fetch-all"), 26.0, true).tip(tr!("repo-fetch-every-cloned-repository")).clicked() {
                 run = Some((visible_paths.clone(), false));
             }
-            if widgets::button(ui, Kind::Default, Some(Icon::Download), "Pull all", 26.0, true).tip("Pull every cloned repository").clicked() {
+            if widgets::button(ui, Kind::Default, Some(Icon::Download), tr!("repo-pull-all"), 26.0, true).tip(tr!("repo-pull-every-cloned-repository")).clicked() {
                 run = Some((visible_paths.clone(), true));
             }
-            if widgets::button(ui, Kind::Default, Some(Icon::FolderOpen), "Open all", 26.0, true).tip("Open every cloned repository in tabs").clicked() {
+            if widgets::button(ui, Kind::Default, Some(Icon::FolderOpen), tr!("repo-open-all"), 26.0, true).tip(tr!("repo-open-every-cloned-repository-in-tabs")).clicked() {
                 open_all = true;
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if cloneable > 0 && widgets::button(ui, Kind::Primary, Some(Icon::Download), "Clone missing", 26.0, true).tip("Clone the missing repositories that have a saved remote").clicked() {
+                if cloneable > 0 && widgets::button(ui, Kind::Primary, Some(Icon::Download), tr!("repo-clone-missing"), 26.0, true).tip(tr!("repo-clone-the-missing-repositories-that-have")).clicked() {
                     clone_missing = true;
                 }
             });
@@ -590,11 +588,11 @@ impl App {
             ui.spacing_mut().item_spacing.y = 4.0;
             if filtered.is_empty() {
                 let message = if repos.is_empty() {
-                    "This workspace has no repositories yet. Add a folder or a remote URL."
+                    tr!("repo-this-workspace-has-no-repositories-yet")
                 } else if needle.is_empty() && state.filter == Filter::All {
-                    "No repositories to show."
+                    tr!("repo-no-repositories-to-show")
                 } else {
-                    "No repositories match this search or filter."
+                    tr!("repo-no-repositories-match-this-search-or")
                 };
                 ui.add_space(24.0);
                 ui.label(RichText::new(message).size(12.5).color(c.fg3));
@@ -607,7 +605,7 @@ impl App {
             }
         });
         ui.add_space(4.0);
-        ui.label(RichText::new(format!("{} of {} shown", filtered.len(), repos.len())).size(11.0).color(c.fg3));
+        ui.label(RichText::new(tr!("workspaces-repositories-shown", shown = filtered.len(), total = repos.len())).size(11.0).color(c.fg3));
 
         if export {
             self.pick_workspace_export(id);
@@ -616,7 +614,7 @@ impl App {
             self.add_workspace_repos_dialog(id);
         }
         if clone_missing {
-            self.pick_folder("Choose where to clone the missing repositories", Pick::WorkspaceClone(id.to_owned(), None));
+            self.pick_folder(tr!("repo-choose-where-to-clone-the-missing"), Pick::WorkspaceClone(id.to_owned(), None));
         }
         if open_all {
             for path in &visible_paths {
@@ -634,10 +632,10 @@ impl App {
             }
             Some(RowAction::Remove(identity)) => {
                 self.workspace_remove(id, &identity);
-                self.toast(true, "Removed the repository from the workspace");
+                self.toast(true, tr!("repo-removed-the-repository-from-the-workspace"));
             }
-            Some(RowAction::Clone(identity)) => self.pick_folder("Choose where to clone the repository", Pick::WorkspaceClone(id.to_owned(), Some(vec![identity]))),
-            Some(RowAction::Locate(identity)) => self.pick_folder("Choose the repository folder", Pick::WorkspaceLocate(id.to_owned(), identity)),
+            Some(RowAction::Clone(identity)) => self.pick_folder(tr!("repo-choose-where-to-clone-the-repository"), Pick::WorkspaceClone(id.to_owned(), Some(vec![identity]))),
+            Some(RowAction::Locate(identity)) => self.pick_folder(tr!("repo-choose-the-repository-folder"), Pick::WorkspaceLocate(id.to_owned(), identity)),
             None => {}
         }
         if let Some((paths, pull)) = run {
@@ -652,27 +650,27 @@ impl App {
             .map(|character| if character.is_ascii_alphanumeric() { character } else { '-' }).collect();
         let name = name.trim_matches('-').to_lowercase();
         let name = if name.is_empty() { "workspace".to_owned() } else { name };
-        let dialog = craft_dialogs::FileDialog::save().title("Export workspace")
-            .file_name(format!("{name}.gitcraft-workspace.json")).filter("GitCraft workspace", &["json"]);
+        let dialog = craft_dialogs::FileDialog::save().title(tr!("repo-export-workspace"))
+            .file_name(format!("{name}.gitcraft-workspace.json")).filter(tr!("repo-gitcraft-workspace"), &["json"]);
         self.pickers.ask(dialog, Pick::WorkspaceExport(id.to_owned()));
     }
 
     pub(super) fn export_workspace_file(&mut self, id: &str, file: &str) {
         let Some(record) = self.workspace_record(id) else { return };
         match workspace::export_text(&record).and_then(|text| {
-            std::fs::write(file, text).map_err(|error| format!("Could not write the workspace: {error}"))
+            std::fs::write(file, text).map_err(|error| tr!("repo-could-not-write-the-workspace", error = error))
         }) {
             Ok(()) => {
                 let label = Path::new(file).file_name().and_then(|name| name.to_str()).unwrap_or(file);
-                self.toast(true, format!("Exported the workspace to {label}"));
+                self.toast(true, tr!("repo-exported-the-workspace-to", file = label));
             }
             Err(error) => self.toast(false, error),
         }
     }
 
     pub(super) fn pick_workspace_import(&mut self) {
-        let dialog = craft_dialogs::FileDialog::open().title("Choose a GitCraft workspace file")
-            .filter("GitCraft workspace", &["json", "gitcraft-workspace"]);
+        let dialog = craft_dialogs::FileDialog::open().title(tr!("repo-choose-a-gitcraft-workspace-file"))
+            .filter(tr!("repo-gitcraft-workspace"), &["json", "gitcraft-workspace"]);
         self.pickers.ask(dialog, Pick::WorkspaceImport);
     }
 
@@ -713,7 +711,7 @@ impl App {
         record["color"] = serde_json::json!(super::workspaces::next_color_index(&list));
         list.push(record);
         self.settings.set("workspaces", list);
-        self.toast(true, format!("Imported {count} {} into {name}", if count == 1 { "repository" } else { "repositories" }));
+        self.toast(true, tr!("repo-imported-repositories-into", count = count, name = name));
         self.workspaces_page.creating = None;
         self.workspaces_page.delete = None;
         self.select_workspace(&id);
@@ -730,8 +728,8 @@ impl App {
         candidates.retain(|path| !saved.iter().any(|known| super::same_folder(known, path)));
         let list = candidates.clone();
         let mut fields = vec![
-            Field::new("url", "Remote URL", FieldKind::Text).placeholder("https://github.com/team/project.git"),
-            Field::new("folder", "Local folder", FieldKind::Folder),
+            Field::new("url", tr!("repo-remote-url"), FieldKind::Text).placeholder("https://github.com/team/project.git"),
+            Field::new("folder", tr!("repo-local-folder"), FieldKind::Folder),
         ];
         for (index, path) in candidates.iter().enumerate() {
             fields.push(Field::new(&format!("repo{index}"), path, FieldKind::Check));
@@ -740,19 +738,19 @@ impl App {
         let browse = id.clone();
         let checked = candidates.len();
         let body = Body::Form {
-            intro: "Add a local folder, a remote URL to clone later, or repositories already open in GitCraft.".into(),
+            intro: tr!("repo-add-a-local-folder-a-remote").into(),
             fields,
             grid: false,
         };
-        let dialog = Dialog::new("Add repositories", body)
-            .choice("Browse Hosted Repositories…", Kind::Default, move |app, _| app.open_hosted_picker(&browse))
-            .choice("Add", Kind::Primary, move |app, values| {
+        let dialog = Dialog::new(tr!("repo-add-repositories"), body)
+            .choice(tr!("repo-browse-hosted-repositories"), Kind::Default, move |app, _| app.open_hosted_picker(&browse))
+            .choice(tr!("repo-add"), Kind::Primary, move |app, values| {
             let mut added = Vec::new();
             let url = values.text("url");
             let url = url.trim();
             if !url.is_empty() {
                 if url.starts_with('-') || url.chars().any(char::is_control) {
-                    return app.toast(false, "Enter a repository URL or path, without command options");
+                    return app.toast(false, tr!("repo-enter-a-repository-url-or-path"));
                 }
                 added.push(WorkspaceRepo { path: String::new(), remote: url.to_owned(), name: workspace::name_from_remote(url) });
             }
@@ -760,7 +758,7 @@ impl App {
             let folder = folder.trim();
             if !folder.is_empty() {
                 let Some(root) = gitcraft_core::git::repo_root(Path::new(folder)) else {
-                    return app.toast(false, format!("{folder} is not a Git repository"));
+                    return app.toast(false, tr!("repo-is-not-a-git-repository", folder = folder));
                 };
                 added.push(workspace::entry(&root.to_string_lossy()));
             }
@@ -770,14 +768,14 @@ impl App {
                 }
             }
             if added.is_empty() {
-                return app.toast(false, "Choose a folder, enter a remote, or select a repository");
+                return app.toast(false, tr!("repo-choose-a-folder-enter-a-remote"));
             }
             app.workspace_add(&id, added);
             app.select_workspace(&id);
         }).checked(move |values| {
             let empty = values.text("url").trim().is_empty() && values.text("folder").trim().is_empty()
                 && !(0..checked).any(|index| values.flag(&format!("repo{index}")));
-            empty.then(|| "Choose a repository to add".to_owned())
+            empty.then(|| tr!("repo-choose-a-repository-to-add").to_owned())
         }).width(620.0);
         self.dialog = Some(dialog);
     }
@@ -795,9 +793,9 @@ impl App {
         if targets.is_empty() {
             let missing = workspace::repos(&record).iter().filter(|repo| !repo.is_local()).count();
             let message = if missing > 0 {
-                "No missing repository has a saved remote. Use Locate… to link an existing folder."
+                tr!("repo-no-missing-repository-has-a-saved")
             } else {
-                "Every repository in this workspace is already on this machine"
+                tr!("repo-every-repository-in-this-workspace-is")
             };
             return self.toast(false, message);
         }
@@ -806,7 +804,7 @@ impl App {
         let id = id.to_owned();
         let root = root.to_owned();
         let engine = self.engine.clone();
-        self.toast(true, format!("Cloning {total} {}…", if total == 1 { "repository" } else { "repositories" }));
+        self.toast(true, tr!("repo-cloning-repositories", count = total));
         self.spawn(move || {
             let mut cloned = Vec::new();
             let mut errors = Vec::new();
@@ -849,16 +847,16 @@ impl App {
         let count = cloned.len();
         if self.workspace_revision.get(id).copied().unwrap_or(0) != revision {
             let locations = cloned.iter().map(|(_, path)| path.as_str()).collect::<Vec<_>>().join(", ");
-            self.toast(false, format!("Cloned {count} of {total} repositories, but the workspace changed meanwhile. Clones: {locations}"));
+            self.toast(false, tr!("repo-cloned-but-workspace-changed", count = count, total = total, locations = locations));
             return;
         }
         for (identity, path) in cloned {
             self.workspace_link(id, identity, path, false);
         }
         if errors.is_empty() {
-            self.toast(true, format!("Cloned {count} of {total} {}", if total == 1 { "repository" } else { "repositories" }));
+            self.toast(true, tr!("repo-cloned-of-total", count = count, total = total));
         } else {
-            self.toast(false, format!("Cloned {count} of {total} repositories. {}", errors.join(" · ")));
+            self.toast(false, tr!("repo-cloned-of-total-with-errors", count = count, total = total, errors = errors.join(" · ")));
         }
     }
 
@@ -872,7 +870,7 @@ impl App {
         let id = id.to_owned();
         self.spawn(move || {
             let Some(root) = gitcraft_core::git::repo_root(Path::new(&folder)) else {
-                return super::Msg::Toast(false, format!("{folder} is not a Git repository"));
+                return super::Msg::Toast(false, tr!("repo-is-not-a-git-repository", folder = folder));
             };
             let root = root.to_string_lossy().into_owned();
             let found = workspace::entry(&root);
@@ -883,10 +881,10 @@ impl App {
                 let saved = app.workspace_record(&id).map(|record| workspace::repos(&record)).unwrap_or_default();
                 let Some(saved) = saved.into_iter().find(|repo| repo_matches(repo, &identity)) else { return };
                 if !saved.remote.is_empty() && !workspace::same_remote(&saved.remote, &found.remote) {
-                    return app.toast(false, format!("{} has a different origin ({})", root, found.remote));
+                    return app.toast(false, tr!("repo-has-a-different-origin", folder = root, remote = found.remote));
                 }
                 app.workspace_link(&id, &identity, &root, true);
-                app.toast(true, format!("Linked {}", found.name));
+                app.toast(true, tr!("repo-linked", name = found.name));
             }))
         });
     }
@@ -914,14 +912,14 @@ fn workspace_row(ui: &mut Ui, repo: &WorkspaceRepo, status: Option<&Status>) -> 
     }
     let local = repo.is_local();
     let status_text = if repo.path.is_empty() {
-        Some(("Not cloned".to_owned(), c.fg3))
+        Some((tr!("repo-not-cloned").to_owned(), c.fg3))
     } else if !local {
-        Some(("Folder not found".to_owned(), BAD))
+        Some((tr!("repo-folder-not-found").to_owned(), BAD))
     } else {
         match status {
-            Some(status) if !status.fresh => Some(("Checking…".to_owned(), c.fg3)),
+            Some(status) if !status.fresh => Some((tr!("repo-checking").to_owned(), c.fg3)),
             Some(status) => Some(status_label(status)),
-            None => Some(("Checking…".to_owned(), c.fg3)),
+            None => Some((tr!("repo-checking").to_owned(), c.fg3)),
         }
     };
     let dot = match status_text.as_ref() {
@@ -939,9 +937,9 @@ fn workspace_row(ui: &mut Ui, repo: &WorkspaceRepo, status: Option<&Status>) -> 
     ui.painter().galley(pos2(rect.left() + 32.0, rect.top() + 32.0), subtitle_galley, c.fg3);
     let name_rect = Rect::from_min_size(pos2(rect.left() + 32.0, rect.top() + 6.0), vec2(text_width, 42.0));
     let full = if !repo.remote.is_empty() && !repo.path.is_empty() {
-        format!("{}\n{}\nDouble-click to open", repo.remote, repo.path)
+        tr!("repo-double-click-to-open", remote = repo.remote, path = repo.path)
     } else if local {
-        format!("{subtitle}\nDouble-click to open")
+        tr!("repo-double-click-to-open-2", subtitle = subtitle)
     } else {
         subtitle.clone()
     };
@@ -951,11 +949,11 @@ fn workspace_row(ui: &mut Ui, repo: &WorkspaceRepo, status: Option<&Status>) -> 
     let mut right = rect.right() - 10.0;
     if local {
         let buttons = [
-            (Icon::FolderOpen, "Open repository", 0_u8),
-            (Icon::CloudDownload, "Fetch repository", 1),
-            (Icon::Download, "Pull repository", 2),
-            (Icon::Folder, "Open in file manager", 3),
-            (Icon::Trash2, "Remove from workspace", 4),
+            (Icon::FolderOpen, tr!("repo-open-repository"), 0_u8),
+            (Icon::CloudDownload, tr!("repo-fetch-repository"), 1),
+            (Icon::Download, tr!("repo-pull-repository"), 2),
+            (Icon::Folder, tr!("repo-open-in-file-manager"), 3),
+            (Icon::Trash2, tr!("repo-remove-from-workspace"), 4),
         ];
         for (icon, tip, what) in buttons {
             let area = Rect::from_center_size(pos2(right - 11.0, rect.center().y), vec2(24.0, 24.0));
@@ -975,7 +973,7 @@ fn workspace_row(ui: &mut Ui, repo: &WorkspaceRepo, status: Option<&Status>) -> 
     } else {
         let identity = if repo.remote.is_empty() { repo.path.clone() } else { repo.remote.clone() };
         let remove = Rect::from_center_size(pos2(right - 11.0, rect.center().y), vec2(24.0, 24.0));
-        let hit = ui.interact(remove, ui.scope_id().with(("workspace_remove", &identity)), Sense::click()).tip("Remove from workspace");
+        let hit = ui.interact(remove, ui.scope_id().with(("workspace_remove", &identity)), Sense::click()).tip(tr!("repo-remove-from-workspace"));
         icons::paint(ui, remove, Icon::Trash2, 14.0, if hit.hovered() { c.white(1.0) } else { c.fg2 });
         if hit.clicked() {
             action = Some(RowAction::Remove(if repo.path.is_empty() { identity.clone() } else { repo.path.clone() }));
@@ -983,18 +981,18 @@ fn workspace_row(ui: &mut Ui, repo: &WorkspaceRepo, status: Option<&Status>) -> 
         right -= 28.0;
         if !repo.remote.is_empty() {
             let clone = Rect::from_min_size(pos2(right - 56.0, rect.center().y - 12.0), vec2(56.0, 24.0));
-            let hit = ui.interact(clone, ui.scope_id().with(("workspace_clone", &identity)), Sense::click()).tip("Clone this repository");
+            let hit = ui.interact(clone, ui.scope_id().with(("workspace_clone", &identity)), Sense::click()).tip(tr!("repo-clone-this-repository"));
             let fill = ACCENT.gamma_multiply(if hit.hovered() { 0.32 } else { 0.2 });
             ui.painter().rect(clone, CornerRadius::same(4), fill, Stroke::new(1.0, ACCENT), StrokeKind::Inside);
-            ui.painter().text(clone.center(), egui::Align2::CENTER_CENTER, "Clone", FontId::proportional(11.5), c.white(1.0));
+            ui.painter().text(clone.center(), egui::Align2::CENTER_CENTER, tr!("repo-clone"), FontId::proportional(11.5), c.white(1.0));
             if hit.clicked() {
                 action = Some(RowAction::Clone(identity.clone()));
             }
             right -= 62.0;
         }
         let locate = Rect::from_min_size(pos2(right - 58.0, rect.center().y - 12.0), vec2(58.0, 24.0));
-        let hit = ui.interact(locate, ui.scope_id().with(("workspace_locate", &identity)), Sense::click()).tip("Use a folder that already has this repository");
-        ui.painter().text(locate.center(), egui::Align2::CENTER_CENTER, "Locate…", FontId::proportional(11.5), if hit.hovered() { c.white(1.0) } else { c.link });
+        let hit = ui.interact(locate, ui.scope_id().with(("workspace_locate", &identity)), Sense::click()).tip(tr!("repo-use-a-folder-that-already-has"));
+        ui.painter().text(locate.center(), egui::Align2::CENTER_CENTER, tr!("repo-locate"), FontId::proportional(11.5), if hit.hovered() { c.white(1.0) } else { c.link });
         if hit.clicked() {
             action = Some(RowAction::Locate(identity));
         }
@@ -1039,13 +1037,13 @@ fn workspace_row(ui: &mut Ui, repo: &WorkspaceRepo, status: Option<&Status>) -> 
 
 fn status_label(status: &Status) -> (String, egui::Color32) {
     if status.unavailable.is_some() {
-        ("Unavailable".to_owned(), BAD)
+        (tr!("repo-unavailable").to_owned(), BAD)
     } else if status.conflicted {
-        ("Conflicts".to_owned(), BAD)
+        (tr!("repo-conflicts").to_owned(), BAD)
     } else if status.changes > 0 {
-        (format!("{} change{}", status.changes, if status.changes == 1 { "" } else { "s" }), WARN)
+        (tr!("workspaces-change-count", count = status.changes), WARN)
     } else {
-        ("Clean".to_owned(), GOOD)
+        (tr!("repo-clean").to_owned(), GOOD)
     }
 }
 
@@ -1373,7 +1371,7 @@ mod tests {
         // A newer Locate choice must survive the clone reply.
         app.workspace_link("a", remote, "/chosen/later", true);
         app.workspace_clones_finished("a", clone_revision, 1, &[(remote.into(), "/cloned/project".into())], &[]);
-        assert!(app.toasts.iter().any(|toast| toast.text.starts_with("Cloned 1 of 1 repositories, but")),
+        assert!(app.toasts.iter().any(|toast| toast.text.starts_with("Cloned 1 of 1 repository, but")),
             "a successful stale clone should be rejected: {:?}", app.toasts.iter().map(|t| &t.text).collect::<Vec<_>>());
         let workspaces: Vec<serde_json::Value> = app.settings.get("workspaces").unwrap();
         assert_eq!(workspace::repos(&workspaces[0])[0].path, "/chosen/later");

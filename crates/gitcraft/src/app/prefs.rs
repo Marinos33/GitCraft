@@ -17,9 +17,9 @@ enum NoticeFilter {
 impl NoticeFilter {
     fn label(self) -> &'static str {
         match self {
-            Self::All => "All",
-            Self::Read => "Read",
-            Self::Unread => "Unread",
+            Self::All => tr!("prefs-all"),
+            Self::Read => tr!("prefs-read"),
+            Self::Unread => tr!("prefs-unread"),
         }
     }
 
@@ -33,9 +33,9 @@ impl NoticeFilter {
 
     fn empty_message(self) -> &'static str {
         match self {
-            Self::All => "You have no notifications",
-            Self::Read => "You have no read notifications",
-            Self::Unread => "You have no unread notifications",
+            Self::All => tr!("prefs-you-have-no-notifications"),
+            Self::Read => tr!("prefs-you-have-no-read-notifications"),
+            Self::Unread => tr!("prefs-you-have-no-unread-notifications"),
         }
     }
 
@@ -102,7 +102,7 @@ impl App {
         if profiles.is_empty() {
             let identity = gitcraft_core::prefs::config_get(None, "global", &["user.name".into(), "user.email".into()]);
             profiles.push(serde_json::json!({
-                "id": "default", "name": "Default Profile", "icon": 0,
+                "id": "default", "name": tr!("prefs-default-profile"), "icon": 0,
                 "gitName": identity.get("user.name").cloned().unwrap_or_default(),
                 "gitEmail": identity.get("user.email").cloned().unwrap_or_default(),
                 "settings": self.settings.settings_value(),
@@ -115,27 +115,27 @@ impl App {
         use super::dialogs::{Dialog, Field, FieldKind};
         let profiles = self.profiles();
         let Some(profile) = profiles.get(index).cloned().or_else(|| {
-            (profiles.is_empty() && index == 0).then(|| serde_json::json!({"id": "default", "name": "Default Profile", "icon": 0}))
+            (profiles.is_empty() && index == 0).then(|| serde_json::json!({"id": "default", "name": tr!("prefs-default-profile"), "icon": 0}))
         }) else { return };
         let id = profile["id"].clone();
-        let icons = (0..4).map(|i| (i.to_string(), format!("Icon {}", i + 1))).collect();
+        let icons = (0..4).map(|i| (i.to_string(), tr!("prefs-icon", number = i + 1))).collect();
         let fields = vec![
-            Field::new("icon", "Profile Icon", FieldKind::Select(icons)),
-            Field::new("name", "Profile Name", FieldKind::Text),
+            Field::new("icon", tr!("prefs-profile-icon"), FieldKind::Select(icons)),
+            Field::new("name", tr!("prefs-profile-name-2"), FieldKind::Text),
         ];
-        self.dialog = Some(Dialog::form("Edit Profile", fields, "Save", move |app, values| {
+        self.dialog = Some(Dialog::form(tr!("prefs-edit-profile-2"), fields, tr!("prefs-save"), move |app, values| {
             let mut profiles = app.profiles();
             if id == "default" {
                 app.ensure_default_profile(&mut profiles);
             }
             let Some(profile) = profiles.iter_mut().find(|profile| profile["id"] == id) else {
-                return app.toast(false, "This profile is no longer available.");
+                return app.toast(false, tr!("prefs-this-profile-is-no-longer-available"));
             };
             profile["name"] = serde_json::json!(values.text("name").trim());
             profile["icon"] = serde_json::json!(values.text("icon").parse::<u32>().unwrap_or(0));
             app.settings.set_root("profiles", profiles);
         })
-        .text_value("name", profile["name"].as_str().unwrap_or("Profile"))
+        .text_value("name", profile["name"].as_str().unwrap_or(tr!("prefs-profile")))
         .text_value("icon", &profile["icon"].as_u64().unwrap_or(0).to_string())
         .checked(|v| v.text("name").trim().is_empty().then(String::new)));
     }
@@ -144,7 +144,7 @@ impl App {
     pub(crate) fn switch_profile(&mut self, index: usize) {
         let mut profiles = self.profiles();
         if profiles.is_empty() {
-            return self.toast(false, "Add a profile in Preferences > Profiles first.");
+            return self.toast(false, tr!("prefs-add-a-profile-in-preferences-profiles"));
         }
         let active = self.settings.active_profile_index();
         if index == active || index >= profiles.len() {
@@ -168,7 +168,7 @@ impl App {
             if let Err(e) = gitcraft_core::accounts::set(dir, "global", "user.name", &name).and_then(|_| gitcraft_core::accounts::set(dir, "global", "user.email", &email)) {
                 let _ = gitcraft_core::accounts::set(dir, "global", "user.name", identity.get("user.name").map_or("", |s| s.as_str()));
                 let _ = gitcraft_core::accounts::set(dir, "global", "user.email", identity.get("user.email").map_or("", |s| s.as_str()));
-                return self.toast(false, format!("Could not switch profile: {e}"));
+                return self.toast(false, tr!("prefs-could-not-switch-profile", error = e));
             }
         }
         self.settings.set_root("profiles", profiles);
@@ -183,13 +183,13 @@ impl App {
         self.prefs_data.config.clear();
         self.invalidate_commit_identities();
         self.reload_all();
-        self.toast(true, format!("Switched to profile {}", target["name"].as_str().unwrap_or("")));
+        self.toast(true, tr!("prefs-switched-to-profile", name = target["name"].as_str().unwrap_or("")));
     }
 
     pub(crate) fn remove_profile(&mut self, index: usize) {
         let mut profiles = self.profiles();
         if index == self.settings.active_profile_index() || profiles.len() <= 1 {
-            return self.toast(false, "Switch to another profile before deleting this one");
+            return self.toast(false, tr!("prefs-switch-to-another-profile-before-deleting"));
         }
         if index < profiles.len() {
             profiles.remove(index);
@@ -199,20 +199,20 @@ impl App {
 
     pub(crate) fn add_profile_dialog(&mut self) {
         use super::dialogs::{Dialog, Field, FieldKind};
-        let icons: Vec<(String, String)> = (0..4).map(|i| (i.to_string(), format!("Icon {}", i + 1))).collect();
+        let icons: Vec<(String, String)> = (0..4).map(|i| (i.to_string(), tr!("prefs-icon", number = i + 1))).collect();
         let fields = vec![
-            Field::new("icon", "Select a profile icon", FieldKind::Select(icons)),
-            Field::new("name", "Profile Name", FieldKind::Text).placeholder("New Profile"),
-            Field::new("gitName", "Author Name", FieldKind::Text),
-            Field::new("gitEmail", "Author Email", FieldKind::Text),
-            Field::new("copy", "Copy settings from current profile", FieldKind::Check),
+            Field::new("icon", tr!("prefs-select-a-profile-icon"), FieldKind::Select(icons)),
+            Field::new("name", tr!("prefs-profile-name-2"), FieldKind::Text).placeholder(tr!("prefs-new-profile")),
+            Field::new("gitName", tr!("prefs-author-name"), FieldKind::Text),
+            Field::new("gitEmail", tr!("prefs-author-email"), FieldKind::Text),
+            Field::new("copy", tr!("prefs-copy-settings-from-current-profile"), FieldKind::Check),
         ];
-        let d = Dialog::form("Add Profile", fields, "Add Profile", |app, v| {
+        let d = Dialog::form(tr!("prefs-add-profile"), fields, tr!("prefs-add-profile"), |app, v| {
             let mut profiles = app.profiles();
             app.ensure_default_profile(&mut profiles);
             let id = format!("p{}", chrono::Local::now().timestamp_millis());
             let settings = if v.flag("copy") { app.settings.settings_value() } else { serde_json::Value::Null };
-            let name = if v.text("name").trim().is_empty() { "Profile".to_owned() } else { v.text("name").trim().to_owned() };
+            let name = if v.text("name").trim().is_empty() { tr!("prefs-profile").to_owned() } else { v.text("name").trim().to_owned() };
             profiles.push(serde_json::json!({"id": id, "name": name, "gitName": v.text("gitName").trim(), "gitEmail": v.text("gitEmail").trim(), "icon": v.text("icon").parse::<u32>().unwrap_or(0), "settings": settings}));
             app.settings.set_root("profiles", profiles);
         })
@@ -234,7 +234,7 @@ impl App {
 
     pub(crate) fn preview_editor_workspace(&mut self, file: String) {
         use super::dialogs::{Body, Dialog};
-        let dialog = Dialog::new("Import workspace file", Body::Text("Checking the workspace folders…".into()));
+        let dialog = Dialog::new(tr!("prefs-import-workspace-file"), Body::Text(tr!("prefs-checking-the-workspace-folders").into()));
         let token = dialog.token;
         self.show_dialog(dialog);
         self.spawn(move || {
@@ -243,7 +243,7 @@ impl App {
                 if app.dialog.as_ref().is_some_and(|dialog| dialog.token == token) {
                     match result {
                         Ok(rows) => app.review_editor_workspace(&file, rows),
-                        Err(error) => app.show_dialog(Dialog::new("Import workspace file", Body::Info(error)).cancel_label("Close")),
+                        Err(error) => app.show_dialog(Dialog::new(tr!("prefs-import-workspace-file"), Body::Info(error)).cancel_label(tr!("prefs-close"))),
                     }
                 }
             }))
@@ -254,7 +254,7 @@ impl App {
         use gitcraft_core::workspace_import::WorkspaceFolderStatus;
         use super::dialogs::{Body, Dialog};
         use super::widgets::Kind;
-        let name = std::path::Path::new(file).file_stem().and_then(|name| name.to_str()).unwrap_or("Imported workspace");
+        let name = std::path::Path::new(file).file_stem().and_then(|name| name.to_str()).unwrap_or(tr!("prefs-imported-workspace"));
         let selected: Vec<bool> = rows.iter().map(|row| matches!(row.status, WorkspaceFolderStatus::Repository(_))).collect();
         let state = std::rc::Rc::new(std::cell::RefCell::new((name.to_owned(), selected)));
         let check = state.clone();
@@ -266,22 +266,22 @@ impl App {
             let c = super::theme::p();
             let mut data = draw.borrow_mut();
             ui.add(egui::Label::new(&path).wrap().selectable(true));
-            ui.label("Workspace name");
+            ui.label(tr!("prefs-workspace-name"));
             let width = ui.available_width().min(390.0);
-            widgets::field(ui, &mut data.0, "Workspace name", width, 28.0, 12.5);
-            ui.label(egui::RichText::new(format!("{} of {} folders selected", data.1.iter().filter(|pick| **pick).count(), entries.len())).size(12.0).color(c.fg3));
+            widgets::field(ui, &mut data.0, tr!("prefs-workspace-name"), width, 28.0, 12.5);
+            ui.label(egui::RichText::new(tr!("prefs-of-folders-selected", count = data.1.iter().filter(|pick| **pick).count(), total = entries.len())).size(12.0).color(c.fg3));
             ui.separator();
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 if entries.is_empty() {
-                    ui.label("This workspace has no folders.");
+                    ui.label(tr!("prefs-this-workspace-has-no-folders"));
                 }
                 for (index, entry) in entries.iter().enumerate() {
                     let (status, color) = match entry.status {
                         WorkspaceFolderStatus::Repository(_) => ("", c.fg2),
-                        WorkspaceFolderStatus::Duplicate => ("Duplicate repository", c.fg3),
-                        WorkspaceFolderStatus::Missing => ("Folder is missing", super::theme::WARN),
-                        WorkspaceFolderStatus::NotRepository => ("No Git repository", c.fg3),
-                        WorkspaceFolderStatus::NonLocal => ("Local folder required", c.fg3),
+                        WorkspaceFolderStatus::Duplicate => (tr!("prefs-duplicate-repository"), c.fg3),
+                        WorkspaceFolderStatus::Missing => (tr!("prefs-folder-is-missing"), super::theme::WARN),
+                        WorkspaceFolderStatus::NotRepository => (tr!("prefs-no-git-repository"), c.fg3),
+                        WorkspaceFolderStatus::NonLocal => (tr!("prefs-local-folder-required"), c.fg3),
                     };
                     let label = entry.name.as_deref().filter(|name| !name.is_empty()).unwrap_or_else(|| {
                         std::path::Path::new(&entry.path).file_name().and_then(|name| name.to_str()).unwrap_or(&entry.path)
@@ -301,7 +301,7 @@ impl App {
                             && let Some(root) = root.to_str()
                             && !super::same_folder(root, &entry.path)
                         {
-                            ui.label(egui::RichText::new(format!("Repository root · {}", crate::plain_path(root))).size(11.5).color(c.fg3));
+                            ui.label(egui::RichText::new(tr!("prefs-repository-root", root = crate::plain_path(root))).size(11.5).color(c.fg3));
                         }
                         ui.separator();
                     });
@@ -309,12 +309,12 @@ impl App {
             });
             false
         }));
-        self.show_dialog(Dialog::new("Review workspace import", body).width(720.0).resizable_height(420.0)
+        self.show_dialog(Dialog::new(tr!("prefs-review-workspace-import"), body).width(720.0).resizable_height(420.0)
             .checked(move |_| {
                 let data = check.borrow();
                 (data.0.trim().is_empty() || !data.1.iter().any(|pick| *pick)).then(String::new)
             })
-            .choice("Import Workspace", Kind::Primary, move |app, _| {
+            .choice(tr!("prefs-import-workspace"), Kind::Primary, move |app, _| {
                 let data = state.borrow();
                 let repos = rows.iter().zip(&data.1).filter_map(|(row, chosen)| {
                     if let WorkspaceFolderStatus::Repository(path) = &row.status && *chosen {
@@ -333,11 +333,11 @@ impl App {
         use super::dialogs::{Dialog, Field, FieldKind};
         let name = format!("gitcraft_{}", chrono::Local::now().timestamp());
         let fields = vec![
-            Field::new("name", "Key filename", FieldKind::Text),
-            Field::new("passphrase", "Passphrase (optional)", FieldKind::Password),
-            Field::new("agent", "Add to the local SSH agent", FieldKind::Check),
+            Field::new("name", tr!("prefs-key-filename"), FieldKind::Text),
+            Field::new("passphrase", tr!("prefs-passphrase-optional"), FieldKind::Password),
+            Field::new("agent", tr!("prefs-add-to-the-local-ssh-agent"), FieldKind::Check),
         ];
-        let d = Dialog::form("Generate SSH key", fields, "Generate", move |app, v| {
+        let d = Dialog::form(tr!("prefs-generate-ssh-key"), fields, tr!("prefs-generate"), move |app, v| {
             let (name, pass, agent) = (v.text("name"), v.text("passphrase"), v.flag("agent"));
             let email = email.clone();
             app.spawn(move || {
@@ -350,7 +350,7 @@ impl App {
                         app.ctx.copy_text(key.public_key);
                         match key.agent_error {
                             Some(e) => app.toast(false, e),
-                            None => app.toast(true, "SSH key created and its public key copied"),
+                            None => app.toast(true, tr!("prefs-ssh-key-created-and-its-public")),
                         }
                         app.prefs_data.account = None;
                     }
@@ -367,7 +367,7 @@ impl App {
     pub(crate) fn open_in_new_window(&mut self) {
         match self.active_tab().and_then(|t| t.path().map(str::to_owned)) {
             Some(path) => self.repository_window(&path),
-            None => self.pick_folder("Choose a repository to open in a new window", super::dialogs::Pick::NewWindow),
+            None => self.pick_folder(tr!("prefs-choose-a-repository-to-open-in"), super::dialogs::Pick::NewWindow),
         }
     }
 
@@ -379,9 +379,9 @@ impl App {
         let path = path.to_owned();
         self.spawn(move || {
             let r = (|| {
-                let root = gitcraft_core::git::repo_root(std::path::Path::new(&path)).ok_or("Choose the folder of an existing Git repository.")?;
+                let root = gitcraft_core::git::repo_root(std::path::Path::new(&path)).ok_or(tr!("prefs-choose-the-folder-of-an-existing"))?;
                 let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-                std::process::Command::new(exe).arg("--new-window").arg("--").arg(&root).spawn().map_err(|e| format!("Could not open a new window: {e}"))?;
+                std::process::Command::new(exe).arg("--new-window").arg("--").arg(&root).spawn().map_err(|e| tr!("prefs-could-not-open-a-new-window", error = e))?;
                 Ok::<_, String>(())
             })();
             super::Msg::Apply(Box::new(move |app: &mut App| {
@@ -400,9 +400,9 @@ impl App {
             super::Msg::Apply(Box::new(move |app: &mut App| {
                 app.hosting_changed();
                 if failed > 0 {
-                    app.toast(false, format!("Could not remove credentials for {failed} integration(s). Try again."));
+                    app.toast(false, tr!("prefs-could-not-remove-credentials-for-integration", count = failed));
                 } else {
-                    app.toast(true, "Signed out of every integration");
+                    app.toast(true, tr!("prefs-signed-out-of-every-integration"));
                 }
             }))
         });
@@ -450,9 +450,9 @@ impl App {
         let filter_id = egui::Id::NULL.with("notice_filter");
         let mut filter: NoticeFilter = ui.data(|d| d.get_temp(filter_id)).unwrap_or_default();
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("Notifications").font(super::fonts::semibold(13.0)).color(c.fg));
+            ui.label(egui::RichText::new(tr!("prefs-notifications")).font(super::fonts::semibold(13.0)).color(c.fg));
             ui.add_space(8.0);
-            let pick = ui.add(egui::Button::new(egui::RichText::new(format!("{} ▾", filter.label())).size(12.5).color(c.white(0.8))).fill(egui::Color32::TRANSPARENT).stroke(egui::Stroke::new(1.0, c.white(0.15))).min_size(egui::vec2(0.0, 22.0))).tip("Filter notifications");
+            let pick = ui.add(egui::Button::new(egui::RichText::new(format!("{} ▾", filter.label())).size(12.5).color(c.white(0.8))).fill(egui::Color32::TRANSPARENT).stroke(egui::Stroke::new(1.0, c.white(0.15))).min_size(egui::vec2(0.0, 22.0))).tip(tr!("prefs-filter-notifications"));
             let drop = egui::Popup::menu(&pick).show(|ui| {
                 for choice in [NoticeFilter::All, NoticeFilter::Read, NoticeFilter::Unread] {
                     if ui.selectable_label(choice == filter, choice.label()).clicked() {
@@ -462,20 +462,20 @@ impl App {
             });
             drops.extend(drop.map(|d| d.response.rect));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let more = ui.add(egui::Button::new(egui::RichText::new("⋮").size(15.0).color(c.white(0.7))).frame_when_inactive(false).min_size(egui::vec2(22.0, 22.0))).tip("Notification options");
+                let more = ui.add(egui::Button::new(egui::RichText::new("⋮").size(15.0).color(c.white(0.7))).frame_when_inactive(false).min_size(egui::vec2(22.0, 22.0))).tip(tr!("prefs-notification-options"));
                 let drop = egui::Popup::menu(&more).align(egui::RectAlign::BOTTOM_END).show(|ui| {
                     let settings = &self.settings;
                     let enabled = |category: NoticeCategory| category.preference().is_none_or(|key| settings.flag(key, true));
                     let visible = || self.notices.iter().filter(|notice| filter.includes(notice, enabled));
                     let any_unread = visible().any(|notice| !notice.read);
                     let any_read = visible().any(|notice| notice.read);
-                    if ui.add_enabled(any_unread, egui::Button::new("Mark all as read")).clicked() {
+                    if ui.add_enabled(any_unread, egui::Button::new(tr!("prefs-mark-all-as-read"))).clicked() {
                         filter.mark_all(&mut self.notices, true, enabled);
                     }
-                    if ui.add_enabled(any_read, egui::Button::new("Mark all as unread")).clicked() {
+                    if ui.add_enabled(any_read, egui::Button::new(tr!("prefs-mark-all-as-unread"))).clicked() {
                         filter.mark_all(&mut self.notices, false, enabled);
                     }
-                    if ui.button("Notification Settings").clicked() {
+                    if ui.button(tr!("prefs-notification-settings")).clicked() {
                         self.open_prefs(Some("notifications"));
                         *close = true;
                     }
@@ -492,9 +492,9 @@ impl App {
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(egui::vec2(14.0, 16.0), egui::Sense::hover());
                 icons::paint(ui, r, Icon::TriangleAlert, 14.0, WARN);
-                ui.label(egui::RichText::new(if ready { "Restart and Install Update" } else { "Downloading Update..." }).size(12.5).color(c.white(1.0)));
+                ui.label(egui::RichText::new(if ready { tr!("prefs-restart-and-install-update") } else { tr!("prefs-downloading-update") }).size(12.5).color(c.white(1.0)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let label = if ready { "Restart" } else { "Update now" };
+                    let label = if ready { tr!("prefs-restart") } else { tr!("prefs-update-now") };
                     let link = ui.add_enabled(ready, egui::Label::new(egui::RichText::new(label).size(12.5).color(c.link).underline()).sense(egui::Sense::click()));
                     if link.clicked() {
                         let ctx = ui.ctx().clone();
@@ -523,7 +523,7 @@ impl App {
             for i in shown {
                 let n = &mut self.notices[i];
                 if let Some((path, name)) = &n.repository {
-                    let label = format!("{} in {name}", n.action.unwrap_or("Git operation"));
+                    let label = tr!("app-action-in-repository", action = n.action.unwrap_or(tr!("prefs-git-operation")), repository = name);
                     if widgets::link(ui, &label, 12.5).on_hover_text(path).clicked() {
                         n.read = true;
                         open_repo = Some(path.clone());
@@ -540,9 +540,9 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new(widgets::format_date(n.at, "MM/DD/YYYY h:mm A")).size(11.0).color(c.fg3));
                     let label = match n.category {
-                        NoticeCategory::Git => Some("Activity Log"),
-                        NoticeCategory::Hosting => Some("Launchpad"),
-                        NoticeCategory::Updates => Some("Check for Updates"),
+                        NoticeCategory::Git => Some(tr!("prefs-activity-log")),
+                        NoticeCategory::Hosting => Some(tr!("prefs-launchpad")),
+                        NoticeCategory::Updates => Some(tr!("prefs-check-for-updates")),
                         NoticeCategory::Other => None,
                     };
                     if let Some(label) = label && widgets::link(ui, label, 11.0).clicked() {
@@ -550,10 +550,10 @@ impl App {
                         follow = Some(n.category);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if notice_button(ui, Icon::Trash2, "Remove notification").clicked() {
+                        if notice_button(ui, Icon::Trash2, tr!("prefs-remove-notification")).clicked() {
                             remove = Some(i);
                         }
-                        let (icon, label) = if n.read { (Icon::Undo2, "Mark as unread") } else { (Icon::Check, "Mark as read") };
+                        let (icon, label) = if n.read { (Icon::Undo2, tr!("prefs-mark-as-unread")) } else { (Icon::Check, tr!("prefs-mark-as-read")) };
                         if notice_button(ui, icon, label).clicked() {
                             n.read = !n.read;
                         }

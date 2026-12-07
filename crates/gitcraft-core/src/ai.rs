@@ -78,7 +78,7 @@ pub(crate) fn provider_label(p: &str) -> &'static str {
     match p {
         "openai" => "OpenAI", "google" => "Google", "ollama" => "Ollama",
         "codex" => "ChatGPT via Codex", "claude_code" => "Claude Code", "copilot" => "GitHub Copilot",
-        "custom" => "your compatible AI server", _ => "Anthropic",
+        "custom" => tr!("core-ai-your-compatible-ai-server"), _ => "Anthropic",
     }
 }
 
@@ -90,13 +90,13 @@ pub(crate) fn api_url(c: &AiConfig) -> Result<String, String> {
         "google" => "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         "ollama" => "http://localhost:11434/v1/chat/completions",
         "custom" => "",
-        _ => return Err("Choose a supported provider in Preferences > AI.".into()),
+        _ => return Err(tr!("core-ai-choose-a-supported-provider-in-preferences").into()),
     };
     let endpoint = if c.endpoint.trim().is_empty() { default } else { c.endpoint.trim() };
-    if endpoint.is_empty() { return Err("Set the API endpoint URL in Preferences > AI.".into()); }
-    let mut url = url::Url::parse(endpoint).map_err(|_| "Enter a complete http:// or https:// endpoint in Preferences > AI.")?;
+    if endpoint.is_empty() { return Err(tr!("core-ai-set-the-api-endpoint-url-in").into()); }
+    let mut url = url::Url::parse(endpoint).map_err(|_| tr!("core-ai-enter-a-complete-http-or-https"))?;
     if !["http", "https"].contains(&url.scheme()) || url.host_str().is_none() || !url.username().is_empty() || url.password().is_some() || url.fragment().is_some() {
-        return Err("Use an HTTP or HTTPS endpoint without login details or a #fragment. Save the API key separately.".into());
+        return Err(tr!("core-ai-use-an-http-or-https-endpoint").into());
     }
     let path = url.path().trim_end_matches('/');
     let path = if c.provider == "anthropic" {
@@ -125,7 +125,7 @@ fn selected_model(c: &AiConfig, feature: &str) -> Result<String, String> {
     match model_override(c, feature) {
         Some(m) => Ok(m.to_string()),
         None if c.provider == "anthropic" => Ok(MODEL.into()),
-        None => Err("Set a Default Model in Preferences > AI, or a model override for this feature.".into()),
+        None => Err(tr!("core-ai-set-a-default-model-in-preferences").into()),
     }
 }
 
@@ -144,24 +144,24 @@ pub fn configured() -> bool {
 fn validate_answer(v: &Value, schema: &Value) -> Result<(), String> {
     match schema["type"].as_str() {
         Some("object") => {
-            let obj = v.as_object().ok_or("Expected a JSON object")?;
+            let obj = v.as_object().ok_or(tr!("core-ai-expected-a-json-object"))?;
             if let Some(required) = schema["required"].as_array() {
                 for name in required.iter().filter_map(Value::as_str) {
-                    if !obj.contains_key(name) { return Err(format!("Missing field '{name}'")); }
+                    if !obj.contains_key(name) { return Err(tr!("core-ai-missing-field", name = name)); }
                 }
             }
             if let Some(props) = schema["properties"].as_object() {
                 for (name, value) in obj {
                     if let Some(field) = props.get(name) { validate_answer(value, field).map_err(|e| format!("{name}: {e}"))?; }
-                    else if schema["additionalProperties"] == false { return Err(format!("Unexpected field '{name}'")); }
+                    else if schema["additionalProperties"] == false { return Err(tr!("core-ai-unexpected-field", name = name)); }
                 }
             }
         }
         Some("array") => {
-            for item in v.as_array().ok_or("Expected an array")? { validate_answer(item, &schema["items"])?; }
+            for item in v.as_array().ok_or(tr!("core-ai-expected-an-array"))? { validate_answer(item, &schema["items"])?; }
         }
-        Some("string") if !v.is_string() => return Err("Expected text".into()),
-        Some("boolean") if !v.is_boolean() => return Err("Expected true or false".into()),
+        Some("string") if !v.is_string() => return Err(tr!("core-ai-expected-text").into()),
+        Some("boolean") if !v.is_boolean() => return Err(tr!("core-ai-expected-true-or-false").into()),
         _ => {}
     }
     Ok(())
@@ -178,8 +178,8 @@ fn parse_answer(text: &str, schema: &Value, provider: &str) -> Result<Value, Str
             text = body.trim_end().trim_end_matches(char::from(96)).trim_end_matches('~').trim();
         }
     }
-    let v: Value = serde_json::from_str(text).map_err(|_| format!("{} returned an invalid JSON answer. Try another model or response mode in Preferences > AI.", provider_label(provider)))?;
-    validate_answer(&v, schema).map_err(|e| format!("{} returned an incomplete answer ({e}). Try another model.", provider_label(provider)))?;
+    let v: Value = serde_json::from_str(text).map_err(|_| tr!("core-ai-returned-an-invalid-json-answer-try", name = provider_label(provider)))?;
+    validate_answer(&v, schema).map_err(|e| tr!("core-ai-returned-an-incomplete-answer-try-another", name = provider_label(provider), error = e))?;
     Ok(v)
 }
 
@@ -204,7 +204,7 @@ fn system_with_instructions(c: &AiConfig, feature: &str, system: &str) -> String
 fn ask(feature: &str, system: &str, prompt: String, effort: &str, schema: Value) -> Result<Value, String> {
     crate::read_jobs::check()?;
     let c = config();
-    if !c.enabled { return Err("AI features are turned off (Preferences > AI).".into()); }
+    if !c.enabled { return Err(tr!("core-ai-ai-features-are-turned-off-preferences").into()); }
     let system = system_with_instructions(&c, feature, system);
     let prompt = crate::ai_context::redact(&prompt);
     if let Some(agent) = ai_cli::Agent::from_provider(&c.provider) {
@@ -215,7 +215,7 @@ fn ask(feature: &str, system: &str, prompt: String, effort: &str, schema: Value)
     let url = api_url(&c)?;
     let key = secret_get(key_name(&c.provider)).filter(|k| !k.trim().is_empty());
     if key.is_none() && !matches!(c.provider.as_str(), "ollama" | "custom") {
-        return Err(format!("Add your {} API key in Preferences > AI.", provider_label(&c.provider)));
+        return Err(tr!("core-ai-add-your-api-key-in-preferences", name = provider_label(&c.provider)));
     }
     if c.provider != "anthropic" {
         return ask_openai_style(&c, &url, &model, key.as_deref(), &system, &prompt, &schema);
@@ -234,8 +234,8 @@ fn ask(feature: &str, system: &str, prompt: String, effort: &str, schema: Value)
     let (status, value) = ai_response(request, &c.provider)?;
     let v = checked_response(status, value, &c.provider, key.as_deref())?;
     match v["stop_reason"].as_str() {
-        Some("refusal") => return Err("The model declined this request.".into()),
-        Some("max_tokens") => return Err("The answer was cut off. Try with fewer changes.".into()),
+        Some("refusal") => return Err(tr!("core-ai-the-model-declined-this-request").into()),
+        Some("max_tokens") => return Err(tr!("core-ai-the-answer-was-cut-off-try").into()),
         _ => {}
     }
     let text: String = v["content"].as_array().into_iter().flatten()
@@ -245,7 +245,7 @@ fn ask(feature: &str, system: &str, prompt: String, effort: &str, schema: Value)
 
 fn error_message(v: &Value) -> &str {
     v["error"]["message"].as_str().or(v["error"].as_str())
-        .or(v[0]["error"]["message"].as_str()).or(v["message"].as_str()).unwrap_or("request failed")
+        .or(v[0]["error"]["message"].as_str()).or(v["message"].as_str()).unwrap_or(tr!("core-ai-request-failed"))
 }
 
 fn ai_response(request: reqwest::RequestBuilder, provider: &str) -> Result<(u16, Value), String> {
@@ -254,19 +254,19 @@ fn ai_response(request: reqwest::RequestBuilder, provider: &str) -> Result<(u16,
         let mut response = request.send().await.map_err(crate::hosting::transport_error)?;
         let status = response.status();
         if status.is_redirection() {
-            return Err(format!("{} redirected the request. Update the endpoint in Preferences > AI.", provider_label(provider)));
+            return Err(tr!("core-ai-redirected-the-request-update-the-endpoint", name = provider_label(provider)));
         }
         let mut body = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(crate::hosting::transport_error)? {
             if body.len() + chunk.len() > 10 * 1024 * 1024 {
-                return Err("The AI response exceeded its 10 MB budget.".into());
+                return Err(tr!("core-ai-the-ai-response-exceeded-its-10").into());
             }
             body.extend_from_slice(&chunk);
         }
         let value = match serde_json::from_slice(&body) {
             Ok(value) => value,
             Err(_) if !status.is_success() => Value::Null,
-            Err(_) => return Err(format!("{} returned an invalid API response.", provider_label(provider))),
+            Err(_) => return Err(tr!("core-ai-returned-an-invalid-api-response", name = provider_label(provider))),
         };
         Ok((status.as_u16(), value))
     }, context, std::time::Duration::from_secs(300)))
@@ -276,13 +276,13 @@ fn checked_response(status: u16, value: Value, provider: &str, key: Option<&str>
     let label = provider_label(provider);
     match status {
         200..=299 => Ok(value),
-        413 => Err(format!("{label} rejected the size of the request.")),
-        401 | 403 => Err(format!("{label} rejected access. Check the API key and endpoint in Preferences > AI.")),
-        429 => Err(format!("{label} is busy or its rate limit was reached. Try again shortly.")),
+        413 => Err(tr!("core-ai-rejected-the-size-of-the-request", name = label)),
+        401 | 403 => Err(tr!("core-ai-rejected-access-check-the-api-key", name = label)),
+        429 => Err(tr!("core-ai-is-busy-or-its-rate-limit", name = label)),
         _ => {
             let message = error_message(&value);
             let message = key.filter(|key| !key.is_empty()).map_or_else(|| message.to_owned(), |key| message.replace(key, "[redacted]"));
-            Err(format!("{label} error {status}: {}", message.chars().take(300).collect::<String>()))
+            Err(tr!("core-ai-provider-error", provider = label, status = status, message = message.chars().take(300).collect::<String>()))
         }
     }
 }
@@ -301,7 +301,7 @@ fn ask_openai_style(c: &AiConfig, url: &str, model: &str, key: Option<&str>, sys
         "json_schema" => &["json_schema"],
         "json_object" => &["json_object"],
         "text" => &["text"],
-        _ => return Err("Choose a response mode in Preferences > AI.".into()),
+        _ => return Err(tr!("core-ai-choose-a-response-mode-in-preferences").into()),
     };
     let system = format!("{system}\n\nReturn only one JSON object matching this schema. Do not include Markdown or commentary:\n{schema}");
     for (index, mode) in modes.iter().enumerate() {
@@ -321,22 +321,22 @@ fn ask_openai_style(c: &AiConfig, url: &str, model: &str, key: Option<&str>, sys
         if index + 1 < modes.len() && unsupported_format(status, &value) { continue; }
         let v = checked_response(status, value, &c.provider, key)?;
         let choice = &v["choices"][0];
-        if choice["finish_reason"] == "length" { return Err("The answer was cut off. Try with fewer changes or increase your server's output limit.".into()); }
+        if choice["finish_reason"] == "length" { return Err(tr!("core-ai-the-answer-was-cut-off-try-2").into()); }
         if choice["finish_reason"] == "content_filter" || choice["message"]["refusal"].as_str().is_some_and(|s| !s.is_empty()) {
-            return Err("The model declined this request.".into());
+            return Err(tr!("core-ai-the-model-declined-this-request").into());
         }
         let content = &choice["message"]["content"];
         let text = content.as_str().map(str::to_string).unwrap_or_else(|| content.as_array().into_iter().flatten().filter_map(|p| p["text"].as_str()).collect());
         return parse_answer(&text, schema, &c.provider);
     }
-    Err("The server could not produce a supported response. Choose a response mode in Preferences > AI.".into())
+    Err(tr!("core-ai-the-server-could-not-produce-a").into())
 }
 
 pub fn test_connection() -> Result<String, String> {
     let schema = json!({ "type": "object", "properties": { "ok": { "type": "boolean" } }, "required": ["ok"], "additionalProperties": false });
     let v = ask("test", "Answer with {\"ok\": true}.", "Reply ok.".into(), "low", schema)?;
-    if v["ok"] != true { return Err("The server answered, but did not pass the connection test.".into()); }
-    Ok(format!("Connected to {} — the selected model answered successfully", provider_label(&config().provider)))
+    if v["ok"] != true { return Err(tr!("core-ai-the-server-answered-but-did-not").into()); }
+    Ok(tr!("core-ai-connected-to-the-selected-model-answered", name = provider_label(&config().provider)))
 }
 
 fn staged_or_all(dir: &Path, untracked: &str) -> Result<String, String> {
@@ -354,11 +354,24 @@ at most 72 characters, no trailing period. The description explains the change i
 const COMMIT_DETAIL_BUDGET: usize = 24 * 1024;
 
 pub(crate) fn size_limited(error: &str) -> bool {
+    // GitCraft's own size errors are in the interface language; a provider's are in English.
+    if gitcraft_l10n::mentions!(error, "core-ai-the-answer-was-cut-off-try")
+        || gitcraft_l10n::mentions!(error, "core-ai-the-answer-was-cut-off-try-2")
+        || gitcraft_l10n::mentions!(error, "core-ai-the-ai-process-returned-too-much")
+        || gitcraft_l10n::mentions!(error, "core-ai-rejected-the-size-of-the-request", name)
+    {
+        return true;
+    }
     let error = error.to_ascii_lowercase();
     ["context_length_exceeded", "context length", "context window", "context limit", "input is too long",
         "prompt is too long", "too many tokens", "request too large", "payload too large",
         "rejected the size of the request", "answer was cut off", "returned too much output"]
         .iter().any(|limit| error.contains(limit))
+}
+
+/// Whether an AI error points to Preferences > AI, so the interface can offer to open it.
+pub fn mentions_settings(error: &str) -> bool {
+    gitcraft_l10n::mentions!(error, "core-ai-settings")
 }
 
 struct CommitContext {
@@ -403,7 +416,7 @@ fn commit_context(dir: &Path, sha: Option<&str>, untracked: &str) -> Result<Comm
         large |= append_limited(&mut detail, untracked, COMMIT_DETAIL_BUDGET);
     }
     if detail.trim().is_empty() {
-        return Err("There are no changes to describe.".into());
+        return Err(tr!("core-ai-there-are-no-changes-to-describe").into());
     }
     let mut history = String::from("Recent commit summaries in this repository:\n");
     append_limited(&mut history, &recent, 1200);
@@ -445,14 +458,11 @@ pub fn preview_commit_request(dir: &Path, untracked: &crate::ai_context::Untrack
         detailed_commit_prompt(&context)
     };
     let model = if ai_cli::Agent::from_provider(&config.provider).is_some() {
-        model_override(config, "commit").unwrap_or("Provider default").to_owned()
+        model_override(config, "commit").unwrap_or(tr!("core-ai-provider-default")).to_owned()
     } else {
         selected_model(config, "commit")?
     };
-    Ok(format!(
-        "Provider · {}\nModel · {model}\n\nInstructions\n{}\n\nFirst request\n{}",
-        provider_label(&config.provider), system_with_instructions(config, "commit", COMMIT_SYSTEM), crate::ai_context::redact(&prompt),
-    ))
+    Ok(tr!("core-ai-provider-model-instructions-first-request", name = provider_label(&config.provider), model = model, instructions = system_with_instructions(config, "commit", COMMIT_SYSTEM), prompt = crate::ai_context::redact(&prompt)))
 }
 
 #[derive(Debug)]
@@ -474,7 +484,7 @@ pub fn commit_message(dir: &Path, sha: Option<&str>, untracked: &crate::ai_conte
         let v = ask("commit", COMMIT_SYSTEM, prompt, "low", schema.clone())?;
         let summary = v["summary"].as_str().unwrap_or_default().trim();
         if summary.is_empty() {
-            return Err("The AI returned an empty commit summary. Try again or choose a different model in Preferences > AI.".into());
+            return Err(tr!("core-ai-the-ai-returned-an-empty-commit").into());
         }
         Ok(GeneratedCommitMessage {
             summary: summary.to_owned(),
@@ -516,7 +526,7 @@ pub fn commit_message(dir: &Path, sha: Option<&str>, untracked: &crate::ai_conte
 pub fn stash_message(dir: &Path, untracked: &str) -> Result<String, String> {
     let diff = staged_or_all(dir, untracked)?;
     if diff.trim().is_empty() {
-        return Err("There are no changes to stash.".into());
+        return Err(tr!("core-ai-there-are-no-changes-to-stash").into());
     }
     let schema = json!({ "type": "object", "properties": { "title": { "type": "string" } }, "required": ["title"], "additionalProperties": false });
     let v = ask(
@@ -554,7 +564,7 @@ pub fn explain_working(dir: &Path) -> Result<String, String> {
     let has_head = git::run(dir, &["rev-parse", "--verify", "-q", "HEAD"]).ok;
     let diff = if has_head { crate::ai_context::diff(dir, &["diff", "HEAD"])? } else { crate::ai_context::diff(dir, &["diff", "--cached"])? };
     if diff.trim().is_empty() {
-        return Err("There are no changes to tracked files to explain.".into());
+        return Err(tr!("core-ai-there-are-no-changes-to-tracked").into());
     }
     explain(format!("Explain these uncommitted changes in the working folder (not yet committed):\n{diff}"))
 }
@@ -564,7 +574,7 @@ pub fn explain_branch(dir: &Path, branch: &str, base: &str) -> Result<String, St
     let log = git::run(dir, &["log", "--format=- %s", &format!("{base}..{branch}")]).stdout;
     let diff = crate::ai_context::diff(dir, &["diff", &format!("{base}...{branch}")])?;
     if log.trim().is_empty() && diff.trim().is_empty() {
-        return Err(format!("{branch} has no changes compared with {base}."));
+        return Err(tr!("core-ai-has-no-changes-compared-with", branch = branch, base = base));
     }
     explain(format!("Explain what branch '{branch}' changes compared with '{base}'.\nCommits:\n{log}\nCombined diff:\n{diff}"))
 }
@@ -583,7 +593,7 @@ pub fn compose(dir: &Path, untracked: crate::ai_context::Untracked) -> Result<Ve
     files.sort();
     files.dedup();
     if files.is_empty() {
-        return Err("There are no changes to compose into commits.".into());
+        return Err(tr!("core-ai-there-are-no-changes-to-compose").into());
     }
     let has_head = git::run(dir, &["rev-parse", "--verify", "HEAD"]).ok;
     let mut diff = crate::ai_context::diff(dir, if has_head { &["diff", "HEAD"] } else { &["diff", "--cached"] })?;
@@ -602,7 +612,7 @@ pub fn compose_tree(dir: &Path, base: &str, original: &str) -> Result<Vec<Compos
     let (private, shared): (Vec<_>, Vec<_>) = recompose_paths(dir, base, original)?
         .into_iter().partition(|file| crate::ai_context::sensitive_path(file));
     if private.is_empty() && shared.is_empty() {
-        return Err("There are no tree changes to recompose into commits.".into());
+        return Err(tr!("core-ai-there-are-no-tree-changes-to").into());
     }
     let mut commits = if shared.is_empty() {
         Vec::new()
@@ -667,7 +677,7 @@ pub fn pull_request_text(dir: &Path, source: &str, target: &str) -> Result<(Stri
     let log = git::run(dir, &["log", "--format=- %s%n%b", &format!("{target}..{source}")]).stdout;
     let diff = crate::ai_context::diff(dir, &["diff", &base])?;
     if log.trim().is_empty() && diff.trim().is_empty() {
-        return Err(format!("{source} has no changes compared with {target}."));
+        return Err(tr!("core-ai-has-no-changes-compared-with-2", source = source, target = target));
     }
     let prompt = format!("Write a pull request for merging '{source}' into '{target}'.\nCommits:\n{log}\nCombined diff:\n{diff}");
     let schema = json!({ "type": "object", "properties": { "title": { "type": "string" }, "description": { "type": "string" } }, "required": ["title", "description"], "additionalProperties": false });
@@ -718,6 +728,23 @@ pub fn resolve_conflict(base: &str, ours: &str, theirs: &str, file: &str) -> Res
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn own_errors_are_recognized_in_any_interface_language() {
+        let before = gitcraft_l10n::language();
+        for language in [gitcraft_l10n::Language::English, gitcraft_l10n::Language::Pseudo] {
+            gitcraft_l10n::set_language(language);
+            let rejected = tr!("core-ai-rejected-the-size-of-the-request", name = provider_label("openai"));
+            assert!(size_limited(&rejected), "{language:?}: {rejected}");
+            assert!(size_limited(&format!("Codex: {}", tr!("core-ai-the-ai-process-returned-too-much"))));
+            assert!(!size_limited(tr!("core-ai-the-model-declined-this-request")));
+            let key = tr!("core-ai-add-your-api-key-in-preferences", name = provider_label("google"));
+            assert!(mentions_settings(&key), "{language:?}: {key}");
+            assert!(!mentions_settings(tr!("core-ai-there-are-no-changes-to-describe")));
+        }
+        gitcraft_l10n::set_language(before);
+        assert!(size_limited("This model's maximum context length is 8192 tokens"));
+    }
 
     #[test]
     fn dependency_context_uses_staged_or_saved_evidence_without_worktree_leaks() {

@@ -165,7 +165,7 @@ pub fn record(id: &str, name: &str, repos: &[WorkspaceRepo]) -> Value {
 const FILE_LIMIT: usize = 1024 * 1024;
 
 pub fn export_text(workspace: &Value) -> Result<String, String> {
-    let name = workspace["name"].as_str().unwrap_or("Workspace");
+    let name = workspace["name"].as_str().unwrap_or(tr!("core-system-workspace"));
     let mut entries = repos(workspace);
     for repo in &mut entries {
         let Ok(mut url) = url::Url::parse(&repo.remote) else { continue };
@@ -185,9 +185,9 @@ pub fn export_text(workspace: &Value) -> Result<String, String> {
         "version": 1,
         "name": name,
         "repos": repos,
-    })).map_err(|error| format!("Could not write the workspace: {error}"))?;
+    })).map_err(|error| tr!("core-system-could-not-write-the-workspace", error = error))?;
     if text.len() > FILE_LIMIT {
-        return Err("The workspace file is larger than 1 MiB.".into());
+        return Err(tr!("core-system-the-workspace-file-is-larger-than").into());
     }
     Ok(text)
 }
@@ -195,20 +195,20 @@ pub fn export_text(workspace: &Value) -> Result<String, String> {
 pub fn read_file(file: &Path) -> Result<(String, Vec<WorkspaceRepo>), String> {
     let mut bytes = Vec::new();
     std::fs::File::open(file).and_then(|source| source.take(FILE_LIMIT as u64 + 1).read_to_end(&mut bytes))
-        .map_err(|error| format!("Could not read the workspace: {error}"))?;
+        .map_err(|error| tr!("core-system-could-not-read-the-workspace", error = error))?;
     if bytes.len() > FILE_LIMIT {
-        return Err("The workspace file is larger than 1 MiB.".into());
+        return Err(tr!("core-system-the-workspace-file-is-larger-than").into());
     }
-    let value: Value = serde_json::from_slice(&bytes).map_err(|error| format!("Could not read the workspace: {error}"))?;
+    let value: Value = serde_json::from_slice(&bytes).map_err(|error| tr!("core-system-could-not-read-the-workspace", error = error))?;
     if !value["repos"].is_array()
         || value.get("format").is_some_and(|format| format.as_str() != Some("gitcraft-workspace"))
     {
-        return Err("This is not a GitCraft workspace file.".into());
+        return Err(tr!("core-system-this-is-not-a-gitcraft-workspace").into());
     }
     let repos = repos(&value);
     let name = value["name"].as_str().map(str::trim).filter(|name| !name.is_empty()).map(str::to_owned)
         .or_else(|| file.file_stem().map(|stem| stem.to_string_lossy().into_owned()))
-        .unwrap_or_else(|| "Imported workspace".into());
+        .unwrap_or_else(|| tr!("core-system-imported-workspace").into());
     Ok((name, repos))
 }
 

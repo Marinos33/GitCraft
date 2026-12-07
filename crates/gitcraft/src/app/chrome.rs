@@ -41,7 +41,7 @@ impl App {
                     let hint = if working { None } else { self.integration_hint() };
                     if let Some((hint, launchpad)) = &hint {
                         let launchpad = *launchpad;
-                        let resp = ui.add(egui::Label::new(RichText::new(hint.as_str()).size(13.0).color(c.white(0.9))).truncate().sense(Sense::click())).tip(if launchpad { "Open the Launchpad" } else { "Connect GitHub, GitLab, Bitbucket and more" });
+                        let resp = ui.add(egui::Label::new(RichText::new(hint.as_str()).size(13.0).color(c.white(0.9))).truncate().sense(Sense::click())).tip(if launchpad { tr!("app-open-the-launchpad") } else { tr!("app-connect-github-gitlab-bitbucket-and-more") });
                         if resp.hovered() {
                             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                         }
@@ -53,7 +53,7 @@ impl App {
                             }
                         }
                     }
-                    let text = self.job.as_ref().map(|j| j.text.clone()).filter(|t| !t.is_empty()).or_else(|| self.busy.clone()).or_else(|| (!self.ai_reads.is_empty()).then(|| "Waiting for AI…".to_owned())).or_else(|| self.ai_label.clone()).unwrap_or_else(|| "Ready".into());
+                    let text = self.job.as_ref().map(|j| j.text.clone()).filter(|t| !t.is_empty()).or_else(|| self.busy.clone()).or_else(|| (!self.ai_reads.is_empty()).then(|| tr!("app-waiting-for-ai").to_owned())).or_else(|| self.ai_label.clone()).unwrap_or_else(|| tr!("app-ready").into());
                     if hint.is_none() {
                         ui.add(egui::Label::new(RichText::new(text).size(13.0).color(c.white(0.9))).truncate());
                     }
@@ -65,13 +65,13 @@ impl App {
                     }
                     if !self.ai_reads.is_empty() {
                         ui.add_space(8.0);
-                        if ui.add(egui::Label::new(RichText::new("Stop AI").size(12.0).color(super::widgets::REMOVED)).sense(Sense::click())).clicked() {
+                        if ui.add(egui::Label::new(RichText::new(tr!("app-stop-ai")).size(12.0).color(super::widgets::REMOVED)).sense(Sense::click())).clicked() {
                             self.stop_ai();
                         }
                     }
                     if let Some(job) = self.job.clone() {
                         ui.add_space(8.0);
-                        let resp = ui.add(egui::Label::new(RichText::new("Cancel").size(12.0).color(super::widgets::REMOVED)).sense(Sense::click())).tip("Stop this job");
+                        let resp = ui.add(egui::Label::new(RichText::new(tr!("app-cancel")).size(12.0).color(super::widgets::REMOVED)).sense(Sense::click())).tip(tr!("app-stop-this-job"));
                         if resp.clicked() {
                             self.engine.jobs.cancel(&job.id);
                         }
@@ -85,7 +85,7 @@ impl App {
                         ui.painter().rect_stroke(rect, CornerRadius::same(3), Stroke::new(1.0, c.white(0.25)), StrokeKind::Inside);
                         ui.painter().galley(rect.center() - galley.size() / 2.0, galley, c.white(0.9));
                         ui.add_space(8.0);
-                        let support = ui.add(egui::Label::new(RichText::new("Support").color(c.link)).sense(Sense::click())).tip("Report a problem or ask for help");
+                        let support = ui.add(egui::Label::new(RichText::new(tr!("app-support")).color(c.link)).sense(Sense::click())).tip(tr!("app-report-a-problem-or-ask-for"));
                         if support.hovered() {
                             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                         }
@@ -95,7 +95,7 @@ impl App {
                         ui.add_space(12.0);
                         let zoom = format!("{}%", (self.settings.zoom() * 100.0).round());
                         // The zoom level opens a list of presets.
-                        let zr = status_button(ui, Icon::ZoomIn, Some(&zoom), "Zoom");
+                        let zr = status_button(ui, Icon::ZoomIn, Some(&zoom), tr!("app-zoom"));
                         let now = self.settings.zoom();
                         let mut pick = None;
                         egui::Popup::menu(&zr).show(|ui| {
@@ -108,29 +108,29 @@ impl App {
                                 }
                             }
                             ui.separator();
-                            if ui.button("Reset zoom").clicked() {
+                            if ui.button(tr!("app-reset-zoom")).clicked() {
                                 pick = Some(1.0);
                             }
                         });
                         if let Some(z) = pick {
                             self.set_zoom(ui.ctx(), z);
                         }
-                        if status_button(ui, Icon::Gift, None, "What's new (release notes)").clicked() {
+                        if status_button(ui, Icon::Gift, None, tr!("app-whats-new-release-notes")).clicked() {
                             self.open_url(RELEASES_URL);
                         }
-                        if status_button(ui, Icon::Map, None, "Feature plan").clicked() {
+                        if status_button(ui, Icon::Map, None, tr!("app-feature-plan")).clicked() {
                             self.plan_dialog();
                         }
-                        if status_button(ui, Icon::Keyboard, None, "Keyboard shortcuts").clicked() {
+                        if status_button(ui, Icon::Keyboard, None, tr!("app-keyboard-shortcuts")).clicked() {
                             self.shortcuts_dialog();
                         }
-                        if status_button(ui, Icon::List, None, "Activity log").clicked() {
+                        if status_button(ui, Icon::List, None, tr!("app-activity-log")).clicked() {
                             self.log_dialog();
                         }
                         match self.update.phase {
                             super::updater::Phase::Ready => {
                                 let version = self.update.update.as_ref().map(|u| u.version.clone()).unwrap_or_default();
-                                let resp = ui.add(egui::Label::new(RichText::new("Update Ready (Restart GitCraft)").font(super::fonts::semibold(12.5)).color(super::theme::GOOD)).sense(Sense::click())).tip(format!("Install GitCraft {version} and restart"));
+                                let resp = ui.add(egui::Label::new(RichText::new(tr!("app-update-ready-restart-gitcraft")).font(super::fonts::semibold(12.5)).color(super::theme::GOOD)).sense(Sense::click())).tip(tr!("app-install-gitcraft-and-restart", version = version));
                                 if resp.hovered() {
                                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                                 }
@@ -141,7 +141,7 @@ impl App {
                                 ui.add_space(12.0);
                             }
                             super::updater::Phase::Downloading => {
-                                let text = self.update.percent().map_or("Downloading update…".to_owned(), |p| format!("Downloading update {p}%"));
+                                let text = self.update.percent().map_or(tr!("app-downloading-update").to_owned(), |p| tr!("app-downloading-update-2", percent = p));
                                 ui.label(RichText::new(text).size(12.0).color(c.fg2));
                                 ui.add_space(12.0);
                                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
@@ -206,18 +206,17 @@ impl App {
 
     fn repositories(&mut self, ui: &mut Ui) {
         let c = p();
-        let locale = self.locale();
-        ui.label(RichText::new(locale.text("Repositories")).size(15.0).color(c.white(0.9)));
+        ui.label(RichText::new(tr!("app-repositories")).size(15.0).color(c.white(0.9)));
         ui.add_space(8.0);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
-            if big_button(ui, Icon::FolderOpen, locale.text("Open")).clicked() {
+            if big_button(ui, Icon::FolderOpen, tr!("app-open")).clicked() {
                 self.open_repo_dialog();
             }
-            if big_button(ui, Icon::CloudDownload, locale.text("Clone")).clicked() {
+            if big_button(ui, Icon::CloudDownload, tr!("app-clone")).clicked() {
                 self.clone_dialog("");
             }
-            if big_button(ui, Icon::SquarePlus, locale.text("Create")).clicked() {
+            if big_button(ui, Icon::SquarePlus, tr!("app-create")).clicked() {
                 self.init_dialog();
             }
         });
@@ -226,7 +225,7 @@ impl App {
         let mut filter: String = ui.data(|d| d.get_temp(filter_id)).unwrap_or_default();
         // Ctrl+Alt+F (or its binding) goes to this field while the Start screen is in front.
         let focus = self.focus_left_filter.replace(false);
-        let search = locale.text("Search repositories");
+        let search = tr!("app-search-repositories");
         let hint = match self.keys_of("ui:filterLeft") {
             Some(keys) => format!("{search} ({})", super::keys::label(&keys)),
             None => search.to_owned(),
@@ -237,16 +236,16 @@ impl App {
         let needle = filter.to_lowercase();
         let favorites: Vec<String> = self.settings.get::<Vec<String>>("favorites").unwrap_or_default().into_iter().filter(|r| r.to_lowercase().contains(&needle)).collect();
         if !favorites.is_empty() {
-            ui.label(RichText::new(locale.text("Favorites")).size(12.0).color(c.fg));
+            ui.label(RichText::new(tr!("app-favorites")).size(12.0).color(c.fg));
             for path in favorites {
                 self.repo_row(ui, &path);
             }
             ui.add_space(12.0);
         }
         ui.horizontal(|ui| {
-            ui.label(RichText::new(locale.text("Recent")).size(12.0).color(c.fg));
+            ui.label(RichText::new(tr!("app-recent")).size(12.0).color(c.fg));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if link(ui, locale.text("Repository Management"), 12.0).clicked() {
+                if link(ui, tr!("app-repository-management"), 12.0).clicked() {
                     self.repo_management_dialog();
                 }
             });
@@ -255,10 +254,10 @@ impl App {
         if recents.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
-                let text = if filter.trim().is_empty() { locale.text("No recent repositories yet.").to_owned() } else { format!("No repositories match “{filter}”.") };
+                let text = if filter.trim().is_empty() { tr!("app-no-recent-repositories-yet").to_owned() } else { tr!("app-no-repositories-match", filter = filter) };
                 ui.label(RichText::new(text).size(12.5).color(c.fg3));
-                let label = if self.sample_loading { "Preparing the sample project…" } else { "Try the sample project" };
-                if ui.add_enabled_ui(!self.sample_loading, |ui| link(ui, locale.text(label), 12.5)).inner.clicked() {
+                let label = if self.sample_loading { tr!("app-preparing-the-sample-project") } else { tr!("app-try-the-sample-project") };
+                if ui.add_enabled_ui(!self.sample_loading, |ui| link(ui, label, 12.5)).inner.clicked() {
                     self.open_sample();
                 }
             });
@@ -283,38 +282,37 @@ impl App {
 
     fn integrations(&mut self, ui: &mut Ui) {
         let c = p();
-        let locale = self.locale();
-        ui.label(RichText::new(locale.text("Connect More Integrations")).size(15.0).color(c.white(0.9)));
+        ui.label(RichText::new(tr!("app-connect-more-integrations")).size(15.0).color(c.white(0.9)));
         ui.add_space(8.0);
-        ui.label(RichText::new(locale.text("Connect a hosting or issue tracking account to see its pull requests and issues in the left panel and Launchpad.")).size(12.0).color(c.fg));
+        ui.label(RichText::new(tr!("app-connect-a-hosting-or-issue-tracking")).size(12.0).color(c.fg));
         ui.add_space(6.0);
-        if big_button(ui, Icon::ExternalLink, locale.text("Connect Integrations")).clicked() {
+        if big_button(ui, Icon::ExternalLink, tr!("app-connect-integrations")).clicked() {
             self.open_prefs(Some("integrations"));
         }
         ui.add_space(20.0);
         ui.spacing_mut().item_spacing.y = 0.0;
-        ui.label(RichText::new(locale.text("Resources")).size(12.0).color(c.fg));
+        ui.label(RichText::new(tr!("app-resources")).size(12.0).color(c.fg));
         ui.add_space(4.0);
-        let sample = if self.sample_loading { "Preparing…" } else { "Try the sample project" };
-        if ui.add_enabled_ui(!self.sample_loading, |ui| link(ui, locale.text(sample), 12.0)).inner.clicked() {
+        let sample = if self.sample_loading { tr!("app-preparing") } else { tr!("app-try-the-sample-project") };
+        if ui.add_enabled_ui(!self.sample_loading, |ui| link(ui, sample, 12.0)).inner.clicked() {
             self.open_sample();
         }
-        if link(ui, locale.text("Intro Tutorials"), 12.0).clicked() {
+        if link(ui, tr!("app-intro-tutorials"), 12.0).clicked() {
             self.open_url("https://git-scm.com/book/en/v2/Getting-Started-What-is-Git%3F");
         }
-        if link(ui, locale.text("Release Notes"), 12.0).clicked() {
+        if link(ui, tr!("app-release-notes"), 12.0).clicked() {
             self.open_url(RELEASES_URL);
         }
-        if link(ui, &format!("{} ↗", locale.text("Documentation")), 12.0).clicked() {
+        if link(ui, &format!("{} ↗", tr!("app-documentation")), 12.0).clicked() {
             self.open_url("https://git-scm.com/docs");
         }
-        if link(ui, locale.text("Keyboard Shortcuts"), 12.0).clicked() {
+        if link(ui, tr!("app-keyboard-shortcuts-2"), 12.0).clicked() {
             self.shortcuts_dialog();
         }
-        if link(ui, locale.text("Feature Plan"), 12.0).clicked() {
+        if link(ui, tr!("app-feature-plan-2"), 12.0).clicked() {
             self.plan_dialog();
         }
-        if link(ui, locale.text("About GitCraft"), 12.0).clicked() {
+        if link(ui, tr!("app-about-gitcraft"), 12.0).clicked() {
             self.about_dialog();
         }
     }
@@ -339,14 +337,14 @@ impl App {
 
     pub(crate) fn guided_sample_dialog(&mut self) {
         if self.sample_loading {
-            self.toast(true, "Preparing a sample repository…");
+            self.toast(true, tr!("app-preparing-a-sample-repository"));
             return;
         }
-        let mut dialog = Dialog::new("Guided sample workflows",
-            Body::Text("Practice in a disposable local repository with its own files and history. Each workflow starts with a fresh sample.".into()))
-            .width(540.0).cancel_label("Close");
+        let mut dialog = Dialog::new(tr!("app-guided-sample-workflows"),
+            Body::Text(tr!("app-practice-in-a-disposable-local-repository").into()))
+            .width(540.0).cancel_label(tr!("app-close"));
         if let Some((path, workflow)) = self.guided_demo.clone() {
-            dialog = dialog.choice("Resume last sample", Kind::Default, move |app, _| {
+            dialog = dialog.choice(tr!("app-resume-last-sample"), Kind::Default, move |app, _| {
                 if !std::path::Path::new(&path).join(".git").is_dir() {
                     app.guided_demo = None;
                     return app.start_guided_sample(workflow);
@@ -356,9 +354,9 @@ impl App {
             });
         }
         for (label, workflow) in [
-            ("Resolve a conflict", GuidedWorkflow::Conflict),
-            ("Recover a stash", GuidedWorkflow::Stash),
-            ("Review a commit", GuidedWorkflow::Review),
+            (tr!("app-resolve-a-conflict"), GuidedWorkflow::Conflict),
+            (tr!("app-recover-a-stash"), GuidedWorkflow::Stash),
+            (tr!("app-review-a-commit"), GuidedWorkflow::Review),
         ] {
             dialog = dialog.choice(label, Kind::Default, move |app, _| app.start_guided_sample(workflow));
         }
@@ -386,18 +384,18 @@ impl App {
     fn guided_sample_instructions(&mut self, path: &str, workflow: GuidedWorkflow) {
         let (title, steps) = match workflow {
             GuidedWorkflow::Conflict if !std::path::Path::new(path).join(".git/MERGE_HEAD").is_file() =>
-                ("Review the merge sample", "The sample has no active merge. Review the result in the graph or start a fresh conflict from Help."),
-            GuidedWorkflow::Conflict => ("Resolve a merge conflict",
-                "The sample is paused in a merge. Open settings.txt in the conflicted files list.\n\nChoose the changes to keep or edit the result directly. After resolving the file, choose Commit and Merge in the commit panel."),
-            GuidedWorkflow::Stash => ("Recover changes from a stash",
-                "Expand Stashes and select Draft release note edits to see the saved change. Open its menu and choose Pop Stash.\n\nThe current branch edits the same line. Resolve notes.txt from the conflicted files list. Check that the recovered changes are present before removing the saved stash."),
-            GuidedWorkflow::Review => ("Review a commit",
-                "Select Document the release checks in the graph. Open guide.md from the changed files list to review the diff.\n\nTurn on Include unchanged files and open checklist.md to read the version recorded in this commit."),
+                (tr!("app-review-the-merge-sample"), tr!("app-the-sample-has-no-active-merge")),
+            GuidedWorkflow::Conflict => (tr!("app-resolve-a-merge-conflict"),
+                tr!("app-the-sample-is-paused-in-a")),
+            GuidedWorkflow::Stash => (tr!("app-recover-changes-from-a-stash"),
+                tr!("app-expand-stashes-and-select-draft-release")),
+            GuidedWorkflow::Review => (tr!("app-review-a-commit"),
+                tr!("app-select-document-the-release-checks-in")),
         };
         let tab = self.tabs.iter().find(|tab| tab.path().is_some_and(|p| super::same_folder(p, path))).map(|tab| tab.id);
-        let mut dialog = Dialog::new(title, Body::Text(steps.into())).width(510.0).cancel_label("Start practicing");
+        let mut dialog = Dialog::new(title, Body::Text(steps.into())).width(510.0).cancel_label(tr!("app-start-practicing"));
         if let Some(tab) = tab {
-            dialog = dialog.choice("Close sample tab", Kind::Default, move |app, _| app.close_tab(tab));
+            dialog = dialog.choice(tr!("app-close-sample-tab"), Kind::Default, move |app, _| app.close_tab(tab));
         }
         self.dialog = Some(dialog);
     }
@@ -431,9 +429,9 @@ impl App {
                         ui.set_width(width - frame.total_margin().sum().x);
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
                             let (rect, button) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
-                            button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Dismiss notification"));
+                            button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("app-dismiss-notification")));
                             icons::paint(ui, rect, Icon::X, 14.0, if button.hovered() { c.fg } else { c.fg2 });
-                            if button.tip("Dismiss notification").clicked() {
+                            if button.tip(tr!("app-dismiss-notification")).clicked() {
                                 dismissed = Some(i);
                             }
                             ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
@@ -442,7 +440,7 @@ impl App {
                                     let columns = format!("{sign} {}", toast.text);
                                     ui.add(egui::Label::new(RichText::new(columns).size(12.5).color(c.fg)).wrap());
                                 });
-                                if !toast.ok && link(ui, "Copy error message", 11.5).clicked() {
+                                if !toast.ok && link(ui, tr!("app-copy-error-message"), 11.5).clicked() {
                                     ctx.copy_text(toast.text.clone());
                                 }
                             });

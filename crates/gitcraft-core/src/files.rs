@@ -348,14 +348,14 @@ pub enum PatchOp {
 pub fn apply_part_checked(dir: &Path, file: &str, untracked: bool, op: PatchOp, hunk: usize, lines: Option<&[usize]>, expected: &[git::DiffLine]) -> Result<(String, bool, bool), String> {
     let src = if op == PatchOp::Unstage { DiffSource::Staged } else { DiffSource::Unstaged };
     if git::file_diff_opts(dir, &src, file, untracked, None, false) != expected {
-        return Err("The displayed diff has changed. Refresh it and select the change again.".into());
+        return Err(tr!("core-system-the-displayed-diff-has-changed-refresh").into());
     }
     apply_part(dir, file, untracked, op, hunk, lines)
 }
 
 pub fn apply_part(dir: &Path, file: &str, untracked: bool, op: PatchOp, hunk: usize, lines: Option<&[usize]>) -> Result<(String, bool, bool), String> {
     if untracked && std::fs::read(dir.join(file)).is_ok_and(|bytes| std::str::from_utf8(&bytes).is_err()) {
-        return Err("Partial staging requires UTF-8 text. Stage the whole file to preserve its original encoding.".into());
+        return Err(tr!("core-system-partial-staging-requires-utf-8-text").into());
     }
     if untracked {
         // Make the new file visible to `git diff` without staging its contents.
@@ -367,7 +367,7 @@ pub fn apply_part(dir: &Path, file: &str, untracked: bool, op: PatchOp, hunk: us
     let src = if op == PatchOp::Unstage { DiffSource::Staged } else { DiffSource::Unstaged };
     let diff = git::diff_text_checked(dir, &src, file, None, false)?;
     let reverse = op != PatchOp::Stage;
-    let patch = partial_patch(&diff, hunk, lines, reverse).ok_or("That change is no longer there. The file changed; try again.")?;
+    let patch = partial_patch(&diff, hunk, lines, reverse).ok_or(tr!("core-system-that-change-is-no-longer-there"))?;
     let cached = op != PatchOp::Discard;
     apply_patch(dir, &patch, cached, reverse)?;
     Ok((patch, cached, reverse))
@@ -397,10 +397,10 @@ pub fn check_hunks_exact(text: &str, patch: &str, reverse: bool) -> Result<(), S
     let mut lines = patch.split_inclusive('\n').peekable();
     while let Some(line) = lines.next() {
         let Some(rest) = line.strip_prefix("@@ -") else { continue };
-        let (ranges, _) = rest.split_once(" @@").ok_or("Invalid hunk header")?;
-        let (old, new) = ranges.split_once(" +").ok_or("Invalid hunk header")?;
-        let old = range(old).ok_or("Invalid old hunk range")?;
-        let new = range(new).ok_or("Invalid new hunk range")?;
+        let (ranges, _) = rest.split_once(" @@").ok_or(tr!("core-system-invalid-hunk-header"))?;
+        let (old, new) = ranges.split_once(" +").ok_or(tr!("core-system-invalid-hunk-header"))?;
+        let old = range(old).ok_or(tr!("core-system-invalid-old-hunk-range"))?;
+        let new = range(new).ok_or(tr!("core-system-invalid-new-hunk-range"))?;
         let (start, count) = if reverse { new } else { old };
         let (keep, gone) = if reverse { (b'+', b'-') } else { (b'-', b'+') };
         let mut pre: Vec<String> = Vec::new();
@@ -433,12 +433,12 @@ pub fn check_hunks_exact(text: &str, patch: &str, reverse: bool) -> Result<(), S
         // A zero-length range inserts AFTER start; otherwise start is one-based.
         let position = if count == 0 { start } else { (start - 1).max(0) } + shift;
         if position < 0 {
-            return Err(format!("hunk at line {start} did not apply"));
+            return Err(tr!("core-system-hunk-at-line-did-not-apply", start = start));
         }
         let at = (position as usize).min(file.len());
-        let end = at.checked_add(pre.len()).ok_or("Hunk range overflow")?;
+        let end = at.checked_add(pre.len()).ok_or(tr!("core-system-hunk-range-overflow"))?;
         if file.get(at..end) != Some(pre.as_slice()) {
-            return Err(format!("hunk at line {start} did not apply"));
+            return Err(tr!("core-system-hunk-at-line-did-not-apply", start = start));
         }
         let delta = post.len() as i64 - pre.len() as i64;
         file.splice(at..end, post);
@@ -466,7 +466,7 @@ fn with_head_index(dir: &Path, action: impl FnOnce(&Path, &str) -> git::GitOut) 
         Err(error) => return git::GitOut::failed(&error.to_string()),
     };
     let index = folder.path().join("index");
-    let Some(index) = index.to_str() else { return git::GitOut::failed("The temporary index path is not valid UTF-8."); };
+    let Some(index) = index.to_str() else { return git::GitOut::failed(tr!("core-system-the-temporary-index-path-is-not")); };
     let result = git::run_env(dir, &["read-tree", "HEAD"], &[("GIT_INDEX_FILE", index)]);
     if result.ok { action(folder.path(), index) } else { result }
 }
@@ -483,13 +483,13 @@ pub(crate) fn stash_renamed_file(dir: &Path, original: &str, file: &str, keep_in
         let path = dir.join(original);
         match path.symlink_metadata() {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            _ => return git::GitOut::failed("The original path already exists. Move it before stashing the rename."),
+            _ => return git::GitOut::failed(tr!("core-system-the-original-path-already-exists-move")),
         }
     }
     let snapshot = with_head_index(dir, |folder, index| {
         let env = [("GIT_INDEX_FILE", index)];
         let patch = folder.join("rename.patch");
-        let Some(patch) = patch.to_str() else { return git::GitOut::failed("Could not open a temporary rename patch."); };
+        let Some(patch) = patch.to_str() else { return git::GitOut::failed(tr!("core-system-could-not-open-a-temporary-rename")); };
         let output = format!("--output={patch}");
         let cached = git::run(dir, &["--literal-pathspecs", "diff", "--cached", "--binary", "--no-renames", "--no-ext-diff", "--no-textconv", &output, head, "--", original, file]);
         if !cached.ok { return cached; }
@@ -506,7 +506,7 @@ pub(crate) fn stash_renamed_file(dir: &Path, original: &str, file: &str, keep_in
         let staged_base;
         if keep_index {
             if work.stdout.trim() == stage {
-                return git::GitOut::failed("There are no unstaged changes to discard.");
+                return git::GitOut::failed(tr!("core-system-there-are-no-unstaged-changes-to"));
             }
             staged_base = git::run(dir, &["commit-tree", "--no-gpg-sign", stage, "-p", head, "-m", "Staged rename before discard"]);
             if !staged_base.ok { return staged_base; }
@@ -523,7 +523,7 @@ pub(crate) fn stash_renamed_file(dir: &Path, original: &str, file: &str, keep_in
     if !git::run(dir, &["--literal-pathspecs", "diff", "--quiet", "--cached", "--no-ext-diff", &index, "--", original, file]).ok
         || !git::run(dir, &["--literal-pathspecs", "diff", "--quiet", "--no-ext-diff", oid, "--", file]).ok
     {
-        return git::GitOut::failed("The rename or its working file changed. Refresh and try again.");
+        return git::GitOut::failed(tr!("core-system-the-rename-or-its-working-file"));
     }
     let saved = git::run(dir, &["stash", "store", "-m", message, oid]);
     if !saved.ok { return saved; }
@@ -533,7 +533,7 @@ pub(crate) fn stash_renamed_file(dir: &Path, original: &str, file: &str, keep_in
         git::run(dir, &["--literal-pathspecs", "restore", "--source", head, "--staged", "--worktree", "--", original, file])
     };
     if !restore.ok {
-        return git::GitOut::failed(&format!("Git kept the snapshot in Stashes before cleanup failed. {}", restore.message()));
+        return git::GitOut::failed(&tr!("core-system-git-kept-the-snapshot-in-stashes", message = restore.message()));
     }
     saved
 }
@@ -541,9 +541,9 @@ pub(crate) fn stash_renamed_file(dir: &Path, original: &str, file: &str, keep_in
 pub fn stash_untracked(dir: &Path, message: &str) -> git::GitOut {
     let untracked = git::run_limited(dir, &["ls-files", "--others", "--exclude-standard", "-z"], 8 * 1024 * 1024);
     if !untracked.ok { return untracked; }
-    if untracked.stdout.is_empty() { return git::GitOut::failed("There are no untracked files to stash."); }
+    if untracked.stdout.is_empty() { return git::GitOut::failed(tr!("core-system-there-are-no-untracked-files-to")); }
     if untracked.stdout.contains('\u{fffd}') || !untracked.stdout.ends_with('\0') {
-        return git::GitOut::failed("Could not read all untracked paths safely.");
+        return git::GitOut::failed(tr!("core-system-could-not-read-all-untracked-paths"));
     }
     let deleted = git::run_limited(dir, &["diff", "--cached", "--no-renames", "--name-only", "--diff-filter=D", "-z"], 8 * 1024 * 1024);
     if !deleted.ok { return deleted; }
@@ -552,7 +552,7 @@ pub fn stash_untracked(dir: &Path, message: &str) -> git::GitOut {
         let ancestors = paths.iter().flat_map(|path| path.match_indices('/').map(|(i, _)| &path[..i])).collect::<std::collections::HashSet<_>>();
         for path in deleted.stdout.split_terminator('\0') {
             if paths.contains(path) || ancestors.contains(path) || path.match_indices('/').any(|(i, _)| paths.contains(&path[..i])) {
-                return git::GitOut::failed("An untracked file overlaps a staged deletion. Commit or unstage that deletion first.");
+                return git::GitOut::failed(tr!("core-system-an-untracked-file-overlaps-a-staged"));
             }
         }
     }
@@ -566,14 +566,14 @@ pub fn stash_untracked(dir: &Path, message: &str) -> git::GitOut {
 
 pub fn stash_hunk(dir: &Path, file: &str, hunk: usize, lines: Option<&[usize]>, expected: &[git::DiffLine]) -> git::GitOut {
     if git::file_diff_opts(dir, &DiffSource::Unstaged, file, false, None, false) != expected {
-        return git::GitOut::failed("The displayed diff changed. Refresh it and select the change again.");
+        return git::GitOut::failed(tr!("core-system-the-displayed-diff-changed-refresh-it"));
     }
     let diff = match git::diff_text_checked(dir, &DiffSource::Unstaged, file, None, false) {
         Ok(diff) => diff,
         Err(error) => return git::GitOut::failed(&error),
     };
     let (Some(forward), Some(reverse)) = (partial_patch(&diff, hunk, lines, false), partial_patch(&diff, hunk, lines, true)) else {
-        return git::GitOut::failed("The selected hunk is unavailable.");
+        return git::GitOut::failed(tr!("core-system-the-selected-hunk-is-unavailable"));
     };
     let run_input = |args: &[&str], index: Option<&str>, patch: &str| {
         let mut command = git::git_command(dir, args);
@@ -590,25 +590,25 @@ pub fn stash_hunk(dir: &Path, file: &str, hunk: usize, lines: Option<&[usize]>, 
         if !base.ok { return base; }
         let patched = run_input(&["apply", "--cached", "--recount", "--whitespace=nowarn", "-"], Some(index), &forward);
         if !patched.ok {
-            return git::GitOut::failed("The selected change overlaps staged changes. Stash the file or unstage the overlapping changes first.");
+            return git::GitOut::failed(tr!("core-system-the-selected-change-overlaps-staged-changes"));
         }
         let tree = git::run_env(dir, &["write-tree"], &[("GIT_INDEX_FILE", index)]);
         if !tree.ok { return tree; }
-        if tree.stdout == base.stdout { return git::GitOut::failed("No changed lines were selected."); }
+        if tree.stdout == base.stdout { return git::GitOut::failed(tr!("core-system-no-changed-lines-were-selected")); }
         let index_commit = git::run(dir, &["commit-tree", base.stdout.trim(), "-p", head, "-m", "index for selected changes"]);
         if !index_commit.ok { return index_commit; }
         git::run(dir, &["commit-tree", tree.stdout.trim(), "-p", head, "-p", index_commit.stdout.trim(), "-m", "Selected changes"])
     });
     if !snapshot.ok { return snapshot; }
     if git::file_diff_opts(dir, &DiffSource::Unstaged, file, false, None, false) != expected {
-        return git::GitOut::failed("The displayed diff changed. Refresh it and select the change again.");
+        return git::GitOut::failed(tr!("core-system-the-displayed-diff-changed-refresh-it"));
     }
     let message = format!("Selected changes in {file}");
     let saved = git::run(dir, &["stash", "store", "-m", &message, snapshot.stdout.trim()]);
     if !saved.ok { return saved; }
     match apply_patch(dir, &reverse, false, true) {
         Ok(()) => saved,
-        Err(error) => git::GitOut::failed(&format!("The selection was saved to the stash. Git could not remove it from the working folder: {error}")),
+        Err(error) => git::GitOut::failed(&tr!("core-system-the-selection-was-saved-to-the", error = error)),
     }
 }
 
@@ -660,7 +660,7 @@ pub fn preview_save_format(dir: &Path, file: &str, content: &str, expected: Opti
     let before = match preview_contents(dir, WORKDIR, &destination_file, LARGE_PREVIEW_MAX) {
         PreviewBytes::Ready(bytes) => Some(bytes),
         PreviewBytes::Missing => None,
-        PreviewBytes::TooLarge(_) => return Err("The file is too large for format preview.".into()),
+        PreviewBytes::TooLarge(_) => return Err(tr!("core-system-the-file-is-too-large-for").into()),
     };
     check_content_token(before.as_deref(), expected)?;
     let before = before.unwrap_or_default();
@@ -670,7 +670,7 @@ pub fn preview_save_format(dir: &Path, file: &str, content: &str, expected: Opti
     let (text, bytes) = save_bytes(content, &before, configured, format)?;
     let describe_encoding = |bytes: &[u8], encoding: &'static encoding_rs::Encoding| {
         if let Some((encoding, _)) = encoding_rs::Encoding::for_bom(bytes) {
-            if encoding == encoding_rs::UTF_8 { "UTF-8 with BOM" } else { encoding.name() }
+            if encoding == encoding_rs::UTF_8 { tr!("core-system-utf-8-with-bom") } else { encoding.name() }
         } else {
             encoding.name()
         }
@@ -702,7 +702,7 @@ fn describe_line_endings(text: &str) -> String {
     }
     let labels: Vec<_> = [("CRLF", crlf), ("LF", lf), ("CR", cr)].into_iter()
         .filter(|(_, count)| *count != 0).map(|(label, count)| format!("{count} {label}")).collect();
-    if labels.is_empty() { "No line endings".into() } else { labels.join(" · ") }
+    if labels.is_empty() { tr!("core-system-no-line-endings").into() } else { labels.join(" · ") }
 }
 
 fn validate_format(dir: &Path, file: &str, format: SaveFormat) -> Result<(), String> {
@@ -711,19 +711,19 @@ fn validate_format(dir: &Path, file: &str, format: SaveFormat) -> Result<(), Str
     }
     let attributes = run(dir, &["check-attr", "-z", "working-tree-encoding", "--", file]);
     if !attributes.ok {
-        return Err("Git could not verify the file’s working-tree-encoding attribute.".into());
+        return Err(tr!("core-system-git-could-not-verify-the-file").into());
     }
     let encoding = attributes.stdout.split('\0').nth(2).unwrap_or_default();
     if matches!(encoding, "unspecified" | "unset") {
         Ok(())
     } else {
-        Err("Git specifies a working-tree encoding for this file. Review .gitattributes before converting it to UTF-8.".into())
+        Err(tr!("core-system-git-specifies-a-working-tree-encoding").into())
     }
 }
 
 fn check_content_token(bytes: Option<&[u8]>, expected: Option<&str>) -> Result<(), String> {
     if expected.is_some_and(|expected| content_token(bytes) != expected) {
-        return Err("The file changed outside this editor. Your draft was kept; reopen the file and compare before saving.".into());
+        return Err(tr!("core-system-the-file-changed-outside-this-editor").into());
     }
     Ok(())
 }
@@ -734,14 +734,14 @@ fn format_destination(dir: &Path, file: &str) -> Result<(std::path::PathBuf, Str
     let destination = match std::fs::symlink_metadata(&path) {
         Ok(_) => path.canonicalize(),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            let parent = path.parent().ok_or("File has no parent directory")?;
-            let name = path.file_name().ok_or("File has no name")?;
+            let parent = path.parent().ok_or(tr!("core-system-file-has-no-parent-directory"))?;
+            let name = path.file_name().ok_or(tr!("core-system-file-has-no-name"))?;
             parent.canonicalize().map(|parent| parent.join(name))
         }
         Err(error) => Err(error),
     }.map_err(|error| error.to_string())?;
     if !destination.starts_with(&root) || destination == root {
-        return Err("The file resolves outside this repository and cannot be saved here.".into());
+        return Err(tr!("core-system-the-file-resolves-outside-this-repository").into());
     }
     // A tracked symlink can also point into Git's own metadata (config, hooks). Never write there.
     let git_dir = git::run(&root, &["rev-parse", "--absolute-git-dir"]);
@@ -749,10 +749,10 @@ fn format_destination(dir: &Path, file: &str) -> Result<(std::path::PathBuf, Str
     let inside_metadata = metadata.as_ref().is_some_and(|metadata| destination.starts_with(metadata))
         || destination.strip_prefix(&root).is_ok_and(|relative| relative.components().any(|part| part.as_os_str().eq_ignore_ascii_case(".git")));
     if inside_metadata {
-        return Err("The file resolves into the repository's Git metadata and cannot be saved here.".into());
+        return Err(tr!("core-system-the-file-resolves-into-the-repositorys").into());
     }
     let destination_file = destination.strip_prefix(&root).map_err(|error| error.to_string())?.to_str()
-        .ok_or("The resolved path is not valid UTF-8 and its attributes cannot be verified.")?;
+        .ok_or(tr!("core-system-the-resolved-path-is-not-valid"))?;
     let destination_file = if cfg!(windows) { destination_file.replace('\\', "/") } else { destination_file.to_owned() };
     Ok((destination, destination_file))
 }
@@ -779,9 +779,9 @@ pub fn save_formatted_token(dir: &Path, file: &str, content: &str, expected: Opt
     let checked_file = if crate::manage::lfs_lockable(dir, &destination_file)? { Some(destination_file.as_str()) }
         else if destination_file != file && crate::manage::lfs_lockable(dir, file)? { Some(file) } else { None };
     if let Some(file) = checked_file {
-        let locks = crate::manage::lfs_locks(dir).map_err(|error| format!("Could not verify the Git LFS lock for {file}: {error}"))?;
+        let locks = crate::manage::lfs_locks(dir).map_err(|error| tr!("core-system-could-not-verify-the-git-lfs", file = file, error = error))?;
         if !locks.iter().any(|lock| lock.ours && lock.path == file) {
-            return Err(format!("Lock {file} with Git LFS before editing it."));
+            return Err(tr!("core-system-lock-with-git-lfs-before-editing", file = file));
         }
     }
     validate_format_paths(dir, file, &destination_file, format)?;
@@ -795,7 +795,7 @@ pub fn save_formatted_token(dir: &Path, file: &str, content: &str, expected: Opt
     let (_, bytes) = save_bytes(content, &before.unwrap_or_default(), configured, format)?;
     let output = content_token(Some(&bytes));
     if reviewed.is_some_and(|reviewed| reviewed != format_review_token(&destination, &bytes)) {
-        return Err("The output format or destination changed after preview. Review the file format again before saving.".into());
+        return Err(tr!("core-system-the-output-format-or-destination-changed").into());
     }
     replace_file_at(&destination, |file| std::io::Write::write_all(file, &bytes)).map_err(|error| error.to_string())?;
     Ok(output)
@@ -805,7 +805,7 @@ fn save_bytes(content: &str, before: &[u8], configured: &'static encoding_rs::En
     let enc = encoding_rs::Encoding::for_bom(before).map_or(configured, |(encoding, _)| encoding);
     let (old_text, decoding_loss) = crate::prefs::decode_preview(before, Some(enc));
     if decoding_loss && !format.utf8_bom {
-        return Err("ENCODING_DECODE_LOSS: Existing bytes cannot be decoded with this encoding. Choose the correct repository encoding or explicitly convert the reviewed text to UTF-8; the original file was kept.".into());
+        return Err(format!("ENCODING_DECODE_LOSS: {}", tr!("core-system-existing-bytes-cannot-be-decoded")));
     }
     let text = match format.line_ending {
         Some(LineEnding::Lf) => content.replace("\r\n", "\n").replace('\r', "\n"),
@@ -841,7 +841,7 @@ pub fn write_replacing(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 pub(crate) fn replace_file_at(destination: &Path, write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>) -> std::io::Result<()> {
-    let parent = destination.parent().ok_or_else(|| std::io::Error::other("File has no parent directory"))?;
+    let parent = destination.parent().ok_or_else(|| std::io::Error::other(tr!("core-system-file-has-no-parent-directory")))?;
     let mut pending = tempfile::NamedTempFile::new_in(parent)?;
     write(pending.as_file_mut())?;
     if let Ok(metadata) = std::fs::metadata(destination) {
@@ -891,7 +891,7 @@ pub struct FileHistoryPage {
 pub fn file_history_page(dir: &Path, file: &str, cursor: Option<FileHistoryCursor>, page_size: usize) -> Result<FileHistoryPage, String> {
     let mut cursor = match cursor {
         Some(cursor) if matches!(cursor.tip.len(), 40 | 64) && cursor.tip.bytes().all(|byte| byte.is_ascii_hexdigit()) => cursor,
-        Some(_) => return Err("Reload the file history to continue.".into()),
+        Some(_) => return Err(tr!("core-system-reload-the-file-history-to-continue").into()),
         None => {
             let head = git::run(dir, &["rev-parse", "--verify", "HEAD"]);
             if !head.ok { return Err(head.message()); }
@@ -900,7 +900,7 @@ pub fn file_history_page(dir: &Path, file: &str, cursor: Option<FileHistoryCurso
     };
     // Git can lose the path of an older rename when --skip passes the rename itself.
     // Walk the fixed starting commit with --follow and advance the offset after parsing.
-    let max = cursor.offset.checked_add(page_size + 1).ok_or("This history position is invalid.")?;
+    let max = cursor.offset.checked_add(page_size + 1).ok_or(tr!("core-system-this-history-position-is-invalid"))?;
     let page = read_file_history(dir, file, &cursor.tip, max)?;
     let more = page.len() > cursor.offset + page_size;
     let entries: Vec<_> = page.into_iter().skip(cursor.offset).take(page_size).collect();
@@ -998,11 +998,11 @@ fn blame_path(raw: &str) -> Option<String> {
 /// Who last changed each line (`git blame --porcelain`). `rev` None = working folder.
 pub fn blame(dir: &Path, file: &str, rev: Option<&str>, ignore_revs: bool) -> Result<Vec<BlameLine>, String> {
     // `git blame` does not accept --end-of-options, so a revision must never look like an option.
-    if rev.is_some_and(|rev| rev.is_empty() || rev.starts_with('-')) { return Err("Choose a commit to blame.".into()); }
+    if rev.is_some_and(|rev| rev.is_empty() || rev.starts_with('-')) { return Err(tr!("core-system-choose-a-commit-to-blame").into()); }
     let bytes = preview_contents(dir, rev.unwrap_or(WORKDIR), file, PREVIEW_MAX)
-        .checked("Could not read this file for blame", "This file exceeds the 2 MB blame limit. Open it in an external editor.")?;
+        .checked(tr!("core-system-could-not-read-this-file-for"), tr!("core-system-this-file-exceeds-the-2-mb"))?;
     let line_count = bytes.iter().filter(|&&b| b == b'\n').count() + usize::from(!bytes.is_empty() && !bytes.ends_with(b"\n"));
-    if line_count > 100_000 { return Err("This file exceeds the 100,000 line blame limit.".into()); }
+    if line_count > 100_000 { return Err(tr!("core-system-this-file-exceeds-the-100-000").into()); }
     let repository_list = ignore_revs && std::fs::symlink_metadata(dir.join(".git-blame-ignore-revs")).is_ok_and(|file| file.is_file());
     let run_blame = |ignore: Option<&str>| {
         let mut args = vec!["--literal-pathspecs", "-c", "core.quotePath=false", "blame", "--porcelain"];
@@ -1246,7 +1246,7 @@ world
 pub fn repo_file(dir: &Path, file: &str) -> Result<std::path::PathBuf, String> {
     let rel = Path::new(file);
     if file.is_empty() || rel.is_absolute() || rel.components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
-        return Err(format!("\"{file}\" is not a file in this repository"));
+        return Err(tr!("core-system-is-not-a-file-in-this", file = file));
     }
     // Push component by component: `dir.join("src/main.rs")` keeps the forward slash, and the Windows shell
     // APIs behind "Open in File Manager" (SHParseDisplayName) reject mixed separators.
@@ -1266,9 +1266,9 @@ pub fn file_text(dir: &Path, file: &str, rev: Option<&str>) -> Result<String, St
     repo_file(dir, file)?;
     let source = rev.filter(|rev| !rev.is_empty()).unwrap_or(WORKDIR);
     let bytes = preview_contents(dir, source, file, COPY_CONTENTS_MAX)
-        .checked("Could not read this file. It may have been moved or removed.", "This file is too large to copy.")?;
+        .checked(tr!("core-system-could-not-read-this-file-it"), tr!("core-system-this-file-is-too-large-to"))?;
     if is_binary(&bytes) {
-        return Err("This is a binary file, so it can't be copied as text.".into());
+        return Err(tr!("core-system-this-is-a-binary-file-so").into());
     }
     Ok(match crate::prefs::encoding_for(dir) {
         Some(e) => crate::prefs::decode(&bytes, e),

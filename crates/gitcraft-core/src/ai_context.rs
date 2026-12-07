@@ -70,7 +70,7 @@ fn bounded_patch(dir: &std::path::Path, args: &[&str], limit: usize) -> Result<(
     if truncated || read.is_err() { tree.kill(); let _ = child.kill(); }
     let status = child.wait().map_err(|e| e.to_string())?;
     read.map_err(|e| e.to_string())?;
-    if !status.success() && !truncated { return Err("Could not read the selected changes for AI context.".into()); }
+    if !status.success() && !truncated { return Err(tr!("core-ai-could-not-read-the-selected-changes").into()); }
     bytes.truncate(limit);
     Ok((String::from_utf8_lossy(&bytes).into_owned(), truncated))
 }
@@ -283,7 +283,7 @@ pub fn take_preview(dir: &std::path::Path, kind: PreviewKind, id: Option<u32>) -
     let dir = dir.canonicalize().map_err(|error| error.to_string())?;
     let mut pending = PREVIEWS.lock().unwrap_or_else(|error| error.into_inner());
     pending.retain(|item| item.created.elapsed() <= PREVIEW_TTL);
-    let index = pending.iter().position(|item| item.id == id && item.dir == dir && item.kind == kind).ok_or("The AI file preview expired. Review the files again before sending.")?;
+    let index = pending.iter().position(|item| item.id == id && item.dir == dir && item.kind == kind).ok_or(tr!("core-ai-the-ai-file-preview-expired-review"))?;
     Ok(pending.remove(index).context)
 }
 

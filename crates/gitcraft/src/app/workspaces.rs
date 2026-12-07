@@ -72,7 +72,7 @@ impl App {
             self.active = tab.id;
             return;
         }
-        let tab = Tab { id: self.take_id(), kind: TabKind::Workspaces, title: "Workspaces".into() };
+        let tab = Tab { id: self.take_id(), kind: TabKind::Workspaces, title: tr!("workspaces-workspaces").into() };
         let tab_id = tab.id;
         let active = self.active;
         match self.tabs.iter_mut().find(|tab| tab.id == active && tab.kind == TabKind::Start) {
@@ -96,7 +96,7 @@ impl App {
     pub(super) fn workspace_memberships(&self) -> Vec<(String, String, egui::Color32)> {
         let list: Vec<serde_json::Value> = self.settings.get("workspaces").unwrap_or_default();
         list.iter().flat_map(|record| {
-            let name = record["name"].as_str().unwrap_or("Workspace").to_owned();
+            let name = record["name"].as_str().unwrap_or(tr!("workspaces-workspace")).to_owned();
             let color = color_of(record);
             workspace::repos(record).into_iter().filter(|repo| !repo.path.is_empty()).map(move |repo| (repo.path.clone(), name.clone(), color)).collect::<Vec<_>>()
         }).collect()
@@ -153,7 +153,7 @@ impl App {
             self.settings.set("activeWorkspace", serde_json::Value::Null);
         }
         self.workspace_ui.remove(id);
-        self.toast(true, "Deleted the workspace");
+        self.toast(true, tr!("workspaces-deleted-the-workspace"));
     }
 
     fn workspaces_body(&mut self, ui: &mut Ui, state: &mut PageUi) {
@@ -167,20 +167,20 @@ impl App {
         ui.add_space(2.0);
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                ui.label(RichText::new("WORKSPACES").size(10.0).color(c.fg3));
-                ui.label(RichText::new("Workspaces").size(22.0).color(c.fg));
+                ui.label(RichText::new(tr!("workspaces-workspaces-heading")).size(10.0).color(c.fg3));
+                ui.label(RichText::new(tr!("workspaces-workspaces")).size(22.0).color(c.fg));
             });
             ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                if widgets::button(ui, Kind::Primary, Some(Icon::Plus), "New workspace", 28.0, true).clicked() {
+                if widgets::button(ui, Kind::Primary, Some(Icon::Plus), tr!("workspaces-new-workspace"), 28.0, true).clicked() {
                     actions.new = true;
                 }
-                let import = widgets::button(ui, Kind::Default, Some(Icon::FileDown), "Import", 28.0, true);
+                let import = widgets::button(ui, Kind::Default, Some(Icon::FileDown), tr!("workspaces-import"), 28.0, true);
                 egui::Popup::menu(&import).id(egui::Id::unique("workspaces_import")).show(|ui| {
-                    if ui.button("Editor workspace file…").clicked() {
+                    if ui.button(tr!("workspaces-editor-workspace-file")).clicked() {
                         ui.close();
                         actions.import_editor = true;
                     }
-                    if ui.button("GitCraft workspace file…").clicked() {
+                    if ui.button(tr!("workspaces-gitcraft-workspace-file")).clicked() {
                         ui.close();
                         actions.import_gitcraft = true;
                     }
@@ -192,7 +192,7 @@ impl App {
         let narrow = ui.available_width() < 780.0;
         let has_detail = state.creating.is_some() || state.delete.is_some() || state.selected.is_some();
         if narrow && has_detail {
-            if widgets::link(ui, "← All workspaces", 12.0).clicked() {
+            if widgets::link(ui, tr!("workspaces-all-workspaces"), 12.0).clicked() {
                 state.selected = None;
                 state.creating = None;
                 state.delete = None;
@@ -220,7 +220,7 @@ impl App {
         }
 
         if actions.import_editor {
-            let dialog = craft_dialogs::FileDialog::open().title("Choose a .code-workspace file").filter("Editor workspace", &["code-workspace"]);
+            let dialog = craft_dialogs::FileDialog::open().title(tr!("workspaces-choose-a-code-workspace-file")).filter(tr!("workspaces-editor-workspace"), &["code-workspace"]);
             self.pickers.ask(dialog, Pick::ImportEditorWorkspace);
         }
         if actions.import_gitcraft {
@@ -256,7 +256,7 @@ impl App {
                 if let Some(id) = self.create_workspace(&name, paths) {
                     self.select_workspace(&id);
                     state.selected = Some(id.clone());
-                    self.toast(true, format!("Created the {name} workspace"));
+                    self.toast(true, tr!("workspaces-created-the-workspace", name = name));
                 }
             }
         }
@@ -279,7 +279,7 @@ impl App {
         let c = p();
         let width = (ui.available_width() - 4.0).max(80.0);
         ui.horizontal(|ui| {
-            widgets::field(ui, &mut state.query, "Search workspaces", width, 28.0, 12.5);
+            widgets::field(ui, &mut state.query, tr!("workspaces-search-workspaces"), width, 28.0, 12.5);
         });
         ui.add_space(6.0);
         let needle = state.query.trim().to_lowercase();
@@ -289,9 +289,9 @@ impl App {
         if shown.is_empty() {
             ui.add_space(6.0);
             let message = if workspaces.is_empty() {
-                "No workspaces yet. Create one to group repositories."
+                tr!("workspaces-no-workspaces-yet-create-one-to")
             } else {
-                "No workspaces match this search."
+                tr!("workspaces-no-workspaces-match-this-search")
             };
             ui.label(RichText::new(message).size(12.0).color(c.fg3));
             return;
@@ -300,7 +300,7 @@ impl App {
         egui::ScrollArea::vertical().id_salt("workspace_list").max_height(height).auto_shrink([false, true]).show(ui, |ui| {
             for record in shown {
                 let Some(id) = record["id"].as_str() else { continue };
-                let name = record["name"].as_str().unwrap_or("Workspace");
+                let name = record["name"].as_str().unwrap_or(tr!("workspaces-workspace"));
                 let repos = workspace::repos(record);
                 let missing = repos.iter().filter(|repo| !repo.is_local()).count();
                 let selected = state.selected.as_deref() == Some(id);
@@ -318,13 +318,12 @@ impl App {
                 let room = (rect.width() - 72.0).max(60.0);
                 let name_galley = widgets::fit(ui, name, super::fonts::semibold(12.5), c.fg, room);
                 ui.painter().galley(pos2(rect.left() + 34.0, rect.center().y - 8.0 - name_galley.size().y / 2.0), name_galley, c.fg);
-                let noun = if repos.len() == 1 { "repository" } else { "repositories" };
-                let detail = if missing > 0 { format!("{} {noun} · {missing} missing", repos.len()) } else { format!("{} {noun}", repos.len()) };
+                let detail = if missing > 0 { tr!("workspaces-repository-count-missing", count = repos.len(), missing = missing) } else { tr!("workspaces-repository-count", count = repos.len()) };
                 let detail_galley = widgets::fit(ui, &detail, FontId::proportional(11.0), if missing > 0 { WARN } else { c.fg3 }, room);
                 ui.painter().galley(pos2(rect.left() + 34.0, rect.center().y + 8.0 - detail_galley.size().y / 2.0), detail_galley, if missing > 0 { WARN } else { c.fg3 });
                 if hovered || selected {
                     let mut right = rect.right() - 8.0;
-                    for (icon, tip, what) in [(Icon::Trash2, "Delete workspace", 1_u8), (Icon::Upload, "Export workspace", 0)] {
+                    for (icon, tip, what) in [(Icon::Trash2, tr!("workspaces-delete-workspace"), 1_u8), (Icon::Upload, tr!("workspaces-export-workspace"), 0)] {
                         let area = Rect::from_center_size(pos2(right - 11.0, rect.center().y), vec2(24.0, 24.0));
                         let hit = ui.interact(area, ui.scope_id().with(("workspace_list_action", id, what)), Sense::click()).tip(tip);
                         icons::paint(ui, area, icon, 13.0, if hit.hovered() { c.white(1.0) } else { c.fg2 });
@@ -354,19 +353,19 @@ impl App {
         }
         if let Some(id) = state.delete.clone() {
             let name = workspaces.iter().find(|record| record["id"].as_str() == Some(id.as_str()))
-                .and_then(|record| record["name"].as_str()).unwrap_or("this workspace").to_owned();
+                .and_then(|record| record["name"].as_str()).unwrap_or(tr!("workspaces-this-workspace")).to_owned();
             egui::Frame::new().fill(BAD.gamma_multiply(0.12)).stroke(Stroke::new(1.0, BAD.gamma_multiply(0.5)))
                 .corner_radius(CornerRadius::same(6)).inner_margin(14).show(ui, |ui| {
                     ui.set_width(ui.available_width().min(560.0));
-                    ui.label(RichText::new(format!("Delete the {name} workspace?")).size(14.0).color(c.fg));
+                    ui.label(RichText::new(tr!("workspaces-delete-the-workspace", name = name)).size(14.0).color(c.fg));
                     ui.add_space(4.0);
-                    ui.label(RichText::new("Its repositories stay on disk. Only the workspace is removed.").size(12.0).color(c.fg3));
+                    ui.label(RichText::new(tr!("workspaces-its-repositories-stay-on-disk-only")).size(12.0).color(c.fg3));
                     ui.add_space(10.0);
                     ui.horizontal(|ui| {
-                        if widgets::button(ui, Kind::Danger, None, "Delete workspace", 28.0, true).clicked() {
+                        if widgets::button(ui, Kind::Danger, None, tr!("workspaces-delete-workspace"), 28.0, true).clicked() {
                             actions.confirm_delete = true;
                         }
-                        if widgets::button(ui, Kind::Default, None, "Cancel", 28.0, true).clicked() {
+                        if widgets::button(ui, Kind::Default, None, tr!("workspaces-cancel"), 28.0, true).clicked() {
                             actions.cancel_delete = true;
                         }
                     });
@@ -375,7 +374,7 @@ impl App {
         }
         let Some(id) = state.selected.clone() else {
             ui.add_space(24.0);
-            ui.label(RichText::new("Select a workspace to see its repositories and actions.").size(12.5).color(c.fg3));
+            ui.label(RichText::new(tr!("workspaces-select-a-workspace-to-see-its")).size(12.5).color(c.fg3));
             return;
         };
         self.workspace_detail(ui, &id);
@@ -386,20 +385,20 @@ impl App {
         egui::Frame::new().fill(c.white(0.03)).stroke(Stroke::new(1.0, c.white(0.08)))
             .corner_radius(CornerRadius::same(6)).inner_margin(14).show(ui, |ui| {
                 ui.set_width(ui.available_width().min(620.0));
-                ui.label(RichText::new("New workspace").size(14.0).color(c.fg));
+                ui.label(RichText::new(tr!("workspaces-new-workspace")).size(14.0).color(c.fg));
                 ui.add_space(6.0);
-                widgets::field(ui, &mut form.name, "Workspace name", ui.available_width().min(380.0), 28.0, 12.5);
+                widgets::field(ui, &mut form.name, tr!("workspaces-workspace-name"), ui.available_width().min(380.0), 28.0, 12.5);
                 ui.add_space(8.0);
                 if form.candidates.is_empty() {
-                    ui.label(RichText::new("Open or clone some repositories first, or add them from the workspace dashboard.").size(12.0).color(c.fg3));
+                    ui.label(RichText::new(tr!("workspaces-open-or-clone-some-repositories-first")).size(12.0).color(c.fg3));
                 } else {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("Repositories").size(11.5).color(c.fg2));
+                        ui.label(RichText::new(tr!("workspaces-repositories")).size(11.5).color(c.fg2));
                         ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                            if widgets::link(ui, "Clear", 11.0).clicked() {
+                            if widgets::link(ui, tr!("workspaces-clear"), 11.0).clicked() {
                                 form.selected.clear();
                             }
-                            if widgets::link(ui, "Select all", 11.0).clicked() {
+                            if widgets::link(ui, tr!("workspaces-select-all"), 11.0).clicked() {
                                 form.selected.extend(form.candidates.iter().cloned());
                             }
                         });
@@ -423,10 +422,10 @@ impl App {
                 }
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
-                    if widgets::button(ui, Kind::Primary, None, "Create workspace", 28.0, !form.name.trim().is_empty()).clicked() {
+                    if widgets::button(ui, Kind::Primary, None, tr!("workspaces-create-workspace"), 28.0, !form.name.trim().is_empty()).clicked() {
                         actions.create = true;
                     }
-                    if widgets::button(ui, Kind::Default, None, "Cancel", 28.0, true).clicked() {
+                    if widgets::button(ui, Kind::Default, None, tr!("workspaces-cancel"), 28.0, true).clicked() {
                         actions.cancel_create = true;
                     }
                 });

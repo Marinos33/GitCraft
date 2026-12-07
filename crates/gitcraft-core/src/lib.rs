@@ -1,6 +1,10 @@
 //! GitCraft back end: Git, hosting, AI, terminal and watcher services that do not
 //! depend on a user interface toolkit. Each desktop shell calls into these modules.
 
+// Interface text: `tr!` and `msg!` in every module (see crates/gitcraft-l10n).
+#[macro_use]
+extern crate gitcraft_l10n;
+
 pub mod accounts;
 pub mod actions;
 pub mod agent_status;

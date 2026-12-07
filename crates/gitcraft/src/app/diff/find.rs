@@ -161,7 +161,7 @@ impl FileFind {
                 egui::TextEdit::singleline(&mut self.query)
                     .char_limit(512)
                     .desired_width(180.0)
-                    .hint_text("Find in file"),
+                    .hint_text(tr!("diff-find-in-file")),
             );
             if std::mem::take(&mut self.focus) {
                 response.request_focus();
@@ -169,19 +169,19 @@ impl FileFind {
             let enter = (response.has_focus() || response.lost_focus())
                 && ui.input(|input| input.key_pressed(egui::Key::Enter));
             let prev = ui
-                .button("Previous")
-                .tip("Previous match (Shift+Enter)")
+                .button(tr!("diff-previous"))
+                .tip(tr!("diff-previous-match-shift-enter"))
                 .clicked();
-            let next = ui.button("Next").tip("Next match (Enter)").clicked();
+            let next = ui.button(tr!("diff-next")).tip(tr!("diff-next-match-enter")).clicked();
             let options_changed = ui
                 .toggle_value(&mut self.case, "Aa")
-                .tip("Match case")
+                .tip(tr!("diff-match-case"))
                 .changed()
-                | ui.toggle_value(&mut self.whole, "Word")
-                    .tip("Match whole word")
+                | ui.toggle_value(&mut self.whole, tr!("diff-word"))
+                    .tip(tr!("diff-match-whole-word"))
                     .changed()
                 | ui.toggle_value(&mut self.regex, ".*")
-                    .tip("Use regular expression")
+                    .tip(tr!("diff-use-regular-expression"))
                     .changed();
             if response.changed() || options_changed {
                 self.resume = None;
@@ -205,11 +205,11 @@ impl FileFind {
                 reveal = self.hit.is_some();
             }
             if self.invalid {
-                ui.label("Invalid regular expression");
+                ui.label(tr!("diff-invalid-regular-expression"));
             } else if self.hit.is_none() && !self.query.is_empty() {
-                ui.label("No matches");
+                ui.label(tr!("diff-no-matches"));
             }
-            if widgets::icon_button(ui, Icon::X, 14.0, "Close find").clicked() {
+            if widgets::icon_button(ui, Icon::X, 14.0, tr!("diff-close-find")).clicked() {
                 self.open = false;
             }
             if enter {
@@ -268,21 +268,21 @@ impl FileFind {
         let mut result = None;
         ui.horizontal_wrapped(|ui| {
             ui.add_space(8.0);
-            ui.toggle_value(&mut self.replace, "Replace")
-                .tip("Show replacement controls");
+            ui.toggle_value(&mut self.replace, tr!("diff-replace"))
+                .tip(tr!("diff-show-replacement-controls"));
             if self.replace {
                 ui.add(
                     egui::TextEdit::singleline(&mut self.replacement)
                         .desired_width(180.0)
                         .char_limit(2048)
-                        .hint_text("Replace with"),
+                        .hint_text(tr!("diff-replace-with")),
                 );
                 let enabled = self.hit.is_some();
                 let one = ui
-                    .add_enabled(enabled, egui::Button::new("Replace Match"))
+                    .add_enabled(enabled, egui::Button::new(tr!("diff-replace-match")))
                     .clicked();
                 let all = ui
-                    .add_enabled(enabled, egui::Button::new("Replace All"))
+                    .add_enabled(enabled, egui::Button::new(tr!("diff-replace-all")))
                     .clicked();
                 if one || all {
                     match self.replace_text(content, all) {
@@ -294,7 +294,7 @@ impl FileFind {
                     }
                 }
                 if self.too_large {
-                    ui.colored_label(egui::Color32::LIGHT_RED, "The result would be larger than 8 MiB, so nothing was replaced.");
+                    ui.colored_label(egui::Color32::LIGHT_RED, tr!("diff-the-result-would-be-larger-than"));
                 }
             }
         });

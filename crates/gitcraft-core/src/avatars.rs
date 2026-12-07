@@ -43,10 +43,10 @@ pub fn fetch(email: &str, px: u32) -> Result<Option<Vec<u8>>, String> {
             return Ok(None);
         }
         if !response.status().is_success() {
-            return Err(format!("Gravatar answered {}.", response.status()));
+            return Err(tr!("core-hosting-gravatar-answered", status = response.status()));
         }
         // Read piece by piece and stop at the limit, whether or not the size was announced.
-        let too_large = || Err("The picture is too large.".to_owned());
+        let too_large = || Err(tr!("core-hosting-the-picture-is-too-large").to_owned());
         if response.content_length().is_some_and(|n| n > MAX_BYTES as u64) {
             return too_large();
         }

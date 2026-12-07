@@ -150,7 +150,7 @@ fn ref_picker(ui: &Ui, trigger: &egui::Response, groups: &[(&GitRef, Option<&Git
         let down = key(ui, egui::Key::ArrowDown);
         let field_id = id.with("filter");
         let focus_checkout = ui.memory(|memory| memory.has_focus(field_id)) && key(ui, egui::Key::Enter);
-        let field = ui.add(egui::TextEdit::singleline(&mut state.filter).id(field_id).hint_text("Filter branches and tags").desired_width(ui.available_width()));
+        let field = ui.add(egui::TextEdit::singleline(&mut state.filter).id(field_id).hint_text(tr!("graph-filter-branches-and-tags")).desired_width(ui.available_width()));
         if trigger.clicked() {
             field.request_focus();
         }
@@ -161,7 +161,7 @@ fn ref_picker(ui: &Ui, trigger: &egui::Response, groups: &[(&GitRef, Option<&Git
             .collect();
         if matches.is_empty() {
             state.selected = None;
-            ui.label("No matching branches or tags.");
+            ui.label(tr!("graph-no-matching-branches-or-tags"));
             return;
         }
         let current = if field.changed() { None } else { matches.iter().position(|reference| state.selected.as_deref() == Some(&reference.full)) };
@@ -202,8 +202,8 @@ fn ref_picker(ui: &Ui, trigger: &egui::Response, groups: &[(&GitRef, Option<&Git
             .find(|reference| state.selected.as_deref() == Some(&reference.full)).copied().unwrap_or(matches[selected]);
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            let label = if reference.kind == RefKind::Tag { "Check Out Detached" } else { "Check Out" };
-            let confirm = widgets::small(ui, Kind::Primary, label).tip(format!("Check out {}", reference.name));
+            let label = if reference.kind == RefKind::Tag { tr!("graph-check-out-detached") } else { tr!("graph-check-out") };
+            let confirm = widgets::small(ui, Kind::Primary, label).tip(tr!("graph-check-out-2", name = reference.name));
             if focus_checkout {
                 confirm.request_focus();
             }
@@ -690,14 +690,14 @@ impl App {
     fn save_graph_preset(&mut self, tab: u64) {
         let Some(path) = self.repo(tab).map(|repo| repo.path.clone()) else { return };
         self.dialog = Some(super::dialogs::Dialog::prompt(
-            "Save graph preset", "Preset name", "", "Save Preset",
+            tr!("graph-save-graph-preset"), tr!("graph-preset-name"), "", tr!("graph-save-preset"),
             move |app, values| {
                 let key = graph_layout_key(&path);
                 let mut layouts: RepositoryGraphLayouts = app.settings.get(&key).unwrap_or_default();
                 let input = values.text("value");
                 let name = input.trim();
                 if layouts.named.keys().any(|existing| existing.eq_ignore_ascii_case(name)) {
-                    app.toast(false, "A graph preset already uses that name.");
+                    app.toast(false, tr!("graph-a-graph-preset-already-uses-that"));
                     return;
                 }
                 let current = layouts.active.clone().unwrap_or_else(|| GraphPresentation::profile(&app.settings));
@@ -722,8 +722,8 @@ impl App {
             && !r.loading && !r.page_loading && !r.ui.reveal_more
         {
             ui.horizontal(|ui| {
-                ui.label("The checked-out commit is outside the loaded history.");
-                if widgets::small(ui, Kind::Default, "Go to Checked-out Commit").clicked() {
+                ui.label(tr!("graph-the-checked-out-commit-is-outside"));
+                if widgets::small(ui, Kind::Default, tr!("graph-go-to-checked-out-commit")).clicked() {
                     r.ui.select(Selection::Commit(v.data.head_sha.clone()));
                     r.ui.reveal_more = true;
                     r.ui.reveal_center = true;
@@ -806,9 +806,9 @@ impl App {
             // A slider for keyboards and screen readers: Left / Right resize (Shift: by more),
             // Delete or Backspace resets, as do double-clicks.
             let resp = ui.interact(rect, id, Sense::click_and_drag() | Sense::FOCUSABLE);
-            let name = format!("{} column width", col.key());
+            let name = tr!("graph-column-width", column = col.key());
             resp.widget_info(|| egui::WidgetInfo::slider(true, f64::from(width.round()), &name));
-            ui.ctx().accesskit_node_builder(resp.id, |node| node.set_description("Drag, or use the Left and Right arrow keys, to resize. Double-click or press Delete to reset."));
+            ui.ctx().accesskit_node_builder(resp.id, |node| node.set_description(tr!("graph-drag-or-use-the-left-and")));
             let focused = resp.has_focus();
             ui.painter().line_segment([pos2(right - 0.5, head_rect.top()), pos2(right - 0.5, head_rect.bottom())], Stroke::new(1.0, c.black(0.3)));
             if resp.hovered() || resp.dragged() {
@@ -832,7 +832,7 @@ impl App {
                 let icon = Rect::from_min_size(pos2(x + 8.0, head_rect.top()), vec2(13.0, HEADER));
                 icons::paint(ui, icon, Icon::GitBranch, 13.0, c.white(0.7));
             } else {
-                let title = widgets::fit(ui, "BRANCH / TAG", font.clone(), c.fg3, (lay.refs - 24.0).max(0.0));
+                let title = widgets::fit(ui, tr!("graph-column-branch-tag"), font.clone(), c.fg3, (lay.refs - 24.0).max(0.0));
                 header_painter.galley(pos2(x + 15.0, head_rect.center().y - title.size().y / 2.0), title, c.fg3);
             }
             x += lay.refs;
@@ -849,7 +849,7 @@ impl App {
                 let pin = Rect::from_min_size(pos2(rect.right() - 22.0, rect.top()), vec2(20.0, HEADER));
                 let pr = ui.interact(pin, ui.scope_id().with("pinned_jump"), Sense::click());
                 icons::paint(ui, pin, Icon::Pin, 12.0, if pr.hovered() { c.white(1.0) } else { ACCENT });
-                if pr.tip("Go to the pinned branch").clicked() {
+                if pr.tip(tr!("graph-go-to-the-pinned-branch")).clicked() {
                     later.push(Box::new(move |app| {
                         if let Some(r) = app.repo_mut(tab) {
                             r.ui.select(Selection::Commit(sha));
@@ -864,7 +864,7 @@ impl App {
         let msg_left = x;
         if lay.msg >= 130.0 {
             let clip = Rect::from_min_max(pos2(x, head_rect.top()), pos2(x + lay.msg - 64.0, head_rect.bottom())).intersect(head_rect);
-            ui.painter().with_clip_rect(clip).text(pos2(x + SUMMARY_MARGIN, head_rect.center().y), Align2::LEFT_CENTER, "COMMIT MESSAGE", font.clone(), c.fg3);
+            ui.painter().with_clip_rect(clip).text(pos2(x + SUMMARY_MARGIN, head_rect.center().y), Align2::LEFT_CENTER, tr!("graph-column-commit-message"), font.clone(), c.fg3);
         }
         x += lay.msg;
         // Column settings, description toggle and hidden refs at the message column's right end.
@@ -875,10 +875,10 @@ impl App {
         tx -= 22.0;
         let gear_resp = ui.interact(gear, ui.scope_id().with("columns_menu"), Sense::click());
         icons::paint(ui, gear, Icon::Settings2, 13.0, if gear_resp.hovered() { c.white(1.0) } else { c.white(0.7) });
-        let gear_resp = gear_resp.tip("Column settings");
+        let gear_resp = gear_resp.tip(tr!("graph-column-settings"));
         egui::Popup::menu(&gear_resp).show(|ui| {
-            let mut entries = vec![Entry::Heading("Columns".into())];
-            for (key, label, on) in [("refs", "Branch / Tag", cols.refs), ("graph", "Graph", cols.graph), ("description", "Commit Description", cols.description), ("author", "Author", cols.author), ("date", "Commit Date / Time", cols.date), ("sha", "Sha", cols.sha), ("changes", "Changes", cols.changes)] {
+            let mut entries = vec![Entry::Heading(tr!("graph-columns").into())];
+            for (key, label, on) in [("refs", tr!("graph-branch-tag"), cols.refs), ("graph", tr!("graph-graph"), cols.graph), ("description", tr!("graph-commit-description"), cols.description), ("author", tr!("graph-author"), cols.author), ("date", tr!("graph-commit-date-time"), cols.date), ("sha", tr!("graph-sha"), cols.sha), ("changes", tr!("graph-changes"), cols.changes)] {
                 let path = layout_path.clone();
                 entries.push(item(format!("{}{label}", if on { "✓ " } else { "   " }), move |app| {
                     app.change_graph_presentation(&path, |layout| {
@@ -896,9 +896,9 @@ impl App {
             }
             entries.push(Entry::Separator);
             for (label, columns) in [
-                ("Reset column widths", None),
-                ("Reset columns to default layout", Some(Columns::default())),
-                ("Reset columns to compact layout", Some(Columns { description: false, ..Columns::default() })),
+                (tr!("graph-reset-column-widths"), None),
+                (tr!("graph-reset-columns-to-default-layout"), Some(Columns::default())),
+                (tr!("graph-reset-columns-to-compact-layout"), Some(Columns { description: false, ..Columns::default() })),
             ] {
                 let path = layout_path.clone();
                 entries.push(item(label, move |app| app.change_graph_presentation(&path, |layout| {
@@ -911,7 +911,7 @@ impl App {
             let mut presets = Vec::new();
             if layouts.active.is_none() {
                 let path = layout_path.clone();
-                presets.push(item("Customize this repository", move |app| {
+                presets.push(item(tr!("graph-customize-this-repository"), move |app| {
                     let key = graph_layout_key(&path);
                     let mut layouts: RepositoryGraphLayouts = app.settings.get(&key).unwrap_or_default();
                     layouts.active = Some(GraphPresentation::profile(&app.settings));
@@ -919,12 +919,12 @@ impl App {
                 }));
             } else {
                 let path = layout_path.clone();
-                presets.push(item(if presentation.smart { "✓ Smart Branch Visibility" } else { "Smart Branch Visibility" }, move |app| {
+                presets.push(item(if presentation.smart { tr!("graph-smart-branch-visibility") } else { tr!("graph-smart-branch-visibility-2") }, move |app| {
                     app.change_graph_presentation(&path, |layout| layout.smart = !layout.smart);
                     app.load_repo(tab);
                 }));
             }
-            presets.push(item("Save current layout…", move |app| app.save_graph_preset(tab)));
+            presets.push(item(tr!("graph-save-current-layout"), move |app| app.save_graph_preset(tab)));
             for (name, preset) in &layouts.named {
                 let label = if layouts.active.as_ref() == Some(preset) { format!("✓ {name}") } else { name.clone() };
                 let name = name.clone();
@@ -932,17 +932,17 @@ impl App {
             }
             if layouts.active.is_some() {
                 presets.push(Entry::Separator);
-                presets.push(item("Use profile defaults", move |app| app.choose_graph_preset(tab, None)));
+                presets.push(item(tr!("graph-use-profile-defaults"), move |app| app.choose_graph_preset(tab, None)));
             }
-            entries.push(ctxmenu::sub("Repository graph presets", presets));
+            entries.push(ctxmenu::sub(tr!("graph-repository-graph-presets"), presets));
             entries.push(Entry::Separator);
-            entries.push(item(format!("{}Lazy Load Commits in Graph", if lazy { "✓ " } else { "   " }), move |app| app.settings.set("lazyLoad", !lazy)));
+            entries.push(item(format!("{}{}", if lazy { "✓ " } else { "   " }, tr!("graph-lazy-load-commits")), move |app| app.settings.set("lazyLoad", !lazy)));
             ctxmenu::show(ui, entries, later);
         });
         if tx - 22.0 >= msg_left + 4.0 {
             let desc = Rect::from_min_size(pos2(tx - 22.0, head_rect.top()), vec2(22.0, HEADER));
             tx -= 22.0;
-            let desc_resp = ui.interact(desc, ui.scope_id().with("desc_toggle"), Sense::click()).tip("Show commit description in graph");
+            let desc_resp = ui.interact(desc, ui.scope_id().with("desc_toggle"), Sense::click()).tip(tr!("graph-show-commit-description-in-graph"));
             icons::paint(ui, desc, Icon::MessageSquare, 13.0, if cols.description || desc_resp.hovered() { c.white(1.0) } else { c.white(0.5) });
             if desc_resp.clicked() {
                 let path = layout_path.clone();
@@ -957,18 +957,18 @@ impl App {
             let w = 30.0 + label.len() as f32 * 6.0;
             if tx - w >= msg_left + 4.0 {
                 let eye = Rect::from_min_size(pos2(tx - w, head_rect.top()), vec2(w, HEADER));
-                let eye_resp = ui.interact(eye, ui.scope_id().with("hidden_menu"), Sense::click()).tip("Hidden Branches / Tags");
+                let eye_resp = ui.interact(eye, ui.scope_id().with("hidden_menu"), Sense::click()).tip(tr!("graph-hidden-branches-tags"));
                 let ink = if eye_resp.hovered() { c.white(1.0) } else { WARN };
                 icons::paint(ui, Rect::from_min_size(pos2(eye.left() + 4.0, eye.center().y - 6.5), Vec2::splat(13.0)), Icon::EyeOff, 13.0, ink);
                 ui.painter().text(pos2(eye.left() + 21.0, eye.center().y), Align2::LEFT_CENTER, label, FontId::proportional(11.0), ink);
                 egui::Popup::menu(&eye_resp).show(|ui| {
-                    let mut entries = vec![Entry::Heading("Hidden Branches / Tags".into())];
+                    let mut entries = vec![Entry::Heading(tr!("graph-hidden-branches-tags").into())];
                     for h in &hidden_refs {
                         let full = h.full.clone();
-                        entries.push(item(format!("Show {}", h.name), move |app| app.toggle_ref_list(tab, "hidden", &full)));
+                        entries.push(item(tr!("graph-show", name = h.name), move |app| app.toggle_ref_list(tab, "hidden", &full)));
                     }
                     entries.push(Entry::Separator);
-                    entries.push(item("Show all", move |app| app.clear_list(tab, "hidden")));
+                    entries.push(item(tr!("graph-show-all"), move |app| app.clear_list(tab, "hidden")));
                     ctxmenu::show(ui, entries, later);
                 });
             }
@@ -977,10 +977,10 @@ impl App {
         for (col, w) in &lay.extras {
             ui.painter().with_clip_rect(head_rect).line_segment([pos2(x, head_rect.top()), pos2(x, head_rect.bottom())], Stroke::new(1.0, c.white(0.05)));
             let title = match col {
-                Col::Author => "AUTHOR",
-                Col::Date => "COMMIT DATE / TIME",
-                Col::Sha => "SHA",
-                _ => "CHANGES",
+                Col::Author => tr!("graph-column-author"),
+                Col::Date => tr!("graph-column-commit-date-time"),
+                Col::Sha => tr!("graph-column-sha"),
+                _ => tr!("graph-column-changes"),
             };
             let title = widgets::fit(ui, title, font.clone(), c.fg3, (w - 16.0).max(0.0));
             header_painter.galley(pos2(x + 8.0, head_rect.center().y - title.size().y / 2.0), title, c.fg3);
@@ -1033,22 +1033,22 @@ impl App {
             bar(ui, 28.0, c.panel, |ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add_space(12.0);
-                    if widgets::link(ui, "Clear filters", 12.0).clicked() {
+                    if widgets::link(ui, tr!("graph-clear-filters"), 12.0).clicked() {
                         later.push(Box::new(move |app| app.set_history_filter(tab, None)));
                     }
-                    if widgets::link(ui, "Edit", 12.0).clicked() {
+                    if widgets::link(ui, tr!("graph-edit"), 12.0).clicked() {
                         later.push(Box::new(move |app| app.edit_history_filter(tab)));
                     }
                     let authors = f.author.as_deref().unwrap_or_default().lines().collect::<Vec<_>>().join(", ");
                     let dates = match (f.from_date.as_deref().filter(|date| !date.is_empty()), f.through_date.as_deref().filter(|date| !date.is_empty())) {
-                        (Some(from), Some(through)) => format!("Committer dates {from} through {through} UTC"),
-                        (Some(from), None) => format!("Committer date from {from} UTC"),
-                        (None, Some(through)) => format!("Committer date through {through} UTC"),
+                        (Some(from), Some(through)) => tr!("graph-committer-dates-through-utc", from = from, through = through),
+                        (Some(from), None) => tr!("graph-committer-date-from-utc", from = from),
+                        (None, Some(through)) => tr!("graph-committer-date-through-utc", through = through),
                         (None, None) => String::new(),
                     };
                     let detail = [&authors, &dates, f.path.as_deref().unwrap_or_default(), f.text.as_deref().unwrap_or_default()]
                         .into_iter().filter(|value| !value.is_empty()).collect::<Vec<_>>().join(" · ");
-                    let label = if detail.is_empty() { "Filtered history".to_owned() } else { format!("Filtered history · {detail}") };
+                    let label = if detail.is_empty() { tr!("graph-filtered-history").to_owned() } else { tr!("graph-filtered-history-2", detail = detail) };
                     ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), ui.available_height()), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                         ui.add_space(12.0);
                         ui.add(egui::Label::new(egui::RichText::new(&label).size(12.0).color(c.fg2)).truncate()).on_hover_text(label);
@@ -1060,10 +1060,10 @@ impl App {
             bar(ui, 28.0, WARN.gamma_multiply(0.2), |ui| {
                 ui.add_space(12.0);
                 let names: Vec<String> = solo.iter().map(|f| f.trim_start_matches("refs/heads/").trim_start_matches("refs/remotes/").trim_start_matches("refs/tags/").to_owned()).collect();
-                ui.label(egui::RichText::new(format!("Soloing {} branch{}: {}", solo.len(), if solo.len() == 1 { "" } else { "es" }, names.join(", "))).size(12.0).color(c.fg));
+                ui.label(egui::RichText::new(tr!("graph-soloing-branches", count = solo.len(), names = names.join(", "))).size(12.0).color(c.fg));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add_space(12.0);
-                    if widgets::button(ui, Kind::Default, None, "Stop soloing", 20.0, true).clicked() {
+                    if widgets::button(ui, Kind::Default, None, tr!("graph-stop-soloing"), 20.0, true).clicked() {
                         later.push(Box::new(move |app| app.clear_solo(tab)));
                     }
                 });
@@ -1073,8 +1073,8 @@ impl App {
             bar(ui, 30.0, WARN.gamma_multiply(0.1), |ui| {
                 ui.add_space(12.0);
                 let text = match &b.first_bad {
-                    Some(bad) => format!("First bad commit {}", &bad[..10.min(bad.len())]),
-                    None => format!("Bisect in progress · {} marked · testing {}", b.tested, &v.data.head_sha[..10.min(v.data.head_sha.len())]),
+                    Some(bad) => tr!("graph-first-bad-commit", sha = &bad[..10.min(bad.len())]),
+                    None => tr!("graph-bisect-in-progress-marked-testing", count = b.tested, sha = &v.data.head_sha[..10.min(v.data.head_sha.len())]),
                 };
                 ui.label(egui::RichText::new(text).size(12.0).color(c.fg));
                 ui.add_space(8.0);
@@ -1087,7 +1087,7 @@ impl App {
                         }
                     }
                 }
-                if widgets::link(ui, "Reset bisect", 12.0).clicked() {
+                if widgets::link(ui, tr!("graph-reset-bisect"), 12.0).clicked() {
                     later.push(Box::new(move |app| app.run_bisect(tab, "reset", None, None)));
                 }
             });
@@ -1185,7 +1185,7 @@ impl App {
             let first = ((viewport.top() / ROW).floor() as isize - 4).max(0) as usize;
             let last = (((viewport.bottom() / ROW).ceil() as usize) + 4).min(total.saturating_sub(1));
             if total == 0 {
-                painter.text(origin + viewport.center().to_vec2(), Align2::CENTER_CENTER, "No commits yet — make the first one on the right.", FontId::proportional(13.0), c.fg3);
+                painter.text(origin + viewport.center().to_vec2(), Align2::CENTER_CENTER, tr!("graph-no-commits-yet-make-the-first"), FontId::proportional(13.0), c.fg3);
                 return;
             }
             let full_w = content_w.max(viewport.width() + viewport.left());
@@ -1219,7 +1219,7 @@ impl App {
                     let id = ui.scope_id().with(("wip_input", tab));
                     let focused = ui.memory(|mem| mem.has_focus(id));
                     painter.rect(box_rect, CornerRadius::same(3), c.field, Stroke::new(1.0, if focused { ACCENT } else { c.line2 }), StrokeKind::Inside);
-                    let edit = egui::TextEdit::singleline(&mut text).id(id).frame(egui::Frame::NONE).font(font).hint_text(egui::RichText::new("// WIP").color(c.fg3)).align(Align2::LEFT_CENTER).desired_width(box_w - 12.0);
+                    let edit = egui::TextEdit::singleline(&mut text).id(id).frame(egui::Frame::NONE).font(font).hint_text(egui::RichText::new(tr!("graph-wip-hint")).color(c.fg3)).align(Align2::LEFT_CENTER).desired_width(box_w - 12.0);
                     let er = ui.put(box_rect.shrink2(vec2(6.0, 0.0)), edit);
                     if er.gained_focus() {
                         clicked_row = Some((d, egui::Modifiers::NONE));
@@ -1242,17 +1242,17 @@ impl App {
                         let center = rect.center_top() + vec2(0.0, ROW / 2.0);
                         let center = pos2(origin.x + viewport.center().x, center.y);
                         if let Some(err) = &r.page_error {
-                            let resp = ui.put(Rect::from_center_size(center, vec2(220.0, ROW)), egui::Label::new(egui::RichText::new("Could not load history. Retry").size(12.0).color(c.link)).sense(Sense::click())).tip(err);
+                            let resp = ui.put(Rect::from_center_size(center, vec2(220.0, ROW)), egui::Label::new(egui::RichText::new(tr!("graph-could-not-load-history-retry")).size(12.0).color(c.link)).sense(Sense::click())).tip(err);
                             if resp.clicked() {
                                 want_more = true;
                             }
                         } else if !lazy {
-                            let resp = ui.put(Rect::from_center_size(center, vec2(220.0, ROW)), egui::Label::new(egui::RichText::new("Load more commits").size(12.0).color(c.link)).sense(Sense::click()));
+                            let resp = ui.put(Rect::from_center_size(center, vec2(220.0, ROW)), egui::Label::new(egui::RichText::new(tr!("graph-load-more-commits")).size(12.0).color(c.link)).sense(Sense::click()));
                             if resp.clicked() {
                                 want_more = true;
                             }
                         } else {
-                            painter.text(center, Align2::CENTER_CENTER, "Loading more commits…", FontId::proportional(12.0), c.fg3);
+                            painter.text(center, Align2::CENTER_CENTER, tr!("graph-loading-more-commits"), FontId::proportional(12.0), c.fg3);
                             ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
                         }
                     }
@@ -1343,11 +1343,11 @@ impl App {
                         }
                         let (f2, r2) = (first.clone(), remote.cloned());
                         let lresp = if compact_stack {
-                            lresp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), "Browse branches and tags on this commit"));
+                            lresp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), tr!("graph-browse-branches-and-tags-on-this")));
                             if lresp.has_focus() {
                                 painter.rect_stroke(label_rect, CornerRadius::same(2), Stroke::new(1.0, ACCENT), StrokeKind::Inside);
                             }
-                            lresp.tip("Search branches and tags on this commit")
+                            lresp.tip(tr!("graph-search-branches-and-tags-on-this"))
                         } else if more > 0 {
                             // Hovering the label opens the stack of this commit's branches and tags, and each of its
                             // rows has its own tooltip. A tooltip here would cover that stack.
@@ -1360,7 +1360,7 @@ impl App {
                             let mut items = self.branch_menu(tab, v, &f2);
                             if let Some(rem) = &r2 {
                                 items.push(Entry::Separator);
-                                items.push(ctxmenu::sub(format!("Remote branch: {}", rem.name), self.branch_menu(tab, v, rem)));
+                                items.push(ctxmenu::sub(tr!("graph-remote-branch", name = rem.name), self.branch_menu(tab, v, rem)));
                             }
                             items
                         });
@@ -1369,13 +1369,13 @@ impl App {
                             let mr = Rect::from_min_size(pos2(end_x + 5.0, rect.center().y - INNER / 2.0), vec2(more_w - 5.0, INNER));
                             painter.rect_filled(mr, CornerRadius::same(2), fill);
                             painter.text(mr.center(), Align2::CENTER_CENTER, format!("+{more}"), FontId::proportional(11.0), c.fg);
-                            let mresp = commit_row_target(ui, mr, ui.scope_id().with(("more_refs", tab, &commit.sha)), "Browse branches and tags on this commit", false);
+                            let mresp = commit_row_target(ui, mr, ui.scope_id().with(("more_refs", tab, &commit.sha)), tr!("graph-browse-branches-and-tags-on-this"), false);
                             end_x = mr.right();
                             if mresp.hovered() || mresp.dnd_hover_payload::<BranchDrag>().is_some_and(|source| source.accepts(tab, first)) {
                                 new_hover_ref = Some((i, first.kind == RefKind::Tag));
                                 stack = Some((i, clock));
                             }
-                            Some(mresp.tip("Search branches and tags on this commit"))
+                            Some(mresp.tip(tr!("graph-search-branches-and-tags-on-this")))
                         } else {
                             compact_stack.then_some(lresp)
                         };
@@ -1413,7 +1413,7 @@ impl App {
                                 painter.rect(pill, CornerRadius::same(3), WARN.gamma_multiply(0.25), Stroke::new(1.0, WARN.gamma_multiply(0.8)), StrokeKind::Inside);
                                 painter.galley(pos2(pill.left() + 5.0, pill.center().y - g2.size().y / 2.0), g2, c.white(0.95));
                                 let presp = ui.interact(pill, ui.scope_id().with(("wt_wip", &wt.path)), Sense::click());
-                                if presp.tip(format!("{changes} uncommitted change{} in the worktree at {}. Click to open it.", if changes == 1 { "" } else { "s" }, wt.path)).clicked() {
+                                if presp.tip(tr!("graph-worktree-uncommitted-changes", count = changes, path = wt.path)).clicked() {
                                     let p = wt.path.clone();
                                     later.push(Box::new(move |app| app.open_repo(&p)));
                                 }
@@ -1482,7 +1482,7 @@ impl App {
                                             let mut items = self.branch_menu(tab, v, &g2);
                                             if let Some(rem) = &r2 {
                                                 items.push(Entry::Separator);
-                                                items.push(ctxmenu::sub(format!("Remote branch: {}", rem.name), self.branch_menu(tab, v, rem)));
+                                                items.push(ctxmenu::sub(tr!("graph-remote-branch", name = rem.name), self.branch_menu(tab, v, rem)));
                                             }
                                             items
                                         });
@@ -1580,7 +1580,7 @@ impl App {
                                 clip.text(pos2(cell.left() + 8.0, cell.center().y), Align2::LEFT_CENTER, "…", font, c.fg3);
                             }
                             Some(s) => {
-                                let files = format!("{} file{}", s.files, if s.files == 1 { "" } else { "s" });
+                                let files = tr!("graph-file-count", count = s.files);
                                 let g = painter.layout_no_wrap(files, FontId::proportional(11.0), Color32::from_rgb(0xe2, 0xc0, 0x8d));
                                 let gw = g.size().x;
                                 clip.galley(pos2(cell.left() + 8.0, cell.center().y - g.size().y / 2.0), g, c.fg);
@@ -1855,7 +1855,7 @@ impl App {
                         let (rect, _) = ui.allocate_exact_size(vec2(w, 24.0), Sense::hover());
                         let focused = ui.memory(|m| m.has_focus(id));
                         ui.painter().rect(rect, CornerRadius::same(3), c.field, Stroke::new(1.0, if focused { ACCENT } else { c.white(0.1) }), StrokeKind::Inside);
-                        let edit = egui::TextEdit::singleline(&mut r.ui.search).id(id).frame(egui::Frame::NONE).font(FontId::proportional(12.5)).hint_text(egui::RichText::new("Search commits by message, author or sha").color(c.fg3)).align(Align2::LEFT_CENTER).desired_width(w - 12.0);
+                        let edit = egui::TextEdit::singleline(&mut r.ui.search).id(id).frame(egui::Frame::NONE).font(FontId::proportional(12.5)).hint_text(egui::RichText::new(tr!("graph-search-commits-by-message-author-or")).color(c.fg3)).align(Align2::LEFT_CENTER).desired_width(w - 12.0);
                         let escape = !super::dialog_open(ui.ctx()) && !egui::Popup::is_any_open(ui.ctx())
                             && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
                         let resp = ui.put(rect.shrink2(vec2(6.0, 0.0)), edit);
@@ -1872,35 +1872,35 @@ impl App {
                             resp.surrender_focus();
                             close = true;
                         }
-                        if widgets::icon_button(ui, Icon::ChevronUp, 15.0, "Previous (Shift+Enter)").clicked() {
+                        if widgets::icon_button(ui, Icon::ChevronUp, 15.0, tr!("graph-previous-shift-enter")).clicked() {
                             jump = Some(false);
                         }
-                        if widgets::icon_button(ui, Icon::ChevronDown, 15.0, "Next (Enter)").clicked() {
+                        if widgets::icon_button(ui, Icon::ChevronDown, 15.0, tr!("graph-next-enter")).clicked() {
                             jump = Some(true);
                         }
-                        if widgets::icon_button(ui, Icon::X, 15.0, "Close (Esc)").clicked() {
+                        if widgets::icon_button(ui, Icon::X, 15.0, tr!("graph-close-esc")).clicked() {
                             close = true;
                         }
                     });
                     ui.horizontal_wrapped(|ui| {
-                        if widgets::link(ui, "History filters", 11.5).clicked() {
+                        if widgets::link(ui, tr!("graph-history-filters"), 11.5).clicked() {
                             later.push(Box::new(move |app| app.edit_history_filter(tab)));
                         }
                         ui.add_space(8.0);
                         if !r.ui.search.trim().is_empty() && !changed {
                             let position = current.and_then(|i| matches.binary_search(&i).ok()).map_or(0, |i| i + 1);
-                            let count = if v.data.has_more { "loaded matches" } else { "matches" };
-                            let progress = if position == 0 { format!("{} {count}", matches.len()) } else { format!("{position} of {} {count}", matches.len()) };
+                            let scope = if v.data.has_more { "loaded" } else { "all" };
+                            let progress = if position == 0 { tr!("graph-search-match-count", scope = scope, count = matches.len()) } else { tr!("graph-search-match-position", scope = scope, position = position, count = matches.len()) };
                             ui.label(egui::RichText::new(progress).size(11.5).color(c.fg2));
                             if r.ui.search_advance.is_some() && (r.page_loading || r.loading) {
-                                ui.label(egui::RichText::new("Searching older commits…").size(11.5).color(c.fg2));
+                                ui.label(egui::RichText::new(tr!("graph-searching-older-commits")).size(11.5).color(c.fg2));
                             } else if v.data.has_more && search_match(matches, current, true, true).is_none()
-                                && widgets::link(ui, "Search older commits", 11.5).clicked()
+                                && widgets::link(ui, tr!("graph-search-older-commits"), 11.5).clicked()
                             {
                                 jump = Some(true);
                             }
                             if let Some(error) = &r.page_error {
-                                ui.label(egui::RichText::new("Could not load older commits").size(11.5).color(WARN)).tip(error);
+                                ui.label(egui::RichText::new(tr!("graph-could-not-load-older-commits")).size(11.5).color(WARN)).tip(error);
                             }
                         }
                     });
@@ -1976,16 +1976,16 @@ fn author_tip(name: &str, email: &str) -> String {
 
 /// The tooltip's mention of a branch's open pull request.
 fn pr_note(pr: Option<u64>) -> String {
-    pr.map(|number| format!("\nPull request #{number}")).unwrap_or_default()
+    pr.map(|number| tr!("graph-pull-request", number = number)).unwrap_or_default()
 }
 
 /// "v0.1.3 (Tag)", "main (Current Branch)".
 fn describe_ref(r: &GitRef, v: &RepoView) -> String {
     let kind = match r.kind {
-        RefKind::Tag => "Tag",
-        RefKind::Remote => "Remote Branch",
-        RefKind::Local if Some(&r.name) == v.data.head_branch.as_ref() => "Current Branch",
-        RefKind::Local => "Local Branch",
+        RefKind::Tag => tr!("graph-tag"),
+        RefKind::Remote => tr!("graph-remote-branch-2"),
+        RefKind::Local if Some(&r.name) == v.data.head_branch.as_ref() => tr!("graph-current-branch"),
+        RefKind::Local => tr!("graph-local-branch"),
     };
     let label = format!("{} ({kind})", r.name);
     if r.kind == RefKind::Local { format!("{label}\n{}", tracking_description(r)) } else { label }
@@ -2003,17 +2003,16 @@ pub(super) fn fetch_note(branch: &GitRef, view: &RepoView, history: &super::repo
 pub(super) fn tracking_description(branch: &GitRef) -> String {
     let upstream = &branch.upstream;
     if branch.upstream_gone {
-        return format!("Upstream {upstream} is missing locally. Fetch with pruning or set a new upstream.");
+        return tr!("graph-upstream-is-missing-locally-fetch-with", upstream = upstream);
     }
     if upstream.is_empty() {
-        return "No upstream branch configured.".into();
+        return tr!("graph-no-upstream-branch-configured").into();
     }
-    let commits = |count| if count == 1 { "commit" } else { "commits" };
     match (branch.ahead, branch.behind) {
-        (0, 0) => format!("Up to date with the local ref for {upstream}."),
-        (ahead, 0) => format!("{ahead} {} ahead of the local ref for {upstream}.", commits(ahead)),
-        (0, behind) => format!("{behind} {} behind the local ref for {upstream}.", commits(behind)),
-        (ahead, behind) => format!("{ahead} ahead and {behind} behind the local ref for {upstream}."),
+        (0, 0) => tr!("graph-up-to-date-with-upstream", upstream = upstream),
+        (ahead, 0) => tr!("graph-ahead-of-upstream", count = ahead, upstream = upstream),
+        (0, behind) => tr!("graph-behind-upstream", count = behind, upstream = upstream),
+        (ahead, behind) => tr!("graph-ahead-and-behind-upstream", ahead = ahead, behind = behind, upstream = upstream),
     }
 }
 
@@ -2134,12 +2133,13 @@ fn state_banner(ui: &mut Ui, tab: u64, v: &RepoView, note: &str, later: &mut Vec
         _ => None,
     };
     let text = match &v.data.conflict_labels {
-        Some((cur, inc)) if merging => format!("Merging {inc} into {cur}"),
-        Some((cur, inc)) if rebasing => format!("Rebasing {inc} onto {cur}"),
-        None if merging => "Merge in progress".into(),
-        None if rebasing => "Rebase in progress".into(),
-        _ => format!("{note} in progress"),
-    } + if v.data.status.conflicted { " — merge conflicts detected" } else { "" };
+        Some((cur, inc)) if merging => tr!("graph-merging-into", incoming = inc, current = cur),
+        Some((cur, inc)) if rebasing => tr!("graph-rebasing-onto", incoming = inc, current = cur),
+        None if merging => tr!("graph-merge-in-progress").to_owned(),
+        None if rebasing => tr!("graph-rebase-in-progress").to_owned(),
+        _ => tr!("graph-operation-in-progress", state = note),
+    };
+    let text = if v.data.status.conflicted { tr!("graph-with-merge-conflicts", status = text) } else { text };
     let recovery = move |command: &'static str| -> Action {
         match sequencer {
             Some(op) => Action::Sequencer { operation: op.into(), command: command.into(), expected: None },
@@ -2151,22 +2151,22 @@ fn state_banner(ui: &mut Ui, tab: u64, v: &RepoView, note: &str, later: &mut Vec
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(8.0);
             ui.spacing_mut().item_spacing.x = 8.0;
-            let operation = sequencer.unwrap_or("Rebase");
-            let abort = if merging { "Abort Merge".to_owned() } else { format!("Abort {operation}") };
-            let proceed = format!("Continue {operation}");
+            let operation = sequencer.unwrap_or("rebase");
+            let abort = if merging { tr!("graph-abort-merge").to_owned() } else { tr!("graph-abort-operation", operation = operation) };
+            let proceed = tr!("graph-continue-operation", operation = operation);
             let more_actions = rebasing || sequencer.is_some();
             let (abort_clicked, continue_clicked, skip_clicked) = if ui.available_width() < if more_actions { 340.0 } else { 140.0 } {
-                ui.menu_button("Recovery", |ui| {
+                ui.menu_button(tr!("graph-recovery"), |ui| {
                     let abort_clicked = widgets::small(ui, Kind::Danger, &abort).clicked();
                     let continue_clicked = more_actions && widgets::small(ui, Kind::Success, &proceed).clicked();
-                    let skip_clicked = more_actions && widgets::small(ui, Kind::Default, "Skip Commit").clicked();
+                    let skip_clicked = more_actions && widgets::small(ui, Kind::Default, tr!("graph-skip-commit")).clicked();
                     if abort_clicked || continue_clicked || skip_clicked { ui.close(); }
                     (abort_clicked, continue_clicked, skip_clicked)
                 }).inner.unwrap_or_default()
             } else {
                 let abort_clicked = widgets::small(ui, Kind::Danger, &abort).clicked();
                 let continue_clicked = more_actions && widgets::small(ui, Kind::Success, &proceed).clicked();
-                let skip_clicked = more_actions && widgets::small(ui, Kind::Default, "Skip Commit").clicked();
+                let skip_clicked = more_actions && widgets::small(ui, Kind::Default, tr!("graph-skip-commit")).clicked();
                 (abort_clicked, continue_clicked, skip_clicked)
             };
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -2176,13 +2176,13 @@ fn state_banner(ui: &mut Ui, tab: u64, v: &RepoView, note: &str, later: &mut Vec
             if abort_clicked {
                 let a = if merging {
                     let Some(merge_head) = v.data.merge_head.clone() else {
-                        later.push(Box::new(|app| app.toast(false, "Git could not verify the merge. Refresh the repository and try again.")));
+                        later.push(Box::new(|app| app.toast(false, tr!("graph-git-could-not-verify-the-merge"))));
                         return;
                     };
                     Action::AbortMerge { head: v.data.head_sha.clone(), merge_head }
                 } else {
                     let Some(token) = v.data.abort_token.clone() else {
-                        later.push(Box::new(|app| app.toast(false, "Git could not verify the operation. Refresh the repository and try again.")));
+                        later.push(Box::new(|app| app.toast(false, tr!("graph-git-could-not-verify-the-operation"))));
                         return;
                     };
                     let expected = gitcraft_core::git::AbortGuard { head: v.data.head_sha.clone(), token };
@@ -2192,9 +2192,9 @@ fn state_banner(ui: &mut Ui, tab: u64, v: &RepoView, note: &str, later: &mut Vec
                     }
                 };
                 let text = match a {
-                    Action::AbortMerge { .. } => "Git will try to restore the index and working tree from before the merge. Review Working Changes afterward, especially if the merge started with local edits.",
-                    Action::AbortRebase { .. } => "Git will return the branch to its pre-rebase tip. Edits made during the rebase can be lost. Review Working Changes afterward for any reapplied autostash.",
-                    _ => "Git will stop this operation and try to restore its starting state. Conflict resolutions made during the operation can be lost.",
+                    Action::AbortMerge { .. } => tr!("graph-git-will-try-to-restore-the"),
+                    Action::AbortRebase { .. } => tr!("graph-git-will-return-the-branch-to"),
+                    _ => tr!("graph-git-will-stop-this-operation-and"),
                 };
                 let guard = (v.data.head_sha.clone(), note.to_owned());
                 later.push(Box::new(move |app| {
@@ -2205,7 +2205,7 @@ fn state_banner(ui: &mut Ui, tab: u64, v: &RepoView, note: &str, later: &mut Vec
                         if current {
                             app.act(tab, a);
                         } else {
-                            app.toast(false, "The Git operation changed. Review the current state before aborting.");
+                            app.toast(false, tr!("graph-the-git-operation-changed-review-the"));
                         }
                     }));
                 }));

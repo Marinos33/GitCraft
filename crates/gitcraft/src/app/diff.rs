@@ -186,10 +186,10 @@ fn editor_id(editor: u64) -> egui::Id {
 pub fn source_label(src: &DiffSource) -> String {
     let short = |s: &str| s.chars().take(6).collect::<String>();
     match src {
-        DiffSource::Unstaged => "Unstaged".into(),
-        DiffSource::Staged => "Staged".into(),
+        DiffSource::Unstaged => tr!("diff-unstaged").into(),
+        DiffSource::Staged => tr!("diff-staged").into(),
         DiffSource::Commit(sha) => short(sha),
-        DiffSource::Range(a, b) => format!("{} → {}", short(a), if b == WORKDIR { "Working folder".into() } else { short(b) }),
+        DiffSource::Range(a, b) => format!("{} → {}", short(a), if b == WORKDIR { tr!("diff-working-folder").into() } else { short(b) }),
     }
 }
 
@@ -199,8 +199,8 @@ pub(super) fn rename_paths(ui: &mut Ui, previous: &str, current: &str, later: &m
         ui.set_min_width(ui.available_width());
         ui.spacing_mut().item_spacing.y = 2.0;
         for (label, path, copy_tip) in [
-            ("Previous path", previous, "Copy previous path"),
-            ("Current path", current, "Copy current path"),
+            (tr!("diff-previous-path"), previous, tr!("diff-copy-previous-path")),
+            (tr!("diff-current-path"), current, tr!("diff-copy-current-path")),
         ] {
             ui.horizontal(|ui| {
                 ui.add_sized([85.0, 20.0], egui::Label::new(egui::RichText::new(label).size(11.5).color(c.fg3)));
@@ -229,56 +229,61 @@ fn data_url_bytes(url: &str) -> Option<Vec<u8>> {
     base64::engine::general_purpose::STANDARD.decode(data).ok()
 }
 
-fn format_file_size(bytes: u64) -> String {
+/// A size in bytes, KiB, MiB or GiB with one decimal.
+pub(crate) fn format_file_size(bytes: u64) -> String {
     const KIB: u64 = 1024;
-    for (unit, size) in [("GiB", KIB * KIB * KIB), ("MiB", KIB * KIB), ("KiB", KIB)] {
-        if bytes >= size {
-            return format!("{:.1} {unit}", bytes as f64 / size as f64);
-        }
+    let size = |unit: u64| format!("{:.1}", bytes as f64 / unit as f64);
+    if bytes >= KIB * KIB * KIB {
+        tr!("diff-size-gib", size = size(KIB * KIB * KIB))
+    } else if bytes >= KIB * KIB {
+        tr!("diff-size-mib", size = size(KIB * KIB))
+    } else if bytes >= KIB {
+        tr!("diff-size-kib", size = size(KIB))
+    } else {
+        tr!("diff-size-bytes", count = bytes)
     }
-    format!("{bytes} {}", if bytes == 1 { "byte" } else { "bytes" })
 }
 
 fn lfs_file_details(ui: &mut Ui, tab: u64, target: &DiffTarget, file: &FileVersions, lfs: &gitcraft_core::files::LfsFilePreview, busy: bool, later: &mut Vec<Later>) {
     let c = p();
     let (status, ink) = match lfs.cached {
-        Some(true) => ("Cached locally", GOOD),
-        Some(false) => ("Download required", super::theme::WARN),
-        None => ("Git LFS status unavailable", super::theme::WARN),
+        Some(true) => (tr!("diff-cached-locally"), GOOD),
+        Some(false) => (tr!("diff-download-required"), super::theme::WARN),
+        None => (tr!("diff-git-lfs-status-unavailable"), super::theme::WARN),
     };
     ui.add_space(8.0);
     egui::Frame::new().fill(c.panel).corner_radius(CornerRadius::same(5)).inner_margin(egui::Margin::same(11))
         .outer_margin(egui::Margin::symmetric(8, 0)).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
-                ui.label(egui::RichText::new("Git LFS object").strong().size(13.5));
+                ui.label(egui::RichText::new(tr!("diff-git-lfs-object")).strong().size(13.5));
                 ui.label(egui::RichText::new(format_file_size(lfs.object_size)).size(12.0).color(c.fg2));
                 ui.label(egui::RichText::new(status).size(12.0).color(ink));
             });
             let oid = &lfs.oid[..12];
-            let object = lfs.previous_oid.as_ref().map_or_else(|| format!("Object {oid}"), |old| format!("Object {} → {oid}", &old[..12]));
+            let object = lfs.previous_oid.as_ref().map_or_else(|| tr!("diff-object", oid = oid), |old| tr!("diff-object-2", old = &old[..12], oid = oid));
             ui.add(egui::Label::new(egui::RichText::new(object).monospace().size(11.5).color(c.fg2)).truncate()).tip(&lfs.oid);
             let message = match (lfs.cached, lfs.matching_worktree_pointer, lfs.restore_eligible) {
-                (None, _, _) => "Install or enable Git LFS to recover the stored object.",
-                (Some(false), true, _) => "The working file contains a pointer. Download the object before restoring it.",
-                (Some(true), true, false) => "GitCraft could not verify this pointer against the staged and committed file. Check those versions and any Git LFS extensions.",
-                (Some(true), true, true) => "Restore the working file to replace its pointer with the cached contents.",
-                (Some(false), false, _) => "Download this revision's object to the local cache.",
-                (Some(true), false, _) => "The object is available in the cache for this revision.",
+                (None, _, _) => tr!("diff-install-or-enable-git-lfs-to"),
+                (Some(false), true, _) => tr!("diff-the-working-file-contains-a-pointer"),
+                (Some(true), true, false) => tr!("diff-gitcraft-could-not-verify-this-pointer"),
+                (Some(true), true, true) => tr!("diff-restore-the-working-file-to-replace"),
+                (Some(false), false, _) => tr!("diff-download-this-revisions-object-to-the"),
+                (Some(true), false, _) => tr!("diff-the-object-is-available-in-the"),
             };
             ui.add(egui::Label::new(egui::RichText::new(message).size(12.0).color(c.fg2)).wrap());
-            if lfs.cached == Some(false) && widgets::button(ui, Kind::Primary, Some(Icon::Download), "Download object", 24.0, !busy).clicked() {
+            if lfs.cached == Some(false) && widgets::button(ui, Kind::Primary, Some(Icon::Download), tr!("diff-download-object"), 24.0, !busy).clicked() {
                 let action = Action::LfsFetchObject { file: lfs.source_path.clone(), revision: lfs.source_revision.clone(), oid: lfs.oid.clone() };
                 later.push(Box::new(move |app| app.act(tab, action)));
             }
             if lfs.restore_eligible
-                && widgets::button(ui, Kind::Primary, None, "Restore working file", 24.0, !busy).clicked()
+                && widgets::button(ui, Kind::Primary, None, tr!("diff-restore-working-file"), 24.0, !busy).clicked()
             {
                 let action = Action::LfsCheckoutObject { file: target.file.clone(), oid: lfs.oid.clone() };
                 later.push(Box::new(move |app| app.act(tab, action)));
             }
             if file.worktree_copy && !lfs.matching_worktree_pointer
-                && widgets::link(ui, "Reveal working file", 12.5).clicked()
+                && widgets::link(ui, tr!("diff-reveal-working-file"), 12.5).clicked()
             {
                 let path = target.file.clone();
                 later.push(Box::new(move |app| app.reveal_file(tab, &path)));
@@ -293,26 +298,26 @@ fn binary_file_details(ui: &mut Ui, tab: u64, target: &DiffTarget, file: &FileVe
         .outer_margin(egui::Margin::symmetric(8, 0)).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             let title = if file.too_large {
-                format!("File exceeds the {} preview limit", format_file_size(file.preview_limit as u64))
+                tr!("diff-file-exceeds-the-preview-limit", limit = format_file_size(file.preview_limit as u64))
             } else {
-                "Binary file".into()
+                tr!("diff-binary-file").into()
             };
             ui.add(egui::Label::new(egui::RichText::new(title).strong().size(13.5)).wrap());
             ui.horizontal_wrapped(|ui| {
-                for (label, size) in [("Before", file.old_size), ("After", file.new_size)] {
+                for (label, size) in [(tr!("diff-before"), file.old_size), (tr!("diff-after"), file.new_size)] {
                     if let Some(size) = size {
                         ui.label(egui::RichText::new(format!("{label}  {}", format_file_size(size))).size(12.0).color(c.fg2))
-                            .tip(format!("{size} bytes"));
+                            .tip(tr!("diff-size-bytes", count = size));
                         ui.add_space(10.0);
                     }
                 }
             });
             ui.horizontal_wrapped(|ui| {
-                if file.too_large && !*allow_large && widgets::link(ui, "Load preview (up to 20 MiB)", 12.5).clicked() {
+                if file.too_large && !*allow_large && widgets::link(ui, tr!("diff-load-preview-up-to-20-mib"), 12.5).clicked() {
                     *allow_large = true;
                 }
                 if file.worktree_copy && !file.lfs.as_ref().is_some_and(|info| info.matching_worktree_pointer)
-                    && widgets::link(ui, "Reveal working file", 12.5).clicked()
+                    && widgets::link(ui, tr!("diff-reveal-working-file"), 12.5).clicked()
                 {
                     let path = target.file.clone();
                     later.push(Box::new(move |app| app.reveal_file(tab, &path)));
@@ -431,7 +436,7 @@ impl App {
             let saved = gitcraft_core::files::save_formatted_token(dir, &target.file, &draft, token.as_deref(), format, reviewed.as_deref())
                 .map_err(|error| {
                     if reviewed.is_some() && (error.contains("ENCODING_UNREPRESENTABLE") || error.contains("ENCODING_DECODE_LOSS")) {
-                        "The file no longer matches the encoding preview. Review the format again before saving.".into()
+                        tr!("diff-the-file-no-longer-matches-the").into()
                     } else {
                         error
                     }
@@ -454,17 +459,17 @@ impl App {
         repo.diff_ui.format_preview = Some(request);
         let (path, file, editor, edits) = (repo.path.clone(), target.file.clone(), repo.diff_ui.editor, repo.diff_ui.edits);
         let fields = vec![
-            Field::new("encoding", "Encoding", FieldKind::Select(vec![
-                ("current".into(), "Keep current encoding".into()),
-                ("utf8".into(), "UTF-8 with BOM".into()),
+            Field::new("encoding", tr!("diff-encoding"), FieldKind::Select(vec![
+                ("current".into(), tr!("diff-keep-current-encoding").into()),
+                ("utf8".into(), tr!("diff-utf-8-with-bom").into()),
             ])),
-            Field::new("endings", "Line endings", FieldKind::Select(vec![
-                ("current".into(), "Keep normal save behavior".into()),
-                ("lf".into(), "Convert all to LF".into()),
-                ("crlf".into(), "Convert all to CRLF".into()),
+            Field::new("endings", tr!("diff-line-endings"), FieldKind::Select(vec![
+                ("current".into(), tr!("diff-keep-normal-save-behavior").into()),
+                ("lf".into(), tr!("diff-convert-all-to-lf").into()),
+                ("crlf".into(), tr!("diff-convert-all-to-crlf").into()),
             ])),
         ];
-        self.dialog = Some(Dialog::form("Review file format", fields, "Preview", move |app, values| {
+        self.dialog = Some(Dialog::form(tr!("diff-review-file-format"), fields, tr!("diff-preview"), move |app, values| {
             let format = SaveFormat {
                 utf8_bom: values.text("encoding") == "utf8",
                 line_ending: match values.text("endings").as_str() {
@@ -490,19 +495,20 @@ impl App {
                     let preview = match preview {
                         Ok(preview) => preview,
                         Err(error) => {
-                            app.dialog = Some(Dialog::info("File format preview unavailable", &error));
+                            app.dialog = Some(Dialog::info(tr!("diff-file-format-preview-unavailable"), &error));
                             return;
                         }
                     };
                     let editor_endings = if app.editor_prefs(&app.ctx).crlf { "CRLF" } else { "LF" };
-                    let summary = format!(
-                        "{file}\n\nRepository decoder · {}\nNew editor lines · {editor_endings}\n\nOn disk\n{} · {} · {} bytes\n\nAfter saving\n{} · {} · {} bytes",
-                        preview.configured_encoding, preview.original_encoding, preview.original_lines,
-                        preview.original_bytes, preview.output_encoding, preview.output_lines, preview.output_bytes,
+                    let summary = tr!(
+                        "diff-file-format-summary",
+                        file = file, decoder = preview.configured_encoding, editor_endings = editor_endings,
+                        original_encoding = preview.original_encoding, original_lines = preview.original_lines, original_bytes = preview.original_bytes,
+                        output_encoding = preview.output_encoding, output_lines = preview.output_lines, output_bytes = preview.output_bytes,
                     );
-                    app.dialog = Some(Dialog::confirm_with("Preview file format", &summary, "Save Reviewed Format", false, move |app, _| {
+                    app.dialog = Some(Dialog::confirm_with(tr!("diff-preview-file-format"), &summary, tr!("diff-save-reviewed-format"), false, move |app, _| {
                         if !is_current(app) {
-                            app.toast(false, "The editor changed. Review the file format again.");
+                            app.toast(false, tr!("diff-the-editor-changed-review-the-file"));
                             return;
                         }
                         if let Some(repo) = app.repo_mut(tab) {
@@ -537,7 +543,7 @@ impl App {
                     }
                 }
                 let name = file.rsplit('/').next().unwrap_or(&file).to_owned();
-                self.toast(true, format!("Saved {name}"));
+                self.toast(true, tr!("diff-saved", name = name));
                 self.diff_changed(tab);
                 self.load_repo(tab);
                 // Edits made while saving are still unsaved: whatever waited for the save stays put.
@@ -546,9 +552,9 @@ impl App {
             Err(e) if e.contains("ENCODING_UNREPRESENTABLE") || e.contains("ENCODING_DECODE_LOSS") => {
                 let held = self.hold_for_conversion(tab, super::guard::Editor::File);
                 self.dialog = Some(super::dialogs::Dialog::confirm_with(
-                    "Save this file as UTF-8?",
-                    "The current encoding cannot represent every character. The original file is unchanged. Convert this file to UTF-8 with a byte-order mark to preserve your text?",
-                    "Save as UTF-8",
+                    tr!("diff-save-this-file-as-utf-8"),
+                    tr!("diff-the-current-encoding-cannot-represent-every"),
+                    tr!("diff-save-as-utf-8"),
                     false,
                     move |app, _| {
                         app.resume_after_conversion(&held);
@@ -638,7 +644,7 @@ impl App {
         if v.is_some_and(|v| v.decoding_loss) {
             let (bar, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
             ui.painter().rect_filled(bar, CornerRadius::ZERO, super::theme::WARN.gamma_multiply(0.1));
-            ui.painter().text(pos2(bar.left() + 12.0, bar.center().y), Align2::LEFT_CENTER, "Some bytes could not be decoded. Choose the correct repository encoding before editing.", FontId::proportional(12.0), super::theme::WARN);
+            ui.painter().text(pos2(bar.left() + 12.0, bar.center().y), Align2::LEFT_CENTER, tr!("diff-some-bytes-could-not-be-decoded"), FontId::proportional(12.0), super::theme::WARN);
         }
         // Path bar.
         let (bar, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
@@ -653,9 +659,9 @@ impl App {
         let mut right = bar.right() - 8.0;
         let back = Rect::from_min_size(pos2(right - 24.0, bar.center().y - 12.0), Vec2::splat(24.0));
         let return_label = match target.source {
-            DiffSource::Commit(_) => "Back to commit details (Esc)",
-            DiffSource::Range(..) => "Back to comparison (Esc)",
-            _ => "Back to working changes (Esc)",
+            DiffSource::Commit(_) => tr!("diff-back-to-commit-details-esc"),
+            DiffSource::Range(..) => tr!("diff-back-to-comparison-esc"),
+            _ => tr!("diff-back-to-working-changes-esc"),
         };
         let return_button = ui.interact(back, ui.scope_id().with("diff_close"), Sense::click()).tip(return_label);
         return_button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), return_label));
@@ -666,17 +672,17 @@ impl App {
         right -= 30.0;
         let mut bar_ui = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(bar.left() + 32.0, bar.top()), pos2(right, bar.bottom()))).layout(egui::Layout::right_to_left(egui::Align::Center)));
         bar_ui.spacing_mut().item_spacing.x = 8.0;
-        if can_unstage && widgets::small(&mut bar_ui, Kind::Danger, "Unstage File").clicked() {
+        if can_unstage && widgets::small(&mut bar_ui, Kind::Danger, tr!("diff-unstage-file")).clicked() {
             let f = target.file.clone();
             later.push(Box::new(move |app| app.act_quiet(tab, Action::Unstage { paths: vec![f] }, true)));
         }
-        if can_stage && widgets::small(&mut bar_ui, Kind::Success, "Stage File").clicked() {
+        if can_stage && widgets::small(&mut bar_ui, Kind::Success, tr!("diff-stage-file")).clicked() {
             let f = target.file.clone();
             later.push(Box::new(move |app| app.act_quiet(tab, Action::Stage { paths: vec![f] }, true)));
         }
         let spare_metadata = w >= 320.0 || !(can_stage || can_unstage);
         if let Some(v) = v && spare_metadata {
-            let encoding = if v.binary { "Binary" } else { v.encoding.as_str() };
+            let encoding = if v.binary { tr!("diff-binary") } else { v.encoding.as_str() };
             bar_ui.label(egui::RichText::new(encoding).size(11.0).color(c.fg3));
         }
         // Lines removed and added: from the hunks, or from the whole-file comparison in the
@@ -721,24 +727,24 @@ impl App {
                 ui.spacing_mut().item_spacing = vec2(5.0, 4.0);
                 let show_diff_controls = !r.diff_ui.file_view;
                 let (next, prev) = ui.horizontal_wrapped(|ui| {
-                    let prev = show_diff_controls && toggle(ui, Icon::ArrowUp, "Previous change", false);
-                    let next = show_diff_controls && toggle(ui, Icon::ArrowDown, "Next change", false);
-                    for (label, file_view) in [("File View", true), ("Diff View", false)] {
+                    let prev = show_diff_controls && toggle(ui, Icon::ArrowUp, tr!("diff-previous-change"), false);
+                    let next = show_diff_controls && toggle(ui, Icon::ArrowDown, tr!("diff-next-change"), false);
+                    for (label, file_view) in [(tr!("diff-file-view"), true), (tr!("diff-diff-view"), false)] {
                         if ui.selectable_label(r.diff_ui.file_view == file_view, label).clicked() && r.diff_ui.file_view != file_view {
                             r.diff_ui.find.source_changed();
                             r.diff_ui.file_view = file_view;
                         }
                     }
-                    let modes = [("hunk", Icon::Rows3, "Hunk View"), ("inline", Icon::TextQuote, "Inline View"), ("split", Icon::Columns2, "Split View")];
+                    let modes = [("hunk", Icon::Rows3, tr!("diff-hunk-view")), ("inline", Icon::TextQuote, tr!("diff-inline-view")), ("split", Icon::Columns2, tr!("diff-split-view"))];
                     if compact {
-                        let display = widgets::button(ui, Kind::Default, Some(Icon::Settings2), "Display", 22.0, true).tip("Diff display settings");
+                        let display = widgets::button(ui, Kind::Default, Some(Icon::Settings2), tr!("diff-display"), 22.0, true).tip(tr!("diff-diff-display-settings"));
                         egui::Popup::menu(&display).show(|ui| {
-                            if ui.selectable_label(wrap, "Word Wrap").clicked() {
+                            if ui.selectable_label(wrap, tr!("diff-word-wrap")).clicked() {
                                 later.push(Box::new(move |app| app.settings.set("wordWrap", !wrap)));
                                 ui.close();
                             }
                             if show_diff_controls {
-                                if ui.selectable_label(ignore_ws, "Ignore Leading/Trailing Whitespace").clicked() {
+                                if ui.selectable_label(ignore_ws, tr!("diff-ignore-leading-trailing-whitespace")).clicked() {
                                     later.push(Box::new(move |app| app.settings.set("ignoreWhitespace", !ignore_ws)));
                                     ui.close();
                                 }
@@ -752,11 +758,11 @@ impl App {
                             }
                         });
                     } else {
-                        if toggle(ui, Icon::WrapText, "Word Wrap", wrap) {
+                        if toggle(ui, Icon::WrapText, tr!("diff-word-wrap"), wrap) {
                             later.push(Box::new(move |app| app.settings.set("wordWrap", !wrap)));
                         }
                         if show_diff_controls {
-                            if toggle(ui, Icon::Pilcrow, "Ignore Leading/Trailing Whitespace", ignore_ws) {
+                            if toggle(ui, Icon::Pilcrow, tr!("diff-ignore-leading-trailing-whitespace"), ignore_ws) {
                                 later.push(Box::new(move |app| app.settings.set("ignoreWhitespace", !ignore_ws)));
                             }
                             for (mode, icon, label) in modes {
@@ -768,10 +774,10 @@ impl App {
                     }
                     if !show_diff_controls {
                         let markdown = is_markdown(&target.file) && v.is_some_and(|v| !v.binary && !v.too_large) && !r.diff_ui.editing;
-                        if markdown && toggle(ui, Icon::FileText, if r.diff_ui.md_preview { "Show the Markdown code" } else { "Preview the Markdown" }, r.diff_ui.md_preview) {
+                        if markdown && toggle(ui, Icon::FileText, if r.diff_ui.md_preview { tr!("diff-show-the-markdown-code") } else { tr!("diff-preview-the-markdown") }, r.diff_ui.md_preview) {
                             r.diff_ui.md_preview = !r.diff_ui.md_preview;
                         }
-                        if v.is_some_and(|v| !v.binary && !v.too_large) && toggle(ui, Icon::Search, "Find in file", r.diff_ui.find.open) {
+                        if v.is_some_and(|v| !v.binary && !v.too_large) && toggle(ui, Icon::Search, tr!("diff-find-in-file"), r.diff_ui.find.open) {
                             r.diff_ui.find.show();
                         }
                     }
@@ -780,21 +786,21 @@ impl App {
                 ui.horizontal_wrapped(|ui| {
                     if lockable {
                         let text = match (&lock, &r.side.locks) {
-                            (Some(l), _) if l.ours => "LFS locked by you".to_owned(),
-                            (Some(l), _) => format!("LFS locked by {}", if l.owner.is_empty() { "another user" } else { &l.owner }),
-                            (None, Some(Err(_))) => "Could not verify LFS lock".into(),
-                            (None, None) => "Checking LFS lock…".into(),
-                            (None, Some(Ok(_))) => "LFS read-only".into(),
+                            (Some(l), _) if l.ours => tr!("diff-lfs-locked-by-you").to_owned(),
+                            (Some(l), _) => tr!("diff-lfs-locked-by", owner = if l.owner.is_empty() { tr!("diff-another-user") } else { &l.owner }),
+                            (None, Some(Err(_))) => tr!("diff-could-not-verify-lfs-lock").into(),
+                            (None, None) => tr!("diff-checking-lfs-lock").into(),
+                            (None, Some(Ok(_))) => tr!("diff-lfs-read-only").into(),
                         };
                         ui.label(egui::RichText::new(text).size(11.0).color(c.fg3));
-                        if lock.is_none() && matches!(r.side.locks, Some(Ok(_))) && widgets::small(ui, Kind::Default, "Lock file").clicked() {
+                        if lock.is_none() && matches!(r.side.locks, Some(Ok(_))) && widgets::small(ui, Kind::Default, tr!("diff-lock-file")).clicked() {
                             let f = target.file.clone();
                             later.push(Box::new(move |app| app.act(tab, Action::LfsLock { path: f })));
                         }
                     }
                     if editable && !r.diff_ui.editing {
-                        let label = if target.source == DiffSource::Staged { "Edit in Working Directory" } else { "Edit This File" };
-                        if widgets::button(ui, Kind::Primary, Some(Icon::Pencil), label, 22.0, true).tip("Edit the working-folder copy of this file").clicked() {
+                        let label = if target.source == DiffSource::Staged { tr!("diff-edit-in-working-directory") } else { tr!("diff-edit-this-file") };
+                        if widgets::button(ui, Kind::Primary, Some(Icon::Pencil), label, 22.0, true).tip(tr!("diff-edit-the-working-folder-copy-of")).clicked() {
                             r.diff_ui.token = v.and_then(|v| v.new_token.clone());
                             r.diff_ui.editor = super::unique_id();
                             r.diff_ui.cursors.clear();
@@ -807,12 +813,12 @@ impl App {
                         }
                     }
                     if r.diff_ui.editing {
-                        if widgets::button(ui, Kind::Success, Some(Icon::Save), "Save Changes", 22.0, r.diff_ui.draft.is_some()).tip("Save (Ctrl+S)").clicked() {
+                        if widgets::button(ui, Kind::Success, Some(Icon::Save), tr!("diff-save-changes"), 22.0, r.diff_ui.draft.is_some()).tip(tr!("diff-save-ctrl-s")).clicked() {
                             later.push(Box::new(move |app| {
                                 app.save_draft(tab, false);
                             }));
                         }
-                        if widgets::button(ui, Kind::Default, None, "Cancel", 22.0, true).clicked() {
+                        if widgets::button(ui, Kind::Default, None, tr!("diff-cancel"), 22.0, true).clicked() {
                             if r.diff_ui.draft.is_none() {
                                 r.diff_ui.editing = false;
                             } else {
@@ -821,7 +827,7 @@ impl App {
                                 }));
                             }
                         }
-                        if widgets::small(ui, Kind::Default, "Review Format…").clicked()
+                        if widgets::small(ui, Kind::Default, tr!("diff-review-format")).clicked()
                             && let Some(token) = r.diff_ui.token.clone()
                             && let Some(text) = r.diff_ui.draft.clone().or_else(|| v.and_then(|v| v.new.clone()))
                         {
@@ -837,21 +843,21 @@ impl App {
                         DiffSource::Range(_, to) if to != WORKDIR => Some(to.clone()),
                         _ => None,
                         };
-                        for (label, mode) in [("Blame", super::repo::HistoryMode::Blame), ("History", super::repo::HistoryMode::History)] {
+                        for (label, mode) in [(tr!("diff-blame"), super::repo::HistoryMode::Blame), (tr!("diff-history"), super::repo::HistoryMode::History)] {
                             if widgets::small(ui, Kind::Default, label).clicked() {
                                 let (file, start) = (target.file.clone(), historical.clone());
                                 later.push(Box::new(move |app| app.open_history_at(tab, &file, mode, start)));
                             }
                         }
                         if historical.is_some() && v.is_none_or(|versions| versions.lfs.is_none())
-                            && widgets::small(ui, Kind::Default, "Open Working Copy").tip("Open the current file in your configured editor").clicked()
+                            && widgets::small(ui, Kind::Default, tr!("diff-open-working-copy")).tip(tr!("diff-open-the-current-file-in-your")).clicked()
                         {
                             let file = target.file.clone();
                             later.push(Box::new(move |app| {
                                 if app.repo(tab).is_some_and(|repo| std::path::Path::new(&repo.path).join(&file).is_file()) {
                                     app.open_in_editor(tab, Some(&file));
                                 } else {
-                                    app.toast(false, "This file does not exist in the working directory.");
+                                    app.toast(false, tr!("diff-this-file-does-not-exist-in"));
                                 }
                             }));
                         }
@@ -901,7 +907,7 @@ impl App {
             });
         };
         let Some(v) = v else {
-            note(ui, "Loading…", false);
+            note(ui, tr!("diff-loading"), false);
             return;
         };
         if let Some(lfs) = &v.lfs {
@@ -912,7 +918,7 @@ impl App {
             return;
         }
         if !r.diff_ui.file_view
-            && let Some(mode_change) = lines.and_then(|lines| lines.iter().find(|line| line.kind == DiffLineKind::Meta && line.text.starts_with("File mode changed from ")))
+            && let Some(mode_change) = lines.and_then(|lines| lines.iter().find(|line| line.kind == DiffLineKind::Meta && gitcraft_l10n::mentions!(&line.text, "core-system-file-mode-changed", old, new)))
         {
             note(ui, &mode_change.text, false);
             if lines.is_some_and(|lines| lines.iter().all(|line| line.kind == DiffLineKind::Meta)) {
@@ -954,7 +960,7 @@ impl App {
         }
         if mode != "hunk" {
             if limited_hunk {
-                ui.label("This diff exceeded the hunk limit. Showing the full comparison with file-level actions.");
+                ui.label(tr!("diff-this-diff-exceeded-the-hunk-limit"));
             }
             let Some(cache) = cache else { return };
             // The comparison is of the text shown: the edit in progress (by its revision) or the
@@ -989,8 +995,8 @@ impl App {
                     ui.horizontal(|ui| {
                         ui.add_space(8.0);
                         let previous = r.diff_ui.find_original;
-                        ui.selectable_value(&mut r.diff_ui.find_original, false, "Find in Modified");
-                        ui.selectable_value(&mut r.diff_ui.find_original, true, "Find in Original");
+                        ui.selectable_value(&mut r.diff_ui.find_original, false, tr!("diff-find-in-modified"));
+                        ui.selectable_value(&mut r.diff_ui.find_original, true, tr!("diff-find-in-original"));
                         if previous != r.diff_ui.find_original {
                             r.diff_ui.find.source_changed();
                         }
@@ -1006,12 +1012,12 @@ impl App {
                 };
                 return compare_view(ui, comparison_id, (generation, ignore_ws), comparison, &prefs, mode == "split", wrap, hl, input, next, prev, &mut r.diff_ui.jump, search);
             }
-            return note(ui, "Comparing…", false);
+            return note(ui, tr!("diff-comparing"), false);
         }
-        let Some(lines) = lines else { return note(ui, "Loading diff…", false) };
+        let Some(lines) = lines else { return note(ui, tr!("diff-loading-diff"), false) };
         if lines.is_empty() {
             r.diff_ui.patch_position = None;
-            return note(ui, "No text changes to show.", false);
+            return note(ui, tr!("diff-no-text-changes-to-show"), false);
         }
         let actions = (can_stage || can_unstage || matches!(target.source, DiffSource::Commit(_))) && !ignore_ws;
         let hunk_hl = cache.and_then(|c| c.hunk_hl.as_ref()).filter(|h| h.0 == dark).map(|h| &h.1);
@@ -1169,31 +1175,30 @@ impl App {
                     painter.line_segment([head.left_bottom(), head.right_bottom()], Stroke::new(1.0, c.white(0.05)));
                     let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(head.shrink2(vec2(12.0, 0.0))).layout(egui::Layout::right_to_left(egui::Align::Center)));
                     bar.spacing_mut().item_spacing.x = 6.0;
-                    let plural = |n: usize| if n == 1 { "" } else { "s" };
                     if actions {
                         match &target.source {
                             DiffSource::Unstaged => {
-                                let stage = if n > 0 { format!("Stage {n} Line{}", plural(n)) } else { "Stage Hunk".into() };
+                                let stage = if n > 0 { tr!("diff-stage-lines", count = n) } else { tr!("diff-stage-hunk").into() };
                                 if widgets::button(&mut bar, Kind::Success, None, &stage, 20.0, true).clicked() {
                                     run = Some((PatchOp::Stage, hi, lines_arg.clone()));
                                 }
-                                let discard = if n > 0 { format!("Discard {n} Line{}", plural(n)) } else { "Discard Hunk".into() };
+                                let discard = if n > 0 { tr!("diff-discard-lines", count = n) } else { tr!("diff-discard-hunk").into() };
                                 if widgets::button(&mut bar, Kind::Danger, None, &discard, 20.0, true).clicked() {
                                     run = Some((PatchOp::Discard, hi, lines_arg.clone()));
                                 }
-                                if !target.untracked && widgets::button(&mut bar, Kind::Default, None, if n > 0 { "Stash Selected Lines" } else { "Stash Hunk" }, 20.0, true).clicked() {
+                                if !target.untracked && widgets::button(&mut bar, Kind::Default, None, if n > 0 { tr!("diff-stash-selected-lines") } else { tr!("diff-stash-hunk") }, 20.0, true).clicked() {
                                     stash = Some((hi, lines_arg.clone()));
                                 }
                             }
                             DiffSource::Staged => {
-                                let unstage = if n > 0 { format!("Unstage {n} Line{}", plural(n)) } else { "Unstage Hunk".into() };
+                                let unstage = if n > 0 { tr!("diff-unstage-lines", count = n) } else { tr!("diff-unstage-hunk").into() };
                                 if widgets::button(&mut bar, Kind::Danger, None, &unstage, 20.0, true).clicked() {
                                     run = Some((PatchOp::Unstage, hi, lines_arg.clone()));
                                 }
                             }
                             DiffSource::Commit(_) => {
-                                let label = if n > 0 { format!("Revert {n} Line{} in Working Tree", plural(n)) } else { "Revert Hunk in Working Tree".into() };
-                                if widgets::button(&mut bar, Kind::Default, None, &label, 20.0, true).tip("Apply the inverse of this hunk to your working directory").clicked() {
+                                let label = if n > 0 { tr!("diff-revert-lines-in-working-tree", count = n) } else { tr!("diff-revert-hunk-in-working-tree").into() };
+                                if widgets::button(&mut bar, Kind::Default, None, &label, 20.0, true).tip(tr!("diff-apply-the-inverse-of-this-hunk")).clicked() {
                                     revert = Some((hi, lines_arg.clone()));
                                 }
                             }
@@ -1233,10 +1238,10 @@ impl App {
             let action = Action::Patch { file: target.file.clone(), untracked: target.untracked, op: op.clone(), hunk, lines: picked_lines.clone(), expected };
             if op == PatchOp::Discard {
                 let title = match &picked_lines {
-                    Some(l) => format!("Discard {} line{}?", l.len(), if l.len() == 1 { "" } else { "s" }),
-                    None => "Discard this hunk?".into(),
+                    Some(l) => tr!("diff-discard-lines-confirm", count = l.len()),
+                    None => tr!("diff-discard-this-hunk").into(),
                 };
-                later.push(Box::new(move |app| app.confirm_act(tab, &title, "These changes are removed from the working folder. You can bring them back with Undo.", "Discard", action)));
+                later.push(Box::new(move |app| app.confirm_act(tab, &title, tr!("diff-these-changes-are-removed-from-the"), tr!("diff-discard"), action)));
             } else {
                 later.push(Box::new(move |app| app.act_quiet(tab, action, true)));
             }
@@ -2001,9 +2006,9 @@ fn file_lines(ui: &mut Ui, file: &str, text: &str, wrap: bool, dark: bool, prefs
                 let rect = Rect::from_min_size(pos2(origin.x, y), vec2(16.0, height));
                 let response = ui.interact(rect, id.with(("fold_line", i)), Sense::click());
                 let collapsed = folds.collapsed(i);
-                let label = if collapsed { "Unfold" } else { "Fold" };
+                let action = if collapsed { "unfold" } else { "fold" };
                 response.widget_info(|| egui::WidgetInfo::labeled(
-                    egui::Role::Button, ui.is_enabled(), format!("{label} line {}", i + 1)
+                    egui::Role::Button, ui.is_enabled(), tr!("diff-fold-line", action = action, line = i + 1)
                 ));
                 widgets::chevron(ui, rect, !collapsed, 12.0, if response.hovered() || collapsed { c.fg } else { c.fg3 });
                 if response.clicked() {
@@ -2036,11 +2041,11 @@ fn file_lines(ui: &mut Ui, file: &str, text: &str, wrap: bool, dark: bool, prefs
         selection.finish(ui, [syntax; 2], c.fg, |ui| {
             if let Some(folds) = view.folds.as_deref().filter(|folds| folds.any()) {
                 ui.separator();
-                if ui.button("Fold All").clicked() {
+                if ui.button(tr!("diff-fold-all")).clicked() {
                     fold_all = Some(true);
                     ui.close();
                 }
-                if ui.add_enabled(folds.has_collapsed(), egui::Button::new("Unfold All")).clicked() {
+                if ui.add_enabled(folds.has_collapsed(), egui::Button::new(tr!("diff-unfold-all"))).clicked() {
                     fold_all = Some(false);
                     ui.close();
                 }
@@ -2111,7 +2116,7 @@ fn image_diff(ui: &mut Ui, tab: u64, key: &str, images: &[Option<ImageSide>; 2])
     view.overlay &= both;
     ui.horizontal_wrapped(|ui| {
         if both {
-            for (label, overlay) in [("Side by side", false), ("Overlay", true)] {
+            for (label, overlay) in [(tr!("diff-side-by-side"), false), (tr!("diff-overlay"), true)] {
                 let kind = if view.overlay == overlay { Kind::Primary } else { Kind::Default };
                 if widgets::button(ui, kind, None, label, 24.0, true).clicked() {
                     view.overlay = overlay;
@@ -2120,22 +2125,22 @@ fn image_diff(ui: &mut Ui, tab: u64, key: &str, images: &[Option<ImageSide>; 2])
             ui.separator();
         }
         let fit_kind = if view.zoom_percent.is_none() { Kind::Primary } else { Kind::Default };
-        if widgets::button(ui, fit_kind, None, "Fit", 24.0, true).clicked() {
+        if widgets::button(ui, fit_kind, None, tr!("diff-fit"), 24.0, true).clicked() {
             view.zoom_percent = None;
             view.pan = Vec2::ZERO;
         }
-        if widgets::button(ui, Kind::Default, None, "Actual size", 24.0, true).on_hover_text("Show one image pixel per screen pixel").clicked() {
+        if widgets::button(ui, Kind::Default, None, tr!("diff-actual-size"), 24.0, true).on_hover_text(tr!("diff-show-one-image-pixel-per-screen")).clicked() {
             view.zoom_percent = Some(100);
             view.pan = Vec2::ZERO;
         }
         let mut zoom = view.zoom_percent.unwrap_or(100);
-        let zoom_slider = egui::Slider::new(&mut zoom, 10..=400).suffix("%").text("Linked zoom").show_value(view.zoom_percent.is_some());
+        let zoom_slider = egui::Slider::new(&mut zoom, 10..=400).suffix("%").text(tr!("diff-linked-zoom")).show_value(view.zoom_percent.is_some());
         if ui.add(zoom_slider).changed() {
             view.zoom_percent = Some(zoom);
         }
         if view.overlay {
             ui.separator();
-            ui.add(egui::Slider::new(&mut view.opacity, 0..=100).suffix("%").text("After opacity"));
+            ui.add(egui::Slider::new(&mut view.opacity, 0..=100).suffix("%").text(tr!("diff-after-opacity")));
         }
     });
     ui.add_space(8.0);
@@ -2162,7 +2167,7 @@ fn image_diff(ui: &mut Ui, tab: u64, key: &str, images: &[Option<ImageSide>; 2])
     let scale = view.zoom_percent.map(|zoom| f32::from(zoom) / 100.0 / ui.pixels_per_point()).unwrap_or(fit);
     let pan_limit = ((world * scale - canvas) * 0.5).max(Vec2::ZERO);
     let label = |index: usize| {
-        let side = if index == 0 { "Before" } else { "After" };
+        let side = if index == 0 { tr!("diff-before") } else { tr!("diff-after") };
         images[index].as_ref().and_then(ImageSide::dimensions_label)
             .map_or_else(|| side.to_owned(), |dimensions| format!("{side}  ·  {dimensions}"))
     };
@@ -2179,7 +2184,7 @@ fn image_diff(ui: &mut Ui, tab: u64, key: &str, images: &[Option<ImageSide>; 2])
                 let (rect, response) = ui.allocate_exact_size(canvas, Sense::drag());
                 if pan_limit != Vec2::ZERO {
                     view.pan += response.drag_delta();
-                    response.on_hover_cursor(egui::CursorIcon::Grab).on_hover_text("Drag to pan both images");
+                    response.on_hover_cursor(egui::CursorIcon::Grab).on_hover_text(tr!("diff-drag-to-pan-both-images"));
                 }
                 rectangles.push(rect);
             });
@@ -2200,9 +2205,9 @@ fn image_diff(ui: &mut Ui, tab: u64, key: &str, images: &[Option<ImageSide>; 2])
                 }
                 state => {
                     let message = match state {
-                        None => "No image",
-                        Some(Ok(_)) => "Loading image…",
-                        Some(Err(_)) => "Could not preview this image",
+                        None => tr!("diff-no-image"),
+                        Some(Ok(_)) => tr!("diff-loading-image"),
+                        Some(Err(_)) => tr!("diff-could-not-preview-this-image"),
                     };
                     painter.text(rect.center(), Align2::CENTER_CENTER, message, FontId::proportional(12.0), p().fg3);
                 }

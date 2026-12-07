@@ -72,7 +72,7 @@ impl Store {
             Err(e) => (Value::Object(Map::new()), Some(e)),
         };
         // A file that could not be read is left alone rather than overwritten with defaults.
-        let path = if warning.as_deref().is_some_and(|w| w.starts_with("Could not read")) { None } else { Some(path) };
+        let path = if warning.as_deref().is_some_and(|w| gitcraft_l10n::mentions!(w, "core-system-could-not-read-the-existing-preferences", path, error)) { None } else { Some(path) };
         let seen = path.as_deref().and_then(modified);
         Store { path, doc, due: None, revision: 1, warning, shares_tabs: true, changes: Changes::default(), seen, checked: None, reloaded: false }
     }
@@ -227,7 +227,7 @@ impl Store {
     /// The name and icon number of the profile in use.
     pub fn active_profile(&self) -> (String, usize) {
         let profile = self.profiles().get(self.active_profile_index());
-        let name = profile.and_then(|p| p.get("name")?.as_str()).unwrap_or("Default Profile").to_owned();
+        let name = profile.and_then(|p| p.get("name")?.as_str()).unwrap_or(tr!("app-default-profile")).to_owned();
         let icon = profile.and_then(|p| p.get("icon")?.as_u64()).unwrap_or(0) as usize;
         (name, icon)
     }

@@ -92,20 +92,20 @@ fn token() -> String {
 /// once per request; completed sources yield an empty collection of the same shape.
 pub fn composite_page<T>(binding: &str, cursor: Option<&str>, read: impl FnOnce() -> Result<T, String>) -> Result<Page<T>, String> {
     let state = if let Some(cursor) = cursor {
-        composites().lock().unwrap().get(cursor).filter(|s| s.binding == binding && s.deadline > std::time::Instant::now()).cloned().ok_or("This result cursor expired; refresh the collection.")?
+        composites().lock().unwrap().get(cursor).filter(|s| s.binding == binding && s.deadline > std::time::Instant::now()).cloned().ok_or(tr!("core-hosting-this-result-cursor-expired-refresh-the"))?
     } else { Composite { previous: None, binding: binding.into(), sources: Default::default(), deadline: std::time::Instant::now() + std::time::Duration::from_secs(120) } };
     struct Restore(Option<Composite>);
     impl Drop for Restore { fn drop(&mut self) { COMPOSITE.with(|c| c.replace(self.0.take())); } }
     let _restore = Restore(COMPOSITE.with(|c| c.replace(Some(state))));
     let items = read()?; crate::read_jobs::check()?;
     let mut state = COMPOSITE.with(|c| c.borrow().as_ref().unwrap().clone());
-    if std::time::Instant::now() >= state.deadline { return Err("The collection exceeded its two-minute budget; refresh the collection.".into()); }
+    if std::time::Instant::now() >= state.deadline { return Err(tr!("core-hosting-the-collection-exceeded-its-two-minute").into()); }
     let next = if state.sources.values().any(|s| !s.complete) {
         let mut cache = composites().lock().unwrap(); cache.retain(|_, s| s.deadline > std::time::Instant::now());
         let obsolete = cursor.and_then(|key| cache.get(key)).and_then(|s| s.previous.clone());
         let cost = |s: &Composite| s.binding.len() + s.sources.iter().map(|(url, source)| url.len() + json_bytes(&source.empty) + 128).sum::<usize>() + 256;
         let retained: usize = cache.iter().filter(|(key, _)| obsolete.as_deref() != Some(key.as_str())).map(|(_, s)| cost(s)).sum();
-        if state.sources.len() > 64 || retained + cost(&state) > CURSOR_BYTES || (cache.len() >= 128 && obsolete.is_none()) { return Err("Too many active result cursors; refresh or narrow the collection.".into()); }
+        if state.sources.len() > 64 || retained + cost(&state) > CURSOR_BYTES || (cache.len() >= 128 && obsolete.is_none()) { return Err(tr!("core-hosting-too-many-active-result-cursors-refresh").into()); }
         if let Some(obsolete) = obsolete { cache.remove(&obsolete); }
         state.previous = cursor.map(str::to_owned);
         let token = token(); cache.insert(token.clone(), state); Some(token)
@@ -140,7 +140,7 @@ pub fn collect(start: &str, mut fetch: impl FnMut(&str) -> Result<HttpPage, Stri
         mode.as_mut().map(|m| { let used = m.used; m.used = true; (used, m.input.take()) })
     });
     if let Some((used, cursor)) = paged {
-        if used { return Err("This provider needs a composite result cursor.".into()); }
+        if used { return Err(tr!("core-hosting-this-provider-needs-a-composite-result").into()); }
         let result = page(start, cursor.as_deref(), fetch)?;
         PAGE_MODE.with(|mode| mode.borrow_mut().as_mut().unwrap().output = result.cursor);
         return Ok(result.items);
@@ -152,23 +152,23 @@ pub fn collect(start: &str, mut fetch: impl FnMut(&str) -> Result<HttpPage, Stri
     let mut bytes = 0;
     loop {
         crate::read_jobs::check()?;
-        if std::time::Instant::now() >= deadline { return Err("The collection exceeded its two-minute budget; narrow the query.".into()); }
-        if visited.len() >= 1000 { return Err("The service exceeded 1000 result pages; narrow the query.".into()); }
-        if !visited.insert(current.clone()) { return Err("The service repeated a pagination URL; results may be incomplete.".into()); }
+        if std::time::Instant::now() >= deadline { return Err(tr!("core-hosting-the-collection-exceeded-its-two-minute-2").into()); }
+        if visited.len() >= 1000 { return Err(tr!("core-hosting-the-service-exceeded-1000-result-pages").into()); }
+        if !visited.insert(current.clone()) { return Err(tr!("core-hosting-the-service-repeated-a-pagination-url").into()); }
         let mut page = fetch(&current)?;
         bytes += json_bytes(&page.value);
-        if bytes > COLLECTION_BYTES { return Err("The collection exceeded its 64 MB budget; narrow the query.".into()); }
+        if bytes > COLLECTION_BYTES { return Err(tr!("core-hosting-the-collection-exceeded-its-64-mb").into()); }
         let Some(key) = array_key(&page.value).map(str::to_owned) else { return Ok(page.value) };
         let rows = if key.is_empty() { page.value.as_array().unwrap() } else { page.value[&key].as_array().unwrap() };
         let following = next(&current, &page, rows.len());
         if let Some(total) = &mut combined {
-            let destination = if key.is_empty() { total.as_array_mut() } else { total[&key].as_array_mut() }.ok_or("The service changed its pagination format.")?;
+            let destination = if key.is_empty() { total.as_array_mut() } else { total[&key].as_array_mut() }.ok_or(tr!("core-hosting-the-service-changed-its-pagination-format"))?;
             let rows = if key.is_empty() { page.value.as_array_mut().unwrap() } else { page.value[&key].as_array_mut().unwrap() };
             destination.append(rows);
         } else { combined = Some(page.value); }
         let Some(following) = following else { return Ok(combined.unwrap()); };
         let following = if following.starts_with('/') { format!("{}{following}", origin(start)) } else { following };
-        if following.len() > 8192 || origin(&following) != origin(start) { return Err("The service returned a pagination URL on a different host; credentials were not forwarded.".into()); }
+        if following.len() > 8192 || origin(&following) != origin(start) { return Err(tr!("core-hosting-the-service-returned-a-pagination-url").into()); }
         current = following;
     }
 }
@@ -186,20 +186,20 @@ fn cursors() -> &'static std::sync::Mutex<std::collections::HashMap<String, Cont
 pub fn page(start: &str, cursor: Option<&str>, mut fetch: impl FnMut(&str) -> Result<HttpPage, String>) -> Result<Page<Value>, String> {
     let (current, mut visited, deadline, mut bytes) = if let Some(token) = cursor {
         let map = cursors().lock().unwrap();
-        let state = map.get(token).filter(|s| s.start == start && s.deadline > std::time::Instant::now()).ok_or("This result cursor expired; refresh the collection.")?;
+        let state = map.get(token).filter(|s| s.start == start && s.deadline > std::time::Instant::now()).ok_or(tr!("core-hosting-this-result-cursor-expired-refresh-the"))?;
         (state.current.clone(), state.visited.clone(), state.deadline, state.bytes)
     } else { (start.to_string(), Default::default(), std::time::Instant::now() + std::time::Duration::from_secs(120), 0) };
     crate::read_jobs::check()?;
-    if !visited.insert(current.clone()) || visited.len() > 1000 { return Err("The service repeated or exceeded its result pages.".into()); }
+    if !visited.insert(current.clone()) || visited.len() > 1000 { return Err(tr!("core-hosting-the-service-repeated-or-exceeded-its").into()); }
     let response = fetch(&current)?;
     bytes += json_bytes(&response.value);
-    if bytes > COLLECTION_BYTES { return Err("The collection exceeded its 64 MB budget; narrow the query.".into()); }
-    if std::time::Instant::now() >= deadline { return Err("The collection exceeded its two-minute budget; refresh or narrow the query.".into()); }
+    if bytes > COLLECTION_BYTES { return Err(tr!("core-hosting-the-collection-exceeded-its-64-mb").into()); }
+    if std::time::Instant::now() >= deadline { return Err(tr!("core-hosting-the-collection-exceeded-its-two-minute-3").into()); }
     let count = array_key(&response.value).and_then(|key| if key.is_empty() { response.value.as_array() } else { response.value[key].as_array() }).map(Vec::len).unwrap_or(0);
     let following = next(&current, &response, count).map(|url| if url.starts_with('/') { format!("{}{url}", origin(start)) } else { url });
     let token = if let Some(following) = following {
-        if following.len() > 8192 || origin(&following) != origin(start) { return Err("The service returned a pagination URL on a different host; credentials were not forwarded.".into()); }
-        if visited.contains(&following) { return Err("The service repeated a pagination URL.".into()); }
+        if following.len() > 8192 || origin(&following) != origin(start) { return Err(tr!("core-hosting-the-service-returned-a-pagination-url").into()); }
+        if visited.contains(&following) { return Err(tr!("core-hosting-the-service-repeated-a-pagination-url-2").into()); }
         use std::hash::{BuildHasher, Hasher};
         static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
@@ -210,9 +210,9 @@ pub fn page(start: &str, cursor: Option<&str>, mut fetch: impl FnMut(&str) -> Re
         let obsolete = cursor.and_then(|key| map.get(key)).and_then(|state| state.previous.clone());
         let retained: usize = map.iter().filter(|(key, _)| obsolete.as_deref() != Some(key.as_str())).map(|(key, state)| key.len() + state.start.len() + state.current.len() + state.visited.iter().map(|url| url.len() + 64).sum::<usize>() + 256).sum();
         let cost = start.len() + following.len() + visited.iter().map(|url| url.len() + 64).sum::<usize>() + 256;
-        if retained + cost > CURSOR_BYTES { return Err("Result cursors exceeded their memory budget; refresh or narrow the query.".into()); }
+        if retained + cost > CURSOR_BYTES { return Err(tr!("core-hosting-result-cursors-exceeded-their-memory-budget").into()); }
         if let Some(obsolete) = obsolete { map.remove(&obsolete); }
-        if map.len() >= 512 { return Err("Too many active result cursors; refresh a collection after older cursors expire.".into()); }
+        if map.len() >= 512 { return Err(tr!("core-hosting-too-many-active-result-cursors-refresh-2").into()); }
         map.insert(token.clone(), Continuation { start: start.into(), current: following, visited, deadline, bytes, previous: cursor.map(str::to_owned) });
         Some(token)
     } else { None };

@@ -57,13 +57,13 @@ fn connection(ai: &Value, agent: &str) -> Option<Value> {
 /// The command line that starts (or resumes) an agent, and the environment it needs. Paths are
 /// shell-quoted; the folder is handed to the terminal, never typed as `cd`.
 pub fn agent_launch(ai: &Value, shell: &str, args: &str, agent: &str, resume: Option<&str>) -> Result<(String, HashMap<String, String>), String> {
-    let program = AGENT_LABEL.iter().find(|(k, _)| *k == agent).map(|(k, _)| *k).ok_or("Choose a coding agent in Preferences > External Tools.")?;
+    let program = AGENT_LABEL.iter().find(|(k, _)| *k == agent).map(|(k, _)| *k).ok_or(tr!("agents-choose-a-coding-agent-in-preferences"))?;
     // Cursor's CLI is installed as cursor-agent.
     let program = if program == "cursor" { "cursor-agent" } else { program };
     if let Some(id) = resume
         && (id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
     {
-        return Err("This session has an invalid resume id.".into());
+        return Err(tr!("agents-this-session-has-an-invalid-resume").into());
     }
     let conn = connection(ai, agent);
     let path = conn.as_ref().and_then(|c| c["cliPath"].as_str()).map(str::trim).unwrap_or("").to_owned();
@@ -71,7 +71,7 @@ pub fn agent_launch(ai: &Value, shell: &str, args: &str, agent: &str, resume: Op
     let quote = |s: &str| -> Result<String, String> {
         if shell == "cmd" {
             if s.contains(['"', '%', '!', '^', '&', '|', '<', '>', '\r', '\n']) {
-                return Err("Choose PowerShell in Terminal Preferences to use this executable path.".into());
+                return Err(tr!("agents-choose-powershell-in-terminal-preferences-to").into());
             }
             return Ok(format!("\"{s}\""));
         }
@@ -97,10 +97,10 @@ pub fn agent_launch(ai: &Value, shell: &str, args: &str, agent: &str, resume: Op
 
 fn session_status(a: Option<&AgentSession>) -> &'static str {
     match a.map(|a| a.status.as_str()) {
-        None => "No saved sessions",
-        Some("recent") => "Recent saved activity",
-        Some("finished") => "Saved turn completed",
-        _ => "Older saved activity",
+        None => tr!("agents-no-saved-sessions"),
+        Some("recent") => tr!("agents-recent-saved-activity"),
+        Some("finished") => tr!("agents-saved-turn-completed"),
+        _ => tr!("agents-older-saved-activity"),
     }
 }
 
@@ -145,7 +145,7 @@ impl App {
             Ok((command, env)) => {
                 let sep = if shell == "cmd" { " && " } else { "; " };
                 let line = setup.iter().cloned().chain([command]).collect::<Vec<_>>().join(sep);
-                self.run_in_terminal(tab, agent_label(agent).unwrap_or("Agent"), &line, path, Some(env));
+                self.run_in_terminal(tab, agent_label(agent).unwrap_or(tr!("agents-agent")), &line, path, Some(env));
             }
             Err(e) => self.toast(false, e),
         }
@@ -162,7 +162,7 @@ impl App {
             self.launch_agent(tab, &path, &agent, None, &[]);
             return;
         }
-        let d = Dialog::prompt("Start an agent session in a new worktree", "New branch name", &default_agent_branch(), "Start", move |app, v| {
+        let d = Dialog::prompt(tr!("agents-start-an-agent-session-in-a"), tr!("agents-new-branch-name"), &default_agent_branch(), tr!("agents-start"), move |app, v| {
             let branch = v.text("value").trim().to_owned();
             app.start_agent_in_worktree(tab, branch);
         });
@@ -183,7 +183,7 @@ impl App {
         let slug: String = title.to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect::<String>().split('-').filter(|p| !p.is_empty()).take(6).collect::<Vec<_>>().join("-");
         let number = number.trim_start_matches('#');
         let suggested = if slug.is_empty() { format!("issue/{number}") } else { format!("issue/{number}-{slug}") };
-        let d = Dialog::prompt("Start an agent session for this issue", "New branch name", &suggested, "Start", move |app, v| {
+        let d = Dialog::prompt(tr!("agents-start-an-agent-session-for-this"), tr!("agents-new-branch-name"), &suggested, tr!("agents-start"), move |app, v| {
             let branch = v.text("value").trim().to_owned();
             app.start_agent_in_worktree(tab, branch);
         });
@@ -205,7 +205,7 @@ impl App {
         let setup: Vec<String> = self.settings.string("agentSetup", "").lines().map(|l| l.trim().to_owned()).filter(|l| !l.is_empty()).collect();
         let engine = self.engine.clone();
         let (p2, f2) = (path.clone(), folder.clone());
-        self.busy = Some("Adding worktree…".into());
+        self.busy = Some(tr!("agents-adding-worktree").into());
         self.spawn(move || {
             let r = engine.perform(&p2, Action::WorktreeAdd { path: f2, branch, new_branch: true, start: None });
             super::Msg::Apply(Box::new(move |app: &mut App| {
@@ -319,7 +319,7 @@ impl App {
         let c = p();
         let Some(v) = r.view.as_ref() else {
             ui.add_space(8.0);
-            ui.label(RichText::new("Open a repository to see its worktrees and saved coding sessions.").size(12.0).color(c.fg3));
+            ui.label(RichText::new(tr!("agents-open-a-repository-to-see-its")).size(12.0).color(c.fg3));
             return;
         };
         let mut worktrees: Vec<Worktree> = v.data.worktrees.clone();
@@ -373,7 +373,7 @@ impl App {
             _ => {}
         }
         let agent_items = || -> Vec<ctxmenu::Entry> {
-            let mut out = vec![ctxmenu::Entry::Heading("Coding agent".into())];
+            let mut out = vec![ctxmenu::Entry::Heading(tr!("agents-coding-agent").into())];
             for (k, name) in AGENT_LABEL {
                 let mark = if agent == k { "✓ " } else { "" };
                 out.push(item(format!("{mark}{name}"), move |app| app.settings.set("codingAgent", k)));
@@ -386,31 +386,31 @@ impl App {
                 ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
                 ui.horizontal(|ui| {
                     ui.set_height(32.0);
-                    ui.label(RichText::new("Worktrees").font(super::fonts::semibold(14.0)).color(c.fg));
+                    ui.label(RichText::new(tr!("agents-worktrees")).font(super::fonts::semibold(14.0)).color(c.fg));
                     ui.label(RichText::new(worktrees.len().to_string()).size(14.0).color(c.link));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if widgets::icon_button(ui, Icon::Search, 15.0, "Filter worktrees and sessions").clicked() {
+                        if widgets::icon_button(ui, Icon::Search, 15.0, tr!("agents-filter-worktrees-and-sessions")).clicked() {
                             au.search = !au.search;
                             au.filter.clear();
                         }
-                        let sort_tip = ["Sort: as Git lists them", "Sort: latest agent activity first", "Sort: by branch name"][usize::from(au.sort.min(2))];
+                        let sort_tip = [tr!("agents-sort-as-git-lists-them"), tr!("agents-sort-latest-agent-activity-first"), tr!("agents-sort-by-branch-name")][usize::from(au.sort.min(2))];
                         if widgets::icon_button(ui, Icon::ArrowDownAZ, 15.0, sort_tip).clicked() {
                             au.sort = (au.sort + 1) % 3;
                         }
                         let (pr, plug) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::click());
                         ui.painter().rect(pr, CornerRadius::same(3), ACCENT.gamma_multiply(0.2), Stroke::new(1.0, ACCENT.gamma_multiply(0.7)), StrokeKind::Inside);
                         icons::paint(ui, Rect::from_center_size(pr.center(), Vec2::splat(15.0)), Icon::Plug, 15.0, c.white(1.0));
-                        let plug = plug.tip("Choose coding agent");
+                        let plug = plug.tip(tr!("agents-choose-coding-agent"));
                         egui::Popup::menu(&plug).show(|ui| {
                             let mut entries = agent_items();
                             entries.push(ctxmenu::Entry::Separator);
-                            entries.push(item("Agent preferences", |app| app.open_prefs(Some("tools"))));
+                            entries.push(item(tr!("agents-agent-preferences"), |app| app.open_prefs(Some("tools"))));
                             ctxmenu::show(ui, entries, later);
                         });
                     });
                 });
                 if au.search {
-                    let resp = widgets::field(ui, &mut au.filter, "Filter worktrees and sessions", w, 26.0, 12.0);
+                    let resp = widgets::field(ui, &mut au.filter, tr!("agents-filter-worktrees-and-sessions"), w, 26.0, 12.0);
                     if !resp.has_focus() && au.filter.is_empty() && ui.memory(|m| m.focused().is_none()) {
                         resp.request_focus();
                     }
@@ -420,15 +420,15 @@ impl App {
                 ui.painter().rect_stroke(rect, CornerRadius::same(3), Stroke::new(1.0, c.white(0.35)), StrokeKind::Inside);
                 let main = Rect::from_min_max(rect.min, pos2(rect.right() - 30.0, rect.bottom()));
                 let more = Rect::from_min_max(pos2(rect.right() - 30.0, rect.top()), rect.max);
-                let mr = ui.interact(main, ui.scope_id().with(("agent_start", tab)), Sense::click()).tip("Start in this repository's terminal");
-                let mo = ui.interact(more, ui.scope_id().with(("agent_more", tab)), Sense::click()).tip("More agent options");
+                let mr = ui.interact(main, ui.scope_id().with(("agent_start", tab)), Sense::click()).tip(tr!("agents-start-in-this-repositorys-terminal"));
+                let mo = ui.interact(more, ui.scope_id().with(("agent_more", tab)), Sense::click()).tip(tr!("agents-more-agent-options"));
                 for (r, resp) in [(main, &mr), (more, &mo)] {
                     if resp.hovered() {
                         ui.painter().rect_filled(r.shrink(1.0), CornerRadius::same(2), c.white(0.1));
                     }
                 }
                 ui.painter().line_segment([more.left_top(), more.left_bottom()], Stroke::new(1.0, c.white(0.25)));
-                let label = agent_name.map_or("Choose a coding agent".to_owned(), |n| format!("Start {n} Session"));
+                let label = agent_name.map_or(tr!("agents-choose-a-coding-agent").to_owned(), |n| tr!("agents-start-session", agent = n));
                 let g = widgets::fit(ui, &label, egui::FontId::proportional(13.0), c.fg, main.width() - 40.0);
                 let total = g.size().x + 20.0;
                 let x0 = main.center().x - total / 2.0;
@@ -440,8 +440,8 @@ impl App {
                 }
                 egui::Popup::menu(&mo).show(|ui| {
                     let mut entries = vec![
-                        item("Start in a new worktree now", move |app| app.start_agent_now(tab)),
-                        item("Start in new worktree…", move |app| app.start_agent(tab, true)),
+                        item(tr!("agents-start-in-a-new-worktree-now"), move |app| app.start_agent_now(tab)),
+                        item(tr!("agents-start-in-new-worktree"), move |app| app.start_agent(tab, true)),
                     ];
                     entries.extend(agent_items());
                     ctxmenu::show(ui, entries, later);
@@ -449,19 +449,19 @@ impl App {
                 ui.add_space(4.0);
                 match &au.sessions {
                     Some(Loaded::Loading) | None => {
-                        ui.label(RichText::new("Finding saved sessions…").size(12.0).color(c.fg2));
+                        ui.label(RichText::new(tr!("agents-finding-saved-sessions")).size(12.0).color(c.fg2));
                     }
                     Some(Loaded::Failed(_)) => {
-                        ui.label(RichText::new("Could not read saved sessions.").size(12.0).color(BAD));
+                        ui.label(RichText::new(tr!("agents-could-not-read-saved-sessions")).size(12.0).color(BAD));
                     }
                     _ => {}
                 }
                 if au.live_loaded && hook_reports.is_empty() {
                     egui::Frame::new().fill(c.field).corner_radius(CornerRadius::same(4))
                         .inner_margin(egui::Margin::same(8)).show(ui, |ui| {
-                            ui.label(RichText::new("No recent hook reports").size(12.0).strong());
-                            ui.add(egui::Label::new(RichText::new("Enable the hook for Claude Code or Codex CLI, then restart the agent in its worktree.").size(11.5).color(c.fg2)).wrap());
-                            if widgets::link(ui, "Agent Preferences", 12.0).clicked() {
+                            ui.label(RichText::new(tr!("agents-no-recent-hook-reports")).size(12.0).strong());
+                            ui.add(egui::Label::new(RichText::new(tr!("agents-enable-the-hook-for-claude-code")).size(11.5).color(c.fg2)).wrap());
+                            if widgets::link(ui, tr!("agents-agent-preferences-2"), 12.0).clicked() {
                                 later.push(Box::new(|app| app.open_prefs(Some("agents"))));
                             }
                         });
@@ -473,12 +473,12 @@ impl App {
                     self.agent_worktree(ui, tab, v, wt, &list, reports, au, &agent, later);
                 }
                 if visible.is_empty() {
-                    ui.label(RichText::new("No matching worktrees or sessions.").size(12.0).color(c.fg2));
+                    ui.label(RichText::new(tr!("agents-no-matching-worktrees-or-sessions")).size(12.0).color(c.fg2));
                 }
                 ui.add_space(4.0);
-                let mut foot = "Codex CLI and Claude Code session history".to_owned();
+                let mut foot = tr!("agents-codex-cli-and-claude-code-session").to_owned();
                 if let Some(n) = agent_name.filter(|_| !["claude", "codex"].contains(&agent.as_str())) {
-                    foot.push_str(&format!(" · {n} runs in the terminal."));
+                    foot.push_str(&tr!("agents-runs-in-the-terminal", agent = n));
                 }
                 ui.add(egui::Label::new(RichText::new(foot).size(11.0).color(c.fg3)).wrap());
             });
@@ -550,23 +550,23 @@ impl App {
                     let (r, _) = ui.allocate_exact_size(Vec2::splat(13.0), Sense::hover());
                     icons::paint(ui, r, Icon::GitBranch, 13.0, c.fg2);
                     let name = if wt.branch.is_empty() { "(detached HEAD)" } else { wt.branch.as_str() };
-                    let resp = ui.add(egui::Label::new(RichText::new(name).font(super::fonts::semibold(14.0)).color(c.white(0.9))).truncate().sense(Sense::click())).tip(if current { "View working changes" } else { "Open worktree" });
+                    let resp = ui.add(egui::Label::new(RichText::new(name).font(super::fonts::semibold(14.0)).color(c.white(0.9))).truncate().sense(Sense::click())).tip(if current { tr!("agents-view-working-changes") } else { tr!("agents-open-worktree") });
                     if resp.clicked() {
                         later.push(Box::new(open.clone()));
                     }
                     self.merged_pill(ui, tab, Some(&wt.branch), None, later);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let dots = widgets::icon_button(ui, Icon::EllipsisVertical, 14.0, "Worktree actions");
+                        let dots = widgets::icon_button(ui, Icon::EllipsisVertical, 14.0, tr!("agents-worktree-actions"));
                         egui::Popup::menu(&dots).show(|ui| {
                             let (p1, p2, a) = (wt.path.clone(), wt.path.clone(), agent.to_owned());
-                            let label = format!("Start {} here", agent_label(agent).unwrap_or("agent"));
+                            let label = tr!("agents-start-here", agent = agent_label(agent).unwrap_or("agent"));
                             let p3 = wt.path.clone();
-                            let show = item("Show agent terminal", move |app| {
+                            let show = item(tr!("agents-show-agent-terminal"), move |app| {
                                 if !app.show_terminal_in(tab, &p3) {
-                                    app.toast(false, "No terminal is running in this worktree.");
+                                    app.toast(false, tr!("agents-no-terminal-is-running-in-this"));
                                 }
                             });
-                            ctxmenu::show(ui, vec![item(if current { "View Changes" } else { "Open worktree" }, open.clone()), item(label, move |app| app.launch_agent(tab, &p1, &a, None, &[])), show, item("Copy worktree path", move |app| app.copy(&p2))], later);
+                            ctxmenu::show(ui, vec![item(if current { tr!("agents-view-changes") } else { tr!("agents-open-worktree") }, open.clone()), item(label, move |app| app.launch_agent(tab, &p1, &a, None, &[])), show, item(tr!("agents-copy-worktree-path"), move |app| app.copy(&p2))], later);
                         });
                     });
                 });
@@ -575,7 +575,7 @@ impl App {
                     icons::paint(ui, r, Icon::Folder, 13.0, c.fg2);
                     ui.add(egui::Label::new(RichText::new(super::folder_name(&wt.path)).size(12.0).color(c.fg2)).truncate()).tip(&wt.path);
                     if wt.locked {
-                        ui.label(RichText::new("Locked").size(10.0).color(c.fg2));
+                        ui.label(RichText::new(tr!("agents-locked")).size(10.0).color(c.fg2));
                     }
                 });
                 let resp = ui
@@ -592,19 +592,19 @@ impl App {
                                 ui.label(RichText::new(format!("−{deleted}")).size(12.0).color(BAD));
                             }
                             if total == 0 {
-                                ui.label(RichText::new("No file changes").size(12.0).color(c.fg3));
+                                ui.label(RichText::new(tr!("agents-no-file-changes")).size(12.0).color(c.fg3));
                             }
                         }
                         Some(Err(())) => {
-                            ui.label(RichText::new("Changes unavailable").size(12.0).color(c.fg3));
+                            ui.label(RichText::new(tr!("agents-changes-unavailable")).size(12.0).color(c.fg3));
                         }
                         None => {
-                            ui.label(RichText::new("Loading changes…").size(12.0).color(c.fg3));
+                            ui.label(RichText::new(tr!("agents-loading-changes")).size(12.0).color(c.fg3));
                         }
                     })
                     .response
                     .interact(Sense::click())
-                    .tip("View working changes");
+                    .tip(tr!("agents-view-working-changes"));
                 if resp.clicked() {
                     later.push(Box::new(open.clone()));
                 }
@@ -612,21 +612,21 @@ impl App {
             // What the agents running here report: their state, and a permission request to answer.
             for state in reports {
                 let (label, color) = match state.state.as_str() {
-                    "running" => ("Running", ACCENT),
-                    "waiting" => ("Waiting for you", WARN),
-                    "permission" => ("Asking permission", BAD),
-                    _ => ("Done", GOOD),
+                    "running" => (tr!("agents-running"), ACCENT),
+                    "waiting" => (tr!("agents-waiting-for-you"), WARN),
+                    "permission" => (tr!("agents-asking-permission"), BAD),
+                    _ => (tr!("agents-done"), GOOD),
                 };
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(6.0, 3.0);
                     egui::Frame::new().fill(color.gamma_multiply(0.2)).stroke(Stroke::new(1.0, color)).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::symmetric(7, 1)).show(ui, |ui| {
-                        ui.label(RichText::new(format!("{} · {label}", agent_label(&state.agent).unwrap_or("Agent"))).size(11.5).color(c.white(0.95)));
+                        ui.label(RichText::new(format!("{} · {label}", agent_label(&state.agent).unwrap_or(tr!("agents-agent")))).size(11.5).color(c.white(0.95)));
                     });
                     if let Ok(timestamp) = i64::try_from(state.time) {
                         let (when, _) = super::history::time_since(timestamp, chrono::Local::now().timestamp());
                         let recorded = widgets::format_date(timestamp, "MM/DD/YYYY @ h:mm A");
-                        ui.label(RichText::new(format!("Hook report · {when}")).size(11.5).color(c.fg2))
-                            .tip(format!("Reported {recorded}\nWorktree · {}\nWorking folder · {}", wt.path, state.cwd));
+                        ui.label(RichText::new(tr!("agents-hook-report", when = when)).size(11.5).color(c.fg2))
+                            .tip(tr!("agents-reported-worktree-working-folder", recorded = recorded, path = wt.path, cwd = state.cwd));
                     }
                     if !state.message.is_empty() && state.request.is_none() {
                         ui.add(egui::Label::new(RichText::new(&state.message).size(11.5).color(c.fg2)).truncate());
@@ -637,12 +637,12 @@ impl App {
                     ui.horizontal(|ui| {
                         let (cr, cresp) = ui.allocate_exact_size(vec2(14.0, 18.0), Sense::click());
                         widgets::chevron(ui, cr, open_cmd, 12.0, c.fg2);
-                        let head = ui.add(egui::Label::new(RichText::new(format!("Wants to use {}", req.tool)).size(12.0).color(c.white(0.9))).sense(Sense::click()));
+                        let head = ui.add(egui::Label::new(RichText::new(tr!("agents-wants-to-use", tool = req.tool)).size(12.0).color(c.white(0.9))).sense(Sense::click()));
                         if cresp.clicked() || head.clicked() {
                             if open_cmd { au.expanded_requests.remove(&req.id) } else { au.expanded_requests.insert(req.id.clone()) };
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            for (allow, text, kind) in [(false, "Deny", widgets::Kind::Danger), (true, "Allow", widgets::Kind::Success)] {
+                            for (allow, text, kind) in [(false, tr!("agents-deny"), widgets::Kind::Danger), (true, tr!("agents-allow"), widgets::Kind::Success)] {
                                 if widgets::small(ui, kind, text).clicked() {
                                     let (session, id) = (state.session.clone(), req.id.clone());
                                     later.push(Box::new(move |app| {
@@ -666,10 +666,14 @@ impl App {
             ui.painter().line_segment([row.left_top(), row.right_top()], Stroke::new(1.0, c.white(0.05)));
             let dot = if sessions.first().is_some_and(|a| a.status == "recent") { GOOD } else { c.white(0.4) };
             ui.painter().circle_filled(pos2(row.left() + 14.0, row.center().y), 3.5, dot);
-            ui.painter().text(pos2(row.left() + 24.0, row.center().y), egui::Align2::LEFT_CENTER, session_status(sessions.first()), egui::FontId::proportional(12.0), c.fg2);
+            // The count sits at the right; the status before it ends in an ellipsis when the two would meet.
             let n = sessions.len();
-            ui.painter().text(pos2(row.right() - 10.0, row.center().y), egui::Align2::RIGHT_CENTER, format!("{n} session{}", if n == 1 { "" } else { "s" }), egui::FontId::proportional(11.0), c.fg3);
-            resp.tip("Session history reflects activity saved by the agent.");
+            let count_left = if n > 0 { ui.painter().text(pos2(row.right() - 10.0, row.center().y), egui::Align2::RIGHT_CENTER, tr!("agents-sessions", count = n), egui::FontId::proportional(11.0), c.fg3).left() - 8.0 } else { row.right() - 10.0 };
+            let mut job = egui::text::LayoutJob::simple_singleline(session_status(sessions.first()).to_owned(), egui::FontId::proportional(12.0), c.fg2);
+            job.wrap = egui::text::TextWrapping::truncate_at_width((count_left - row.left() - 24.0).max(0.0));
+            let galley = ui.fonts_mut(|f| f.layout_job(job));
+            ui.painter().galley(pos2(row.left() + 24.0, row.center().y - galley.size().y / 2.0), galley, c.fg2);
+            resp.tip(tr!("agents-session-history-reflects-activity-saved-by"));
             let now = chrono::Local::now().timestamp();
             for a in &shown {
                 let (row, resp) = ui.allocate_exact_size(vec2(w, 48.0), Sense::click());
@@ -682,7 +686,7 @@ impl App {
                 let title = widgets::fit(ui, &a.title, egui::FontId::proportional(12.0), c.white(0.9), resume_rect.left() - row.left() - 34.0);
                 ui.painter().galley(pos2(row.left() + 28.0, row.top() + 15.5 - title.size().y / 2.0), title, c.white(0.9));
                 let rr = ui.interact(resume_rect, ui.scope_id().with(("resume", &a.agent, &a.id)), Sense::click());
-                ui.painter().text(resume_rect.right_center(), egui::Align2::RIGHT_CENTER, "Resume", egui::FontId::proportional(11.0), c.link);
+                ui.painter().text(resume_rect.right_center(), egui::Align2::RIGHT_CENTER, tr!("agents-resume"), egui::FontId::proportional(11.0), c.link);
                 if rr.hovered() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 }
@@ -702,14 +706,14 @@ impl App {
                 ctxmenu::attach(&resp, later, || {
                     let cmd = format!("{}{id}", if agent_id == "claude" { "claude --resume " } else { "codex resume " });
                     let id2 = id.clone();
-                    vec![item("Resume session", move |app| app.launch_agent(tab, &path, &agent_id, Some(&id), &[])), item("Copy resume command", move |app| app.copy(&cmd)), item("Copy session id", move |app| app.copy(&id2))]
+                    vec![item(tr!("agents-resume-session"), move |app| app.launch_agent(tab, &path, &agent_id, Some(&id), &[])), item(tr!("agents-copy-resume-command"), move |app| app.copy(&cmd)), item(tr!("agents-copy-session-id"), move |app| app.copy(&id2))]
                 });
             }
             if matching.len() > 5 {
                 ui.horizontal(|ui| {
                     ui.add_space(12.0);
                     ui.set_height(30.0);
-                    if widgets::link(ui, &if expanded { "Show recent sessions".to_owned() } else { format!("Browse all {} sessions", matching.len()) }, 12.0).clicked() {
+                    if widgets::link(ui, &if expanded { tr!("agents-show-recent-sessions").to_owned() } else { tr!("agents-browse-all-sessions", count = matching.len()) }, 12.0).clicked() {
                         au.expanded.insert(wt.path.clone(), !expanded);
                     }
                 });

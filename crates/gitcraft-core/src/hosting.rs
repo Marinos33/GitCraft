@@ -20,13 +20,13 @@ fn secret_cache() -> &'static Mutex<SecretCache> {
 
 fn keychain_error(error: keyring::Error) -> String {
     let advice = if cfg!(target_os = "macos") {
-        "Unlock your login keychain and allow GitCraft to access it."
+        tr!("core-hosting-unlock-your-login-keychain-and-allow")
     } else if cfg!(windows) {
-        "Check access to Windows Credential Manager and sign in to your Windows session."
+        tr!("core-hosting-check-access-to-windows-credential-manager")
     } else {
-        "Start and unlock a Secret Service keyring in your desktop session."
+        tr!("core-hosting-start-and-unlock-a-secret-service")
     };
-    format!("GitCraft could not access the system credential store. {advice} ({error})")
+    tr!("core-hosting-gitcraft-could-not-access-the-system", advice = advice, error = error)
 }
 
 fn secret_lookup(name: &str) -> Result<Option<String>, String> {
@@ -80,7 +80,7 @@ pub fn save_secret_manually(name: &str, value: &str) -> Result<(), String> {
 }
 
 pub fn save_sign_in(id: &str, token: &str, managed: bool) -> Result<(), String> {
-    if !SERVICES.contains(&id) { return Err("Unknown integration".into()); }
+    if !SERVICES.contains(&id) { return Err(tr!("core-hosting-unknown-integration").into()); }
     let _guard = crate::read_jobs::lock(&MANAGED_SIGN_IN)?;
     if managed_supported(id) { secret_set(&managed_name(id), "")?; }
     secret_set(&secret_name(id), token)?;
@@ -107,7 +107,7 @@ pub fn label(id: &str) -> &'static str {
         "jira" => "Jira Cloud",
         "jira-server" => "Jira Data Center",
         "trello" => "Trello",
-        _ => "this service",
+        _ => tr!("core-hosting-this-service"),
     }
 }
 
@@ -180,16 +180,16 @@ pub fn verify_forgejo_token(address: &str, token: &str) -> Result<(), String> {
 }
 
 fn forgejo_account(address: &str, auth: &Auth) -> Result<String, String> {
-    let base = forgejo_base_url(address).ok_or("Enter the public HTTPS URL of your Forgejo instance.")?;
+    let base = forgejo_base_url(address).ok_or(tr!("core-hosting-enter-the-public-https-url-of"))?;
     let account = http("GET", &format!("{base}/api/v1/user"), auth, None).map_err(|error| {
         if error.starts_with("401:") {
-            "Forgejo did not accept the token. Generate a personal access token under Settings > Applications on this instance.".into()
+            tr!("core-hosting-forgejo-did-not-accept-the-token").into()
         } else {
             error
         }
     })?;
     account["login"].as_str().filter(|login| !login.is_empty()).map(str::to_owned)
-        .ok_or_else(|| "The address did not return a Forgejo account. Check the instance URL, including its proxy path.".into())
+        .ok_or_else(|| tr!("core-hosting-the-address-did-not-return-a").into())
 }
 
 pub(crate) fn forgejo_api_url(address: &str, endpoint: &str) -> bool {
@@ -255,7 +255,7 @@ pub enum Auth {
 }
 
 pub fn auth(id: &str) -> Result<Auth, String> {
-    let token = secret_lookup(&secret_name(id))?.ok_or_else(|| format!("Connect {} first (Preferences > Integrations).", label(id)))?;
+    let token = secret_lookup(&secret_name(id))?.ok_or_else(|| tr!("core-hosting-connect-first-preferences-integrations", service = label(id)))?;
     if managed_supported(id) && secret_lookup(&managed_name(id))?.as_deref() == Some("gcm") {
         return Ok(Auth::Managed(id.to_owned(), token));
     }
@@ -271,7 +271,7 @@ pub fn auth(id: &str) -> Result<Auth, String> {
         "azure" | "azure-server" => Auth::Basic(String::new(), token),
         "jira" => Auth::Basic(c.jira_email.trim().to_string(), token),
         "trello" => Auth::Trello(c.trello_key.trim().to_string(), token),
-        _ => return Err("Unknown integration".into()),
+        _ => return Err(tr!("core-hosting-unknown-integration").into()),
     })
 }
 
@@ -296,7 +296,7 @@ pub fn http_page(method: &str, url: &str, auth: &Auth, body: Option<Value>) -> R
             match refresh_managed_sign_in(id, token) {
                 Ok(Some(refreshed)) => {
                     if !can_retry {
-                        return Err("The integration sign-in was refreshed. Try the action again.".into());
+                        return Err(tr!("core-hosting-the-integration-sign-in-was-refreshed").into());
                     }
                     let updated = Auth::Managed(id.clone(), refreshed);
                     return http_page_request(method, url, &updated, replay);
@@ -325,12 +325,12 @@ fn redact_http_error(mut error: String, auth: &Auth) -> String {
 fn http_page_request(method: &str, url: &str, auth: &Auth, body: Option<Value>) -> Result<HttpPage, String> {
     crate::read_jobs::check()?;
     let context = crate::read_jobs::context();
-    let origin = reqwest::Url::parse(url).map_err(|_| "Invalid service URL")?.origin().ascii_serialization();
+    let origin = reqwest::Url::parse(url).map_err(|_| tr!("core-hosting-invalid-service-url"))?.origin().ascii_serialization();
     static BACKOFF: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, i64>>> = std::sync::OnceLock::new();
     static SLOTS: std::sync::OnceLock<tokio::sync::Semaphore> = std::sync::OnceLock::new();
     let backoff = BACKOFF.get_or_init(Default::default);
     let agent = http_client();
-    let mut request = agent.request(method.parse().map_err(|_| "Invalid HTTP method")?, url)
+    let mut request = agent.request(method.parse().map_err(|_| tr!("core-hosting-invalid-http-method"))?, url)
         .header("User-Agent", "GitCraft").timeout(std::time::Duration::from_secs(30));
     request = match auth {
         Auth::Managed(id, token) if id == "azure" && !token.starts_with("eyJ") => request.basic_auth("", Some(token)),
@@ -350,7 +350,7 @@ fn http_page_request(method: &str, url: &str, auth: &Auth, body: Option<Value>) 
     // Dropping the request interrupts connect, header, body and DNS waits.
     crate::runtime().block_on(async {
         let operation = async {
-            let _slot = SLOTS.get_or_init(|| tokio::sync::Semaphore::new(8)).acquire().await.map_err(|_| "HTTP scheduler closed".to_string())?;
+            let _slot = SLOTS.get_or_init(|| tokio::sync::Semaphore::new(8)).acquire().await.map_err(|_| tr!("core-hosting-http-scheduler-closed").to_string())?;
             let now = chrono::Utc::now().timestamp();
             {
                 let mut limits = backoff.lock().unwrap_or_else(|error| error.into_inner());
@@ -359,10 +359,10 @@ fn http_page_request(method: &str, url: &str, auth: &Auth, body: Option<Value>) 
             }
             let mut response = request.send().await.map_err(transport_error)?;
             let status = response.status().as_u16();
-            if (300..400).contains(&status) { return Err("The hosting service redirected this authenticated request. Update its configured address; credentials were not forwarded.".into()); }
+            if (300..400).contains(&status) { return Err(tr!("core-hosting-the-hosting-service-redirected-this-authenticate").into()); }
             // Authentication responses can echo the token or just part of it.
             if status == 401 {
-                return Err("401: The service did not accept the credentials. Reconnect in Preferences > Integrations.".into());
+                return Err(format!("401: {}", tr!("core-hosting-the-service-did-not-accept-the")));
             }
             let header = |name: &str| response.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
             let link = header("Link"); let next_page = header("X-Next-Page"); let continuation = header("X-MS-ContinuationToken");
@@ -370,8 +370,8 @@ fn http_page_request(method: &str, url: &str, auth: &Auth, body: Option<Value>) 
             let quota_exhausted = header("X-RateLimit-Remaining").as_deref() == Some("0");
             let quota_reset = header("X-RateLimit-Reset").and_then(|value| value.parse::<i64>().ok());
             let mut bytes = Vec::new();
-            while let Some(chunk) = response.chunk().await.map_err(|_| "Could not read the hosting response.".to_string())? {
-                if bytes.len() + chunk.len() > 10 * 1024 * 1024 { return Err("The hosting response exceeded its 10 MB budget; narrow the query.".into()); }
+            while let Some(chunk) = response.chunk().await.map_err(|_| tr!("core-hosting-could-not-read-the-hosting-response").to_string())? {
+                if bytes.len() + chunk.len() > 10 * 1024 * 1024 { return Err(tr!("core-hosting-the-hosting-response-exceeded-its-10").into()); }
                 bytes.extend_from_slice(&chunk);
             }
             let text = String::from_utf8_lossy(&bytes).into_owned();
@@ -388,7 +388,7 @@ fn http_page_request(method: &str, url: &str, auth: &Auth, body: Option<Value>) 
                     backoff.lock().unwrap_or_else(|error| error.into_inner()).insert(origin, until);
                     return Err(rate_limit_message(until));
                 }
-                let hint = if status == 403 { " - the token may be missing a permission" } else { "" };
+                let hint = if status == 403 { format!(" - {}", tr!("core-hosting-the-token-may-be-missing-a")) } else { String::new() };
                 // Redact before truncating, which could leave a partial token in the message.
                 let message = redact_http_error(message.to_owned(), auth);
                 return Err(format!("{status}: {}{hint}", message.chars().take(300).collect::<String>()));
@@ -442,29 +442,29 @@ pub(crate) fn http_client() -> &'static reqwest::Client {
 
 pub(crate) fn transport_error(error: reqwest::Error) -> String {
     use std::error::Error;
-    if error.is_timeout() { return "The request timed out.".into(); }
-    if error.is_builder() { return "The request contains an invalid address or header.".into(); }
+    if error.is_timeout() { return tr!("core-hosting-the-request-timed-out").into(); }
+    if error.is_builder() { return tr!("core-hosting-the-request-contains-an-invalid-address").into(); }
     let mut cause = error.source();
     while let Some(current) = cause {
         let text = current.to_string().to_ascii_lowercase();
         if text.contains("certificate") || text.contains("tls") {
-            return "TLS verification failed. Check the server certificate and the system trust store.".into();
+            return tr!("core-hosting-tls-verification-failed-check-the-server").into();
         }
         if text.contains("dns") || text.contains("hostname") {
-            return "DNS lookup failed. Check the server hostname.".into();
+            return tr!("core-hosting-dns-lookup-failed-check-the-server").into();
         }
         if text.contains("proxy") || text.contains("tunnel") {
-            return "The proxy connection failed. Check the system proxy settings.".into();
+            return tr!("core-hosting-the-proxy-connection-failed-check-the").into();
         }
         cause = current.source();
     }
-    if error.is_connect() { "The server connection failed. Check the address and connection.".into() }
-    else { "The server response could not be read.".into() }
+    if error.is_connect() { tr!("core-hosting-the-server-connection-failed-check-the").into() }
+    else { tr!("core-hosting-the-server-response-could-not-be").into() }
 }
 
 fn rate_limit_message(until: i64) -> String {
     let time = chrono::DateTime::from_timestamp(until, 0).expect("bounded timestamp").with_timezone(&chrono::Local);
-    format!("The service is rate limited until {}. Try again then.", time.format("%H:%M:%S %Z"))
+    tr!("core-hosting-the-service-is-rate-limited-until", time = time.format("%H:%M:%S %Z"))
 }
 
 fn s(v: &Value) -> String {
@@ -501,13 +501,13 @@ pub fn whoami_id(id: &str) -> Result<String, String> {
         "bitbucket-server" => {
             get("/application-properties")?;
             let u = config().bitbucket_server_user;
-            return Ok(if u.trim().is_empty() { "token accepted".into() } else { u });
+            return Ok(if u.trim().is_empty() { tr!("core-hosting-token-accepted").into() } else { u });
         }
         "azure" => http("GET", "https://app.vssps.visualstudio.com/_apis/profile/profiles/me?api-version=7.1", &auth(id)?, None)?,
         "azure-server" => get("/_apis/connectionData")?["authenticatedUser"].clone(),
         "jira" | "jira-server" => get("/myself")?,
         "trello" => get("/members/me")?,
-        _ => return Err("Unknown integration".into()),
+        _ => return Err(tr!("core-hosting-unknown-integration").into()),
     };
     let name = [&v["display_name"], &v["displayName"], &v["fullName"], &v["username"], &v["emailAddress"], &v["name"]].into_iter().map(s).find(|x| !x.is_empty());
     Ok(name.unwrap_or_else(|| "connected".into()))
@@ -536,7 +536,7 @@ fn gcm(host: &str, operation: &str, input: String, interactive: bool) -> crate::
     if !interactive { command.env("GIT_TERMINAL_PROMPT", "0").env("GCM_INTERACTIVE", "never"); }
     no_window(&mut command);
     let timeout = Duration::from_secs(if interactive { 180 } else { 15 });
-    crate::read_jobs::run_bounded(command, Some(input.into_bytes()), timeout, "Git Credential Manager timed out.")
+    crate::read_jobs::run_bounded(command, Some(input.into_bytes()), timeout, tr!("core-hosting-git-credential-manager-timed-out"))
 }
 
 fn credential_field<'a>(output: &'a str, field: &str) -> &'a str {
@@ -545,7 +545,7 @@ fn credential_field<'a>(output: &'a str, field: &str) -> &'a str {
 
 fn gcm_host(id: &str) -> Result<String, String> {
     if managed_supported(id) { Ok(host_of(id)) }
-    else { Err(format!("{} does not support browser sign-in. Use a personal access token.", label(id))) }
+    else { Err(tr!("core-hosting-does-not-support-browser-sign-in", service = label(id))) }
 }
 
 /// Browser sign-in through Git Credential Manager, which keeps its own refresh credential.
@@ -556,8 +556,8 @@ pub fn browser_sign_in(id: &str) -> Result<String, String> {
     if !output.ok || password.is_empty() {
         let error = output.stderr.trim();
         return Err(if error.contains("not a git command") || error.contains("credential-manager' is not") {
-            "Git Credential Manager is unavailable. Install it for your platform or paste an access token.".into()
-        } else if error.is_empty() { "The sign-in was cancelled.".into() }
+            tr!("core-hosting-git-credential-manager-is-unavailable-install").into()
+        } else if error.is_empty() { tr!("core-hosting-the-sign-in-was-cancelled").into() }
         else { crate::git::redact_diagnostic(error) });
     }
     let username = credential_field(&output.stdout, "username");
@@ -586,12 +586,12 @@ pub fn gh_cli_token() -> Result<String, String> {
     let mut c = std::process::Command::new("gh");
     c.args(["auth", "token"]);
     no_window(&mut c);
-    let o = c.output().map_err(|_| "The GitHub CLI (gh) isn't installed.".to_string())?;
+    let o = c.output().map_err(|_| tr!("core-hosting-the-github-cli-gh-isnt-installed").to_string())?;
     let t = String::from_utf8_lossy(&o.stdout).trim().to_string();
     if o.status.success() && !t.is_empty() {
         Ok(t)
     } else {
-        Err("The GitHub CLI isn't signed in (run `gh auth login`).".into())
+        Err(tr!("core-hosting-the-github-cli-isnt-signed-in").into())
     }
 }
 
@@ -853,7 +853,7 @@ pub fn whoami(provider: &Provider, gitlab_host: &str) -> Result<String, String> 
         Provider::Gitlab => whoami_id("gitlab-self"),
         Provider::Bitbucket => whoami_id("bitbucket"),
         Provider::Azure => whoami_id("azure"),
-        Provider::Gitea => Err("Specify a connected Gitea, Forgejo or Codeberg service.".into()),
+        Provider::Gitea => Err(tr!("core-hosting-specify-a-connected-gitea-forgejo-or").into()),
     }
 }
 
@@ -1006,12 +1006,12 @@ pub fn pull_request_destination(dir: &std::path::Path, branch: &str, gitlab_host
     let remotes = crate::git::run(dir, &["remote"]).stdout;
     let configured = crate::git::run(dir, &["config", "--get", &format!("branch.{branch}.remote")]).stdout.trim().to_owned();
     let remote = if !configured.is_empty() { configured } else if remotes.lines().any(|r| r == "origin") { "origin".into() } else { remotes.lines().next().unwrap_or_default().into() };
-    if remote.is_empty() || !remotes.lines().any(|r| r == remote) { return Err("Choose a server remote for this branch before starting a pull request.".into()); }
+    if remote.is_empty() || !remotes.lines().any(|r| r == remote) { return Err(tr!("core-hosting-choose-a-server-remote-for-this").into()); }
     let merge = crate::git::run(dir, &["config", "--get", &format!("branch.{branch}.merge")]).stdout.trim().to_owned();
-    let destination = if merge.is_empty() { branch.to_owned() } else { merge.strip_prefix("refs/heads/").ok_or("The upstream must point to a branch.")?.to_owned() };
+    let destination = if merge.is_empty() { branch.to_owned() } else { merge.strip_prefix("refs/heads/").ok_or(tr!("core-hosting-the-upstream-must-point-to-a"))?.to_owned() };
     let url = crate::git::run(dir, &["remote", "get-url", "--push", &remote]);
     if !url.ok { return Err(url.message()); }
-    let repository = parse_remote(url.stdout.trim(), gitlab_host).ok_or("The push remote is not a supported hosting service.")?;
+    let repository = parse_remote(url.stdout.trim(), gitlab_host).ok_or(tr!("core-hosting-the-push-remote-is-not-a"))?;
     Ok((repository, destination))
 }
 

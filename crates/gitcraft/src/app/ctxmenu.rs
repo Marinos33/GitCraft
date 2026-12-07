@@ -98,8 +98,8 @@ pub fn attach_row(ui: &mut egui::Ui, row: &egui::Response, selected: bool, later
     let size = ROW_ACTIONS_W - 6.0;
     let rect = egui::Rect::from_min_size(egui::pos2(row.rect.right() - ROW_ACTIONS_W, row.rect.center().y - size / 2.0), egui::Vec2::splat(size));
     let button = ui.interact(rect, row.id.with("actions"), egui::Sense::click());
-    button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "More actions"));
-    let button = button.tip("More actions");
+    button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("commands-more-actions")));
+    let button = button.tip(tr!("commands-more-actions"));
     let focused = button.has_focus();
     if selected || focused || row.hovered() || button.hovered() || egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&button)) {
         if button.hovered() {
@@ -149,16 +149,16 @@ fn reset_menu(tab: u64, repo: &RepoView, sha: &str) -> Entry {
     let (s1, s2, s3) = (sha.to_owned(), sha.to_owned(), sha.to_owned());
     let head2 = head.clone();
     sub(
-        format!("Reset {head} to this commit"),
+        tr!("commands-reset-to-this-commit", branch = head),
         vec![
-            item("Soft - keep all changes", act(tab, Action::Reset { sha: s1, mode: "soft".into() })),
-            item("Mixed - keep working copy but reset index", act(tab, Action::Reset { sha: s2, mode: "mixed".into() })),
-            danger("Hard - discard all changes", move |app| {
+            item(tr!("commands-soft-keep-all-changes"), act(tab, Action::Reset { sha: s1, mode: "soft".into() })),
+            item(tr!("commands-mixed-keep-working-copy-but-reset"), act(tab, Action::Reset { sha: s2, mode: "mixed".into() })),
+            danger(tr!("commands-hard-discard-all-changes"), move |app| {
                 app.confirm_act(
                     tab,
-                    &format!("Reset {head2} to this commit?"),
-                    "Hard reset throws away all uncommitted changes. Undo can move the branch back, but cannot restore discarded work.",
-                    "Reset Hard",
+                    &tr!("commands-reset-to-this-commit-2", branch = head2),
+                    tr!("commands-hard-reset-throws-away-all-uncommitted"),
+                    tr!("commands-reset-hard"),
                     Action::Reset { sha: s3, mode: "hard".into() },
                 )
             }),
@@ -198,23 +198,23 @@ fn dropped_actions(v: &RepoView, source: &GitRef, target: &GitRef, head: Option<
     let mut choices: Vec<(String, Action)> = Vec::new();
     // The branch behind moves to the one ahead, whichever side of the drop it is on.
     if target.kind == RefKind::Local && target.sha != source.sha && is_loaded_ancestor(v, &target.sha, &source.sha) {
-        choices.push((format!("Fast-forward {t} to {s}"), Action::FastForward { branch: t.clone(), to: source.full.clone() }));
+        choices.push((tr!("commands-fast-forward-to", branch = t, to = s), Action::FastForward { branch: t.clone(), to: source.full.clone() }));
     }
     if source.kind == RefKind::Local && target.sha != source.sha && is_loaded_ancestor(v, &source.sha, &target.sha) {
-        choices.push((format!("Fast-forward {s} to {t}"), Action::FastForward { branch: s.clone(), to: target.full.clone() }));
+        choices.push((tr!("commands-fast-forward-to", branch = s, to = t), Action::FastForward { branch: s.clone(), to: target.full.clone() }));
     }
     // Merge and rebase check out the branch they act on; a remote branch can only be merged from or rebased onto.
     if target.kind == RefKind::Local {
-        choices.push((format!("Merge {s} into {t}"), Action::Merge { branch: source.full.clone(), into: Some(t.clone()), changes: gitcraft_core::actions::CheckoutChanges::Ask }));
+        choices.push((tr!("commands-merge-into-2", branch = s, into = t), Action::Merge { branch: source.full.clone(), into: Some(t.clone()), changes: gitcraft_core::actions::CheckoutChanges::Ask }));
     }
     if source.kind == RefKind::Local {
-        choices.push((format!("Rebase {s} onto {t}"), Action::Rebase { onto: target.full.clone(), branch: Some(s.clone()), changes: gitcraft_core::actions::CheckoutChanges::Ask }));
+        choices.push((tr!("commands-rebase-onto", branch = s, onto = t), Action::Rebase { onto: target.full.clone(), branch: Some(s.clone()), changes: gitcraft_core::actions::CheckoutChanges::Ask }));
     }
     if source.kind == RefKind::Local && !is_head(target) {
-        choices.push((format!("Merge {t} into {s}"), Action::Merge { branch: target.full.clone(), into: Some(s.clone()), changes: gitcraft_core::actions::CheckoutChanges::Ask }));
+        choices.push((tr!("commands-merge-into-2", branch = t, into = s), Action::Merge { branch: target.full.clone(), into: Some(s.clone()), changes: gitcraft_core::actions::CheckoutChanges::Ask }));
     }
     if source.kind == RefKind::Local && target.kind == RefKind::Remote {
-        choices.push((format!("Push {s}"), Action::PushBranch { branch: s.clone() }));
+        choices.push((tr!("commands-push-2", branch = s), Action::PushBranch { branch: s.clone() }));
     }
     choices
 }
@@ -222,19 +222,19 @@ fn dropped_actions(v: &RepoView, source: &GitRef, target: &GitRef, head: Option<
 /// One line under a dropped branch's action saying what it does.
 fn drop_detail(v: &RepoView, action: &Action, worktree: Option<&str>) -> String {
     let (mut detail, branch, checkout) = match action {
-        Action::FastForward { branch, to } => (format!("Move {} to {} without a merge commit.", short_ref(branch), short_ref(to)), Some(branch), false),
-        Action::Merge { branch, into: Some(into), .. } => (format!("Merge {} into {}. Git fast-forwards when possible.", short_ref(branch), short_ref(into)), Some(into), true),
-        Action::Rebase { onto, branch: Some(branch), .. } => (format!("Replay {}'s commits on top of {}.", short_ref(branch), short_ref(onto)), Some(branch), true),
-        Action::PushBranch { branch } => (format!("Send {} to its configured push destination.", short_ref(branch)), None, false),
+        Action::FastForward { branch, to } => (tr!("commands-move-to-without-a-merge-commit", branch = short_ref(branch), to = short_ref(to)), Some(branch), false),
+        Action::Merge { branch, into: Some(into), .. } => (tr!("commands-merge-into-git-fast-forwards-when", branch = short_ref(branch), into = short_ref(into)), Some(into), true),
+        Action::Rebase { onto, branch: Some(branch), .. } => (tr!("commands-replay-s-commits-on-top-of", branch = short_ref(branch), onto = short_ref(onto)), Some(branch), true),
+        Action::PushBranch { branch } => (tr!("commands-send-to-its-configured-push-destination", branch = short_ref(branch)), None, false),
         _ => (String::new(), None, false),
     };
     if let Some(branch) = branch {
         if let Some(worktree) = worktree {
-            detail.push_str(&format!(" Runs in {worktree}."));
+            detail.push_str(&tr!("commands-runs-in", worktree = worktree));
         } else if checkout && super::repo::other_worktree(v, branch).is_none() && v.data.head_branch.as_ref() != Some(branch) {
-            detail.push_str(&format!(" Checks out {branch} in this worktree."));
+            detail.push_str(&tr!("commands-checks-out-in-this-worktree", branch = branch));
         } else if v.data.head_branch.as_ref() == Some(branch) {
-            detail.push_str(" Updates the current worktree.");
+            detail.push_str(tr!("commands-updates-the-current-worktree"));
         }
     }
     detail
@@ -262,7 +262,7 @@ fn branch_drop_dialog(title: &str, mut actions: Vec<(String, String, Later)>) ->
         }
         selected.is_some()
     };
-    Dialog::new("Branch Actions", Body::Custom(Box::new(draw))).width(520.0)
+    Dialog::new(tr!("commands-branch-actions"), Body::Custom(Box::new(draw))).width(520.0)
 }
 
 /// A ref name without its `refs/…` prefix, for messages.
@@ -293,7 +293,7 @@ impl App {
         if let Some((source, target)) = pair {
             self.ref_dropped(tab, source, target);
         } else {
-            self.toast(false, "One of the selected refs is no longer available.");
+            self.toast(false, tr!("commands-one-of-the-selected-refs-is"));
         }
     }
 
@@ -307,13 +307,13 @@ impl App {
         if source.full == target.full { return }
         let Some(v) = self.repo(tab).and_then(|r| r.view.as_ref()) else { return };
         if !ref_is_current(v, &source) || !ref_is_current(v, &target) {
-            return self.toast(false, "One of the selected branches changed. Review the current branches and try again.");
+            return self.toast(false, tr!("commands-one-of-the-selected-branches-changed"));
         }
         let (s, t) = (source.name.clone(), target.name.clone());
         let choices = dropped_actions(v, &source, &target, v.data.head_branch.as_deref());
         let pull_request = source.kind == RefKind::Local && target.kind != RefKind::Tag;
         if choices.is_empty() && !pull_request {
-            return self.toast(false, format!("Check out {t} or {s} first to merge or rebase them."));
+            return self.toast(false, tr!("commands-check-out-or-first-to-merge", target = t, source = s));
         }
         let mut actions: Vec<(String, String, Later)> = choices.into_iter().map(|(label, action)| {
             let target = match &action {
@@ -330,8 +330,8 @@ impl App {
             // Into the target's own branch name (a remote branch's name without its remote).
             let into = if target.kind == RefKind::Remote { split_remote(v, &t).map_or(t.clone(), |(_, b)| b) } else { t.clone() };
             let source = s.clone();
-            let label = format!("Start a pull request from {source} into {into}");
-            let detail = "Open the pull request form with these branches selected.".into();
+            let label = tr!("commands-start-a-pull-request-from-into", source = source, into = into);
+            let detail = tr!("commands-open-the-pull-request-form-with").into();
             actions.push((label, detail, Box::new(move |app| app.start_pull_request_into(tab, &source, Some(into)))));
         }
         self.dialog = Some(branch_drop_dialog(&format!("{s} → {t}"), actions));
@@ -351,92 +351,92 @@ impl App {
         let in_worktree = if r.kind == RefKind::Local && !is_head { super::repo::other_worktree(repo, &name) } else { None };
         let mut items = Vec::new();
         let full = r.full.clone();
-        items.push(item("Branch Actions…", move |app| app.branch_target_picker(tab, full)));
+        items.push(item(tr!("commands-branch-actions-2"), move |app| app.branch_target_picker(tab, full)));
         match r.kind {
             RefKind::Local if !is_head => {
-                let label = if in_worktree.is_some() { format!("Open worktree for {name}") } else { format!("Checkout {name}") };
+                let label = if in_worktree.is_some() { tr!("commands-open-worktree-for", name = name) } else { tr!("commands-checkout-2", name = name) };
                 items.push(item(label, act(tab, Action::Checkout { target: name.clone(), changes: gitcraft_core::actions::CheckoutChanges::Ask, branch: true })));
             }
-            RefKind::Remote => items.push(item(format!("Checkout {name}"), act(tab, Action::CheckoutRemote { remote_branch: name.clone(), stash_if_needed: false, changes: gitcraft_core::actions::CheckoutChanges::Ask }))),
+            RefKind::Remote => items.push(item(tr!("commands-checkout-2", name = name), act(tab, Action::CheckoutRemote { remote_branch: name.clone(), stash_if_needed: false, changes: gitcraft_core::actions::CheckoutChanges::Ask }))),
             _ => {}
         }
         if let Some(head) = head.clone().filter(|_| !is_head) {
-            items.push(item(format!("Merge {name} into {head}"), act(tab, Action::Merge { branch: name.clone(), into: None, changes: Default::default() })));
+            items.push(item(tr!("commands-merge-into-2", branch = name, into = head), act(tab, Action::Merge { branch: name.clone(), into: None, changes: Default::default() })));
             let n2 = name.clone();
-            items.push(item(format!("Squash merge {name} into {head}"), move |app| app.act(tab, Action::MergeSquash { branch: n2, into: None, changes: Default::default() })));
-            items.push(item(format!("Rebase {head} onto {name}"), act(tab, Action::Rebase { onto: name.clone(), branch: None, changes: Default::default() })));
+            items.push(item(tr!("commands-squash-merge-into", branch = name, into = head), move |app| app.act(tab, Action::MergeSquash { branch: n2, into: None, changes: Default::default() })));
+            items.push(item(tr!("commands-rebase-onto", branch = head, onto = name), act(tab, Action::Rebase { onto: name.clone(), branch: None, changes: Default::default() })));
             let n3 = name.clone();
-            items.push(item(format!("Interactive Rebase {head} onto {name}"), move |app| app.open_rebase(tab, &n3, &n3, false)));
+            items.push(item(tr!("commands-interactive-rebase-onto", branch = head, onto = name), move |app| app.open_rebase(tab, &n3, &n3, false)));
             if r.sha != repo.data.head_sha && is_loaded_ancestor(repo, &repo.data.head_sha, &r.sha) {
-                items.push(item(format!("Fast-forward {head} to {name}"), act(tab, Action::FastForward { branch: head.clone(), to: name.clone() })));
+                items.push(item(tr!("commands-fast-forward-to", branch = head, to = name), act(tab, Action::FastForward { branch: head.clone(), to: name.clone() })));
             }
         }
         items.push(Entry::Separator);
         if is_head {
-            items.push(item(format!("Push {name}"), act(tab, Action::Push { force: false, lease: None, review: None })));
+            items.push(item(tr!("commands-push-3", name = name), act(tab, Action::Push { force: false, lease: None, review: None })));
         } else if r.kind == RefKind::Local && !repo.data.remotes.is_empty() {
-            items.push(item(format!("Push {name}"), act(tab, Action::PushBranch { branch: name.clone() })));
+            items.push(item(tr!("commands-push-3", name = name), act(tab, Action::PushBranch { branch: name.clone() })));
         }
         if r.kind == RefKind::Local && !r.upstream.is_empty() {
             let branch = name.clone();
-            let compare = item(format!("Compare with upstream · {}", r.upstream), move |app| app.compare_branch_upstream(tab, branch));
+            let compare = item(tr!("commands-compare-with-upstream-2", upstream = r.upstream), move |app| app.compare_branch_upstream(tab, branch));
             items.push(off(compare, !r.upstream_gone));
-            let pull = item(format!("Pull {name} (fast-forward only)"), act(tab, Action::PullBranch { branch: name.clone() }));
+            let pull = item(tr!("commands-pull-fast-forward-only", name = name), act(tab, Action::PullBranch { branch: name.clone() }));
             items.push(off(pull, in_worktree.is_none()));
         }
         if r.kind == RefKind::Local {
             let n = name.clone();
-            items.push(item(format!("Start a pull request from {name}"), move |app| app.start_pull_request(tab, &n)));
+            items.push(item(tr!("commands-start-a-pull-request-from", name = name), move |app| app.start_pull_request(tab, &n)));
         }
         // The branch's open pull request, from the current list the graph's pull request marks already read.
         if let Some((number, url)) = self.cached_open_prs(tab).and_then(|prs| prs.link_for_branch(repo, r)) {
-            let host = url::Url::parse(&url).ok().and_then(|u| u.host_str().map(str::to_owned)).unwrap_or_else(|| "the hosting service".into());
+            let host = url::Url::parse(&url).ok().and_then(|u| u.host_str().map(str::to_owned)).unwrap_or_else(|| tr!("commands-the-hosting-service").into());
             let open = url.clone();
-            items.push(item(format!("View pull request #{number} on {host}"), move |app| app.open_url(&open)));
-            items.push(item(format!("Copy link for pull request #{number}"), move |app| app.copy(&url)));
+            items.push(item(tr!("commands-view-pull-request-on", number = number, host = host), move |app| app.open_url(&open)));
+            items.push(item(tr!("commands-copy-link-for-pull-request", number = number), move |app| app.copy(&url)));
         }
         let n = name.clone();
-        items.push(item("Explain Branch Changes (Preview)", move |app| app.explain_branch(tab, &n)));
+        items.push(item(tr!("commands-explain-branch-changes-preview"), move |app| app.explain_branch(tab, &n)));
         if r.kind == RefKind::Local && !is_head && !r.upstream.is_empty() && r.behind > 0 && r.ahead == 0 {
-            items.push(item(format!("Fast-forward {name} to {}", r.upstream), act(tab, Action::FastForward { branch: name.clone(), to: r.upstream.clone() })));
+            items.push(item(tr!("commands-fast-forward-to", branch = name, to = r.upstream), act(tab, Action::FastForward { branch: name.clone(), to: r.upstream.clone() })));
         }
         if r.kind == RefKind::Local {
             let label = if r.upstream.is_empty() {
-                "Set Upstream".to_owned()
+                tr!("commands-set-upstream").to_owned()
             } else if r.upstream_gone {
-                format!("Set Upstream (now {}, deleted)", r.upstream)
+                tr!("commands-set-upstream-now-deleted", upstream = r.upstream)
             } else {
-                format!("Set Upstream (now {})", r.upstream)
+                tr!("commands-set-upstream-now", upstream = r.upstream)
             };
             let n = name.clone();
             items.push(item(label, move |app| app.prompt_upstream_for(tab, &n)));
         }
         let sha = r.sha.clone();
-        items.push(item("Create branch here", move |app| app.prompt_branch(tab, Some(sha), true)));
+        items.push(item(tr!("commands-create-branch-here"), move |app| app.prompt_branch(tab, Some(sha), true)));
         items.push(reset_menu(tab, repo, &r.sha));
         let sha = r.sha.clone();
-        items.push(item(format!("Create worktree from {name}"), move |app| app.add_worktree(tab, Some(sha))));
+        items.push(item(tr!("commands-create-worktree-from", name = name), move |app| app.add_worktree(tab, Some(sha))));
         if repo.data.head_branch.is_some() && head_line(repo).contains(&r.sha) {
             let sha = r.sha.clone();
-            items.push(item("Rename commit", move |app| app.reword_commit(tab, &sha)));
+            items.push(item(tr!("commands-rename-commit"), move |app| app.reword_commit(tab, &sha)));
         }
         let sha = r.sha.clone();
-        items.push(item("Create tag here", move |app| app.prompt_tag(tab, Some(sha), false, String::new())));
+        items.push(item(tr!("commands-create-tag-here"), move |app| app.prompt_tag(tab, Some(sha), false, String::new())));
         items.push(Entry::Separator);
         // A branch checked out in another worktree can't be deleted: removing that worktree is offered instead.
         if let Some(wt) = in_worktree {
             let wt = wt.path.clone();
             let n = name.clone();
-            items.push(item(format!("Rename {name}"), move |app| app.prompt_rename_branch(tab, &n)));
+            items.push(item(tr!("commands-rename", name = name), move |app| app.prompt_rename_branch(tab, &n)));
             let n = name.clone();
-            items.push(danger(format!("Remove worktree and delete {name}…"), move |app| app.remove_worktree_and_branch(tab, &wt, &n)));
+            items.push(danger(tr!("commands-remove-worktree-and-delete", name = name), move |app| app.remove_worktree_and_branch(tab, &wt, &n)));
         } else if r.kind == RefKind::Local {
             let n = name.clone();
-            items.push(item(format!("Rename {name}"), move |app| app.prompt_rename_branch(tab, &n)));
+            items.push(item(tr!("commands-rename", name = name), move |app| app.prompt_rename_branch(tab, &n)));
             let n = name.clone();
             items.push(off(
-                danger(format!("Delete {name}"), move |app| {
-                    app.confirm_act(tab, &format!("Delete {n}?"), "The branch label is removed. You can undo this with Undo.", "Delete", Action::DeleteBranch { name: n.clone() })
+                danger(tr!("commands-delete", name = name), move |app| {
+                    app.confirm_act(tab, &tr!("commands-delete-2", n = n), tr!("commands-the-branch-label-is-removed-you"), tr!("commands-delete-3"), Action::DeleteBranch { name: n.clone() })
                 }),
                 !is_head,
             ));
@@ -445,12 +445,12 @@ impl App {
             if tracks_remote {
                 let (n, up) = (name.clone(), r.upstream.clone());
                 items.push(off(
-                    danger(format!("Delete {name} and {}…", r.upstream), move |app| {
+                    danger(tr!("commands-delete-and", branch = name, upstream = r.upstream), move |app| {
                         app.confirm_act(
                             tab,
-                            &format!("Delete {n} and {up}?"),
-                            &format!("The local branch is removed (Undo restores it) and {up} is deleted on the remote server for everyone."),
-                            "Delete Both",
+                            &tr!("commands-delete-and-2", branch = n, upstream = up),
+                            &tr!("commands-the-local-branch-is-removed-undo", upstream = up),
+                            tr!("commands-delete-both"),
                             Action::DeleteBranchAndRemote { name: n.clone(), remote_branch: up.clone() },
                         )
                     }),
@@ -459,8 +459,8 @@ impl App {
             }
         } else {
             let n = name.clone();
-            items.push(danger(format!("Delete {name}"), move |app| {
-                app.confirm_act(tab, &format!("Delete {n} from the remote?"), "This removes the branch on the remote server for everyone.", "Delete", Action::DeleteRemoteBranch { remote_branch: n.clone() })
+            items.push(danger(tr!("commands-delete", name = name), move |app| {
+                app.confirm_act(tab, &tr!("commands-delete-from-the-remote", branch = n), tr!("commands-this-removes-the-branch-on-the"), tr!("commands-delete-3"), Action::DeleteRemoteBranch { remote_branch: n.clone() })
             }));
         }
         items.push(Entry::Separator);
@@ -468,23 +468,23 @@ impl App {
         let hidden = self.hidden_refs(&path).contains(&r.full);
         let soloed = self.solo_refs(&path).contains(&r.full);
         let full = r.full.clone();
-        items.push(off(item(if hidden { "Show in the graph" } else { "Hide in the graph" }, move |app| app.toggle_ref_list(tab, "hidden", &full)), !(is_head && !hidden)));
+        items.push(off(item(if hidden { tr!("commands-show-in-the-graph") } else { tr!("commands-hide-in-the-graph") }, move |app| app.toggle_ref_list(tab, "hidden", &full)), !(is_head && !hidden)));
         let full = r.full.clone();
-        items.push(item(if soloed { "Stop soloing this branch" } else { "Solo" }, move |app| app.toggle_ref_list(tab, "solo", &full)));
+        items.push(item(if soloed { tr!("commands-stop-soloing-this-branch") } else { tr!("commands-solo") }, move |app| app.toggle_ref_list(tab, "solo", &full)));
         let full = r.full.clone();
         let pinned = self.pinned_ref(&path).as_deref() == Some(r.full.as_str());
-        items.push(item(if pinned { "Unpin from Left" } else { "Pin to Left" }, move |app| app.toggle_pinned(tab, &full)));
+        items.push(item(if pinned { tr!("commands-unpin-from-left") } else { tr!("commands-pin-to-left") }, move |app| app.toggle_pinned(tab, &full)));
         if !self.solo_refs(&path).is_empty() {
-            items.push(item("Stop soloing all branches", move |app| app.clear_solo(tab)));
+            items.push(item(tr!("commands-stop-soloing-all-branches"), move |app| app.clear_solo(tab)));
         }
         items.push(Entry::Separator);
         let n = name.clone();
-        items.push(item("Copy branch name", move |app| app.copy(&n)));
+        items.push(item(tr!("commands-copy-branch-name"), move |app| app.copy(&n)));
         let sha = r.sha.clone();
-        items.push(item("Copy commit sha", move |app| app.copy(&sha)));
+        items.push(item(tr!("commands-copy-commit-sha"), move |app| app.copy(&sha)));
         let on_remote = split_remote(repo, if r.kind == RefKind::Remote { &r.name } else { &r.upstream });
         if let Some((remote, branch)) = on_remote {
-            items.extend(self.link_items(tab, repo, "Copy link to branch", super::weblinks::Target::Branch(branch), Some(remote)));
+            items.extend(self.link_items(tab, repo, tr!("commands-copy-link-to-branch"), super::weblinks::Target::Branch(branch), Some(remote)));
         }
         items
     }
@@ -492,55 +492,55 @@ impl App {
     fn tag_menu(&self, tab: u64, repo: &RepoView, r: &GitRef) -> Vec<Entry> {
         let name = r.name.clone();
         // The tag's commit itself: a branch of the same name must not be checked out instead.
-        let mut items = vec![item(format!("Checkout the commit at {name}"), act(tab, Action::Checkout { target: r.sha.clone(), changes: gitcraft_core::actions::CheckoutChanges::Ask, branch: false }))];
+        let mut items = vec![item(tr!("commands-checkout-the-commit-at", name = name), act(tab, Action::Checkout { target: r.sha.clone(), changes: gitcraft_core::actions::CheckoutChanges::Ask, branch: false }))];
         let sha = r.sha.clone();
-        items.push(item("Create branch here", move |app| app.prompt_branch(tab, Some(sha), true)));
+        items.push(item(tr!("commands-create-branch-here"), move |app| app.prompt_branch(tab, Some(sha), true)));
         if let Some(head) = repo.data.head_branch.as_deref() {
-            items.push(item(format!("Merge {name} into {head}"), act(tab, Action::Merge { branch: r.full.clone(), into: None, changes: Default::default() })));
-            items.push(item(format!("Rebase {head} onto {name}"), act(tab, Action::Rebase { onto: r.full.clone(), branch: None, changes: Default::default() })));
+            items.push(item(tr!("commands-merge-into-2", branch = name, into = head), act(tab, Action::Merge { branch: r.full.clone(), into: None, changes: Default::default() })));
+            items.push(item(tr!("commands-rebase-onto", branch = head, onto = name), act(tab, Action::Rebase { onto: r.full.clone(), branch: None, changes: Default::default() })));
             items.push(reset_menu(tab, repo, &r.sha));
         }
         let full = r.full.clone();
         let solo = self.solo_refs(&repo.path).contains(&full);
-        items.push(item(if solo { "Stop Solo" } else { "Solo" }, move |app| app.toggle_ref_list(tab, "solo", &full)));
+        items.push(item(if solo { tr!("commands-stop-solo") } else { tr!("commands-solo") }, move |app| app.toggle_ref_list(tab, "solo", &full)));
         let (path, full, tag) = (repo.path.clone(), r.full.clone(), name.clone());
-        items.push(item("Show annotation", move |app| {
+        items.push(item(tr!("commands-show-annotation"), move |app| {
             app.spawn(move || {
                 let text = super::left::read_tag_annotation(&path, &full);
-                super::Msg::Apply(Box::new(move |app| app.show_dialog(super::dialogs::Dialog::new(&tag, super::dialogs::Body::Text(text.unwrap_or_else(|| "This tag has no annotation.".into()))))))
+                super::Msg::Apply(Box::new(move |app| app.show_dialog(super::dialogs::Dialog::new(&tag, super::dialogs::Body::Text(text.unwrap_or_else(|| tr!("commands-this-tag-has-no-annotation").into()))))))
             });
         }));
         items.push(Entry::Separator);
         if !repo.data.remotes.is_empty() {
-            items.push(sub(format!("Push {name} to remote"), repo.data.remotes.iter().map(|remote| item(remote.clone(), act(tab, Action::PushTag { name: name.clone(), remote: remote.clone() }))).collect()));
+            items.push(sub(tr!("commands-push-to-remote", name = name), repo.data.remotes.iter().map(|remote| item(remote.clone(), act(tab, Action::PushTag { name: name.clone(), remote: remote.clone() }))).collect()));
             items.push(sub(
-                format!("Delete {name} from remote"),
+                tr!("commands-delete-from-remote", name = name),
                 repo.data
                     .remotes
                     .iter()
                     .map(|remote| {
                         let (n, rem) = (name.clone(), remote.clone());
                         danger(remote.clone(), move |app| {
-                            app.confirm_act(tab, &format!("Delete {n} from {rem}?"), "This deletes the tag on the remote for everyone. Your local tag is kept.", "Delete Remote Tag", Action::DeleteRemoteTag { name: n.clone(), remote: rem.clone() })
+                            app.confirm_act(tab, &tr!("commands-delete-from", tag = n, remote = rem), tr!("commands-this-deletes-the-tag-on-the"), tr!("commands-delete-remote-tag"), Action::DeleteRemoteTag { name: n.clone(), remote: rem.clone() })
                         })
                     })
                     .collect(),
             ));
             items.push(Entry::Separator);
         }
-        items.push(danger(format!("Delete {name} locally"), act(tab, Action::DeleteTag { name: name.clone() })));
+        items.push(danger(tr!("commands-delete-locally", name = name), act(tab, Action::DeleteTag { name: name.clone() })));
         let hidden = self.hidden_refs(&repo.path).contains(&r.full);
         let full = r.full.clone();
-        items.push(item(if hidden { "Show in the graph" } else { "Hide in the graph" }, move |app| app.toggle_ref_list(tab, "hidden", &full)));
+        items.push(item(if hidden { tr!("commands-show-in-the-graph") } else { tr!("commands-hide-in-the-graph") }, move |app| app.toggle_ref_list(tab, "hidden", &full)));
         items.push(Entry::Separator);
         let n = name.clone();
-        items.push(item("Copy tag name", move |app| app.copy(&n)));
-        items.extend(self.link_items(tab, repo, "Copy link to this tag", super::weblinks::Target::Tag(name), None));
+        items.push(item(tr!("commands-copy-tag-name"), move |app| app.copy(&n)));
+        items.extend(self.link_items(tab, repo, tr!("commands-copy-link-to-this-tag"), super::weblinks::Target::Tag(name), None));
         items
     }
 
     fn commit_action(&self, tab: u64, repo: &RepoView, c: &Commit, revert: bool, enabled: bool) -> Entry {
-        let label = if revert { "Revert commit" } else { "Cherry pick commit" };
+        let label = if revert { tr!("commands-revert-commit") } else { tr!("commands-cherry-pick-commit") };
         let sha = c.sha.clone();
         if c.parents.len() < 2 {
             let action = if revert { Action::Revert { sha, mainline: None } } else { Action::CherryPick { sha, mainline: None } };
@@ -554,14 +554,13 @@ impl App {
                 let summary = repo.data.commits.iter().find(|p| &p.sha == parent).map(|p| format!(" — {}", p.summary)).unwrap_or_default();
                 let short: String = parent.chars().take(6).collect();
                 let (sha, parent) = (sha.clone(), parent.clone());
-                item(format!("Relative to parent {}: {short}{summary}", i + 1), move |app| {
+                item(tr!("commands-relative-to-parent", number = i + 1, sha = short, summary = summary), move |app| {
                     let action = if revert { Action::Revert { sha, mainline: Some(i + 1) } } else { Action::CherryPick { sha, mainline: Some(i + 1) } };
-                    let verb = if revert { "Undo" } else { "Apply" };
                     app.confirm_act(
                         tab,
-                        &format!("{label} relative to parent {}?", i + 1),
-                        &format!("{verb} the merge's changes compared with parent {} ({parent}).", i + 1),
-                        if revert { "Revert" } else { "Cherry Pick" },
+                        &tr!("commands-relative-to-parent-2", action = label, number = i + 1),
+                        &if revert { tr!("commands-revert-merge-against-parent", number = i + 1, parent = parent) } else { tr!("commands-cherry-pick-merge-against-parent", number = i + 1, parent = parent) },
+                        if revert { tr!("commands-revert") } else { tr!("commands-cherry-pick") },
                         action,
                     );
                 })
@@ -583,19 +582,19 @@ impl App {
             Some(b) if b.first_bad.is_none() => {
                 let (a, b2, s) = (sha.clone(), sha.clone(), sha.clone());
                 tools.push(sub(
-                    "Bisect",
+                    tr!("commands-bisect"),
                     vec![
-                        item("Mark this commit good", move |app| app.run_bisect(tab, "good", Some(a), None)),
-                        item("Mark this commit bad", move |app| app.run_bisect(tab, "bad", Some(b2), None)),
-                        item("Skip this commit", move |app| app.run_bisect(tab, "skip", Some(s), None)),
+                        item(tr!("commands-mark-this-commit-good"), move |app| app.run_bisect(tab, "good", Some(a), None)),
+                        item(tr!("commands-mark-this-commit-bad"), move |app| app.run_bisect(tab, "bad", Some(b2), None)),
+                        item(tr!("commands-skip-this-commit"), move |app| app.run_bisect(tab, "skip", Some(s), None)),
                     ],
                 ));
             }
             None => {
                 let s = sha.clone();
-                tools.push(item("Start bisect here (bad)", move |app| {
+                tools.push(item(tr!("commands-start-bisect-here-bad"), move |app| {
                     let s = s.clone();
-                    app.show_dialog(super::dialogs::Dialog::prompt("Start bisect", "Known-good commit, branch, or tag", "", "Start bisect", move |app, v| app.run_bisect(tab, "start", Some(s), Some(v.text("value").trim().to_owned()))));
+                    app.show_dialog(super::dialogs::Dialog::prompt(tr!("commands-start-bisect"), tr!("commands-known-good-commit-branch-or-tag"), "", tr!("commands-start-bisect"), move |app, v| app.run_bisect(tab, "start", Some(s), Some(v.text("value").trim().to_owned()))));
                 }));
             }
             _ => {}
@@ -605,73 +604,73 @@ impl App {
             let shas = selected.to_vec();
             let enabled = repo.data.head_branch.is_some() && adjacent_on_line(&line, &shas);
             let cherries = shas.clone();
-            items.push(off(item(format!("Squash {} commits", shas.len()), move |app| app.squash_selected(tab, shas)), enabled));
-            items.push(item(format!("Cherry pick {} commits", cherries.len()), move |app| app.open_cherry_pick(tab, &cherries)));
+            items.push(off(item(tr!("commands-squash-commits", count = shas.len()), move |app| app.squash_selected(tab, shas)), enabled));
+            items.push(item(tr!("commands-cherry-pick-commits", count = cherries.len()), move |app| app.open_cherry_pick(tab, &cherries)));
             items.push(Entry::Separator);
         }
         let checkout: Vec<Entry> = refs
             .iter()
             .map(|r| {
                 let action = if r.kind == RefKind::Remote { Action::CheckoutRemote { remote_branch: r.name.clone(), stash_if_needed: false, changes: gitcraft_core::actions::CheckoutChanges::Ask } } else { Action::Checkout { target: r.name.clone(), changes: gitcraft_core::actions::CheckoutChanges::Ask, branch: true } };
-                let label = if r.kind == RefKind::Local && super::repo::other_worktree(repo, &r.name).is_some() { format!("Open worktree for {}", r.name) } else { r.name.clone() };
+                let label = if r.kind == RefKind::Local && super::repo::other_worktree(repo, &r.name).is_some() { tr!("commands-open-worktree-for", name = r.name) } else { r.name.clone() };
                 off(item(label, act(tab, action)), !(r.kind == RefKind::Local && Some(&r.name) == repo.data.head_branch.as_ref()))
             })
             .collect();
         if !checkout.is_empty() {
-            items.push(sub("Checkout branch", checkout));
+            items.push(sub(tr!("commands-checkout-branch"), checkout));
         }
-        items.push(item("Checkout this commit (detached HEAD)", act(tab, Action::Checkout { target: sha.clone(), changes: gitcraft_core::actions::CheckoutChanges::Ask, branch: false })));
+        items.push(item(tr!("commands-checkout-this-commit-detached-head"), act(tab, Action::Checkout { target: sha.clone(), changes: gitcraft_core::actions::CheckoutChanges::Ask, branch: false })));
         let s = sha.clone();
-        let mut worktree = vec![item("this commit", move |app| app.add_worktree(tab, Some(s)))];
+        let mut worktree = vec![item(tr!("commands-this-commit"), move |app| app.add_worktree(tab, Some(s)))];
         for r in &refs {
             let s = r.sha.clone();
             worktree.push(item(r.name.clone(), move |app| app.add_worktree(tab, Some(s))));
         }
-        tools.push(sub("Create worktree from", worktree));
+        tools.push(sub(tr!("commands-create-worktree-from-2"), worktree));
         let s = sha.clone();
-        items.push(item("Create branch here", move |app| app.prompt_branch(tab, Some(s), true)));
+        items.push(item(tr!("commands-create-branch-here"), move |app| app.prompt_branch(tab, Some(s), true)));
         let s = sha.clone();
-        items.push(item("Create tag here", move |app| app.prompt_tag(tab, Some(s), false, String::new())));
+        items.push(item(tr!("commands-create-tag-here"), move |app| app.prompt_tag(tab, Some(s), false, String::new())));
         let s = sha.clone();
-        items.push(item("Create annotated tag here", move |app| app.prompt_tag(tab, Some(s), true, String::new())));
+        items.push(item(tr!("commands-create-annotated-tag-here"), move |app| app.prompt_tag(tab, Some(s), true, String::new())));
         items.push(Entry::Separator);
         let s = sha.clone();
-        items.push(item("Copy commit sha", move |app| app.copy(&s)));
+        items.push(item(tr!("commands-copy-commit-sha"), move |app| app.copy(&s)));
         let message = if c.body.is_empty() { c.summary.clone() } else { format!("{}\n\n{}", c.summary, c.body) };
-        items.push(item("Copy commit message", move |app| app.copy(&message)));
-        items.extend(self.link_items(tab, repo, "Copy link to this commit", super::weblinks::Target::Commit(sha.clone()), None));
+        items.push(item(tr!("commands-copy-commit-message"), move |app| app.copy(&message)));
+        items.extend(self.link_items(tab, repo, tr!("commands-copy-link-to-this-commit"), super::weblinks::Target::Commit(sha.clone()), None));
         items.push(Entry::Separator);
         items.push(self.commit_action(tab, repo, c, false, !is_head));
         items.push(reset_menu(tab, repo, &c.sha));
         let s = sha.clone();
-        items.push(off(item("Rename commit", move |app| app.reword_commit(tab, &s)), on_line));
+        items.push(off(item(tr!("commands-rename-commit"), move |app| app.reword_commit(tab, &s)), on_line));
         let (s, summary) = (sha.clone(), c.summary.clone());
         items.push(off(
-            item("Create fixup commit for this commit", move |app| {
-                app.confirm_act(tab, "Create fixup commit", &format!("Commit the currently staged changes as a fixup for “{summary}”?"), "Create Fixup", Action::CreateFixup { target: s.clone() })
+            item(tr!("commands-create-fixup-commit-for-this-commit"), move |app| {
+                app.confirm_act(tab, tr!("commands-create-fixup-commit"), &tr!("commands-commit-the-currently-staged-changes-as", summary = summary), tr!("commands-create-fixup"), Action::CreateFixup { target: s.clone() })
             }),
             on_line && !repo.data.status.staged.is_empty(),
         ));
         items.push(self.commit_action(tab, repo, c, true, true));
         if repo.data.head_branch.is_some() && !is_head {
-            items.push(item(format!("Rebase {head} onto this commit"), act(tab, Action::Rebase { onto: sha.clone(), branch: None, changes: Default::default() })));
+            items.push(item(tr!("commands-rebase-onto-this-commit", branch = head), act(tab, Action::Rebase { onto: sha.clone(), branch: None, changes: Default::default() })));
         }
-        items.push(sub("Edit commit history", self.history_items(tab, repo, c)));
+        items.push(sub(tr!("commands-edit-commit-history"), self.history_items(tab, repo, c)));
         items.push(Entry::Separator);
         let (s, name) = (sha.clone(), super::patches::patch_name(&c.summary));
         let (share_sha, share_name) = (s.clone(), name.clone());
-        tools.push(item("Create patch from commit", move |app| app.save_patch(tab, vec![s], &name)));
-        tools.push(item("Share a private patch", move |app| app.share_private_patch(tab, vec![share_sha], &share_name)));
+        tools.push(item(tr!("commands-create-patch-from-commit"), move |app| app.save_patch(tab, vec![s], &name)));
+        tools.push(item(tr!("commands-share-a-private-patch"), move |app| app.share_private_patch(tab, vec![share_sha], &share_name)));
         if repo.data.head_branch.is_some() && !repo.data.remotes.is_empty() {
             let h = head.clone();
-            items.push(item(format!("Push {head} and start a pull request"), move |app| app.start_pull_request(tab, &h)));
+            items.push(item(tr!("commands-push-and-start-a-pull-request", branch = head), move |app| app.start_pull_request(tab, &h)));
         }
         if let Some(r) = refs.first() {
             let n = r.name.clone();
-            items.push(item("Explain Branch Changes (Preview)", move |app| app.explain_branch(tab, &n)));
+            items.push(item(tr!("commands-explain-branch-changes-preview"), move |app| app.explain_branch(tab, &n)));
         }
         let s = sha.clone();
-        tools.push(item("Compare commit against working directory", move |app| {
+        tools.push(item(tr!("commands-compare-commit-against-working-directory"), move |app| {
             if let Some(r) = app.repo_mut(tab) {
                 r.ui.compare_with_workdir(s);
             }
@@ -681,12 +680,12 @@ impl App {
         let pinned = self.pinned_ref(&repo.path);
         for r in &refs {
             let n = r.name.clone();
-            items.push(item(format!("Copy branch name: {}", r.name), move |app| app.copy(&n)));
+            items.push(item(tr!("commands-copy-branch-name-2", name = r.name), move |app| app.copy(&n)));
             let full = r.full.clone();
-            let label = if pinned.as_deref() == Some(r.full.as_str()) { format!("Unpin {} from Left", r.name) } else { format!("Pin to Left: {}", r.name) };
+            let label = if pinned.as_deref() == Some(r.full.as_str()) { tr!("commands-unpin-from-left-2", name = r.name) } else { tr!("commands-pin-to-left-2", name = r.name) };
             items.push(item(label, move |app| app.toggle_pinned(tab, &full)));
             let full = r.full.clone();
-            items.push(item(format!("Solo: {}", r.name), move |app| app.toggle_ref_list(tab, "solo", &full)));
+            items.push(item(tr!("commands-solo-2", name = r.name), move |app| app.toggle_ref_list(tab, "solo", &full)));
         }
         items
     }
@@ -694,7 +693,7 @@ impl App {
     fn history_items(&self, tab: u64, repo: &RepoView, c: &Commit) -> Vec<Entry> {
         let line = head_line(repo);
         let Some(pos) = line.iter().position(|s| *s == c.sha).filter(|_| repo.data.head_branch.is_some()) else {
-            return vec![off(item("Select a commit on the checked-out branch", |_| {}), false)];
+            return vec![off(item(tr!("commands-select-a-commit-on-the-checked"), |_| {}), false)];
         };
         let head = repo.data.head_branch.clone().unwrap_or_default();
         let short: String = c.sha.chars().take(6).collect();
@@ -702,29 +701,29 @@ impl App {
         if pos > 0 {
             let s = c.sha.clone();
             let label = short.clone();
-            items.push(item(format!("Interactive Rebase {pos} children of {short}"), move |app| app.open_rebase(tab, &s, &label, false)));
+            items.push(item(tr!("commands-interactive-rebase-children-of", count = pos, sha = short), move |app| app.open_rebase(tab, &s, &label, false)));
         }
         let base = base_for(repo, &c.sha);
         let h = head.clone();
-        items.push(item(format!("Interactive Rebase {head} from here"), move |app| app.open_rebase(tab, &base, &h, false)));
+        items.push(item(tr!("commands-interactive-rebase-from-here", branch = head), move |app| app.open_rebase(tab, &base, &h, false)));
         // This commit and every newer one on the branch, composed again into new commits with AI.
         if let Some(parent) = c.parents.first().cloned() {
             let count = pos + 1;
-            items.push(item(format!("Recompose {count} commit{} from here with AI", if count == 1 { "" } else { "s" }), move |app| app.recompose_commits(tab, parent.clone(), count)));
+            items.push(item(tr!("commands-recompose-commits-with-ai", count = count), move |app| app.recompose_commits(tab, parent.clone(), count)));
         }
         if pos + 1 < line.len() {
             let s = c.sha.clone();
-            items.push(item("Squash into the commit below", move |app| app.squash_commits(tab, vec![s])));
+            items.push(item(tr!("commands-squash-into-the-commit-below"), move |app| app.squash_commits(tab, vec![s])));
         }
         let s = c.sha.clone();
-        items.push(danger("Drop commit", move |app| app.drop_commits(tab, vec![s])));
+        items.push(danger(tr!("commands-drop-commit"), move |app| app.drop_commits(tab, vec![s])));
         if pos > 0 {
             let s = c.sha.clone();
-            items.push(item("Move commit up", move |app| app.move_commit(tab, &s, true)));
+            items.push(item(tr!("commands-move-commit-up"), move |app| app.move_commit(tab, &s, true)));
         }
         if pos + 1 < line.len() {
             let s = c.sha.clone();
-            items.push(item("Move commit down", move |app| app.move_commit(tab, &s, false)));
+            items.push(item(tr!("commands-move-commit-down"), move |app| app.move_commit(tab, &s, false)));
         }
         items
     }
@@ -734,17 +733,17 @@ impl App {
         let (s1, s2, s3, s4, s5) = (sha.clone(), sha.clone(), sha.clone(), sha.clone(), sha.clone());
         let m = message.clone();
         vec![
-            item("Apply Stash", act(tab, Action::StashApply { index, expected: Some(s1), without_index: false })),
-            item("Pop Stash", act(tab, Action::StashPop { index, expected: Some(s2), without_index: false })),
-            item("Create branch from stash…", move |app| app.prompt_stash_branch(tab, index, sha)),
-            item("Edit stash message", move |app| {
-                app.show_dialog(super::dialogs::Dialog::prompt("Edit stash message", "Stash message", &m, "Save", move |app, v| {
+            item(tr!("commands-apply-stash"), act(tab, Action::StashApply { index, expected: Some(s1), without_index: false })),
+            item(tr!("commands-pop-stash"), act(tab, Action::StashPop { index, expected: Some(s2), without_index: false })),
+            item(tr!("commands-create-branch-from-stash-2"), move |app| app.prompt_stash_branch(tab, index, sha)),
+            item(tr!("commands-edit-stash-message"), move |app| {
+                app.show_dialog(super::dialogs::Dialog::prompt(tr!("commands-edit-stash-message"), tr!("commands-stash-message"), &m, tr!("commands-save"), move |app, v| {
                     app.act(tab, Action::StashRename { index, expected: Some(s3), message: v.text("value") })
                 }))
             }),
-            danger("Delete Stash", move |app| app.confirm_act(tab, "Delete this stash?", &message, "Delete", Action::StashDrop { index, expected: Some(s4) })),
+            danger(tr!("commands-delete-stash"), move |app| app.confirm_act(tab, tr!("commands-delete-this-stash"), &message, tr!("commands-delete-3"), Action::StashDrop { index, expected: Some(s4) })),
             Entry::Separator,
-            item("Copy stash sha", move |app| app.copy(&s5)),
+            item(tr!("commands-copy-stash-sha"), move |app| app.copy(&s5)),
         ]
     }
 
@@ -753,7 +752,7 @@ impl App {
         let f = file.to_owned();
         let mut items = Vec::new();
         if let Some(stash) = commit.and_then(|sha| repo.data.stashes.iter().find(|s| s.sha == sha)) {
-            items.push(item("Apply stashed file", act(tab, Action::StashTakeFile { index: stash.index, expected: Some(stash.sha.clone()), path: f.clone() })));
+            items.push(item(tr!("commands-apply-stashed-file"), act(tab, Action::StashTakeFile { index: stash.index, expected: Some(stash.sha.clone()), path: f.clone() })));
             items.push(Entry::Separator);
         }
         // A file of a commit: put the working copy back to that version.
@@ -762,28 +761,28 @@ impl App {
         {
             let (f2, sha) = (f.clone(), sha.to_owned());
             let short: String = sha.chars().take(7).collect();
-            items.push(item("Restore file from this commit", move |app| {
-                app.confirm_act(tab, "Restore this file?", &format!("Replace {f2} in the working folder with its version from {short}? Its current changes are kept as a backup you can restore from Actions."), "Restore", Action::RestoreFiles { sha: sha.clone(), paths: vec![f2.clone()] })
+            items.push(item(tr!("commands-restore-file-from-this-commit"), move |app| {
+                app.confirm_act(tab, tr!("commands-restore-this-file"), &tr!("commands-replace-in-the-working-folder-with", file = f2, sha = short), tr!("commands-restore"), Action::RestoreFiles { sha: sha.clone(), paths: vec![f2.clone()] })
             }));
             items.push(Entry::Separator);
         }
         if !in_commit {
             if staged {
                 let f2 = f.clone();
-                items.push(item("Unstage", move |app| app.act_quiet(tab, Action::Unstage { paths: vec![f2] }, true)));
+                items.push(item(tr!("commands-unstage"), move |app| app.act_quiet(tab, Action::Unstage { paths: vec![f2] }, true)));
             } else {
                 let f2 = f.clone();
-                items.push(item("Stage", move |app| app.act_quiet(tab, Action::Stage { paths: vec![f2] }, true)));
-                items.push(item("Stash file", act(tab, Action::StashFiles { paths: vec![f.clone()], message: String::new() })));
+                items.push(item(tr!("commands-stage"), move |app| app.act_quiet(tab, Action::Stage { paths: vec![f2] }, true)));
+                items.push(item(tr!("commands-stash-file"), act(tab, Action::StashFiles { paths: vec![f.clone()], message: String::new() })));
                 let f2 = f.clone();
                 let staged_rename = repo.data.status.staged.iter().any(|entry| entry.status == 'R' && entry.path == f2);
-                items.push(danger("Discard changes", move |app| {
+                items.push(danger(tr!("commands-discard-changes"), move |app| {
                     let prompt = if staged_rename {
-                        format!("Discard unstaged changes to {f2}? The rename will stay staged. You can undo this.")
+                        tr!("commands-discard-unstaged-changes-to-the-rename", file = f2)
                     } else {
-                        format!("Discard all changes to {f2}? You can undo this.")
+                        tr!("commands-discard-all-changes-to-you-can", file = f2)
                     };
-                    app.confirm_act(tab, "Discard changes?", &prompt, "Discard", Action::Discard { paths: vec![f2.clone()] })
+                    app.confirm_act(tab, tr!("commands-discard-changes-2"), &prompt, tr!("commands-discard"), Action::Discard { paths: vec![f2.clone()] })
                 }));
             }
             items.push(Entry::Separator);
@@ -793,68 +792,68 @@ impl App {
         let ext = name.rfind('.').filter(|i| *i > 0).map(|i| name[i..].to_owned());
         let tracked = staged || in_commit || repo.data.status.unstaged.iter().any(|x| x.path == file && x.status != '?');
         let ignore = |pattern: String, untrack: Vec<String>| act(tab, Action::Ignore { pattern, untrack: if tracked { untrack } else { Vec::new() } });
-        let mut ign = vec![item("Ignore this file", ignore(literal_ignore_path(file), vec![f.clone()]))];
+        let mut ign = vec![item(tr!("commands-ignore-this-file"), ignore(literal_ignore_path(file), vec![f.clone()]))];
         if !dir.is_empty() {
-            ign.push(item(format!("Ignore all files in \"{dir}\""), ignore(literal_ignore_path(&dir), vec![dir.clone()])));
+            ign.push(item(tr!("commands-ignore-all-files-in", folder = dir), ignore(literal_ignore_path(&dir), vec![dir.clone()])));
         }
         if let Some(ext) = &ext {
-            ign.push(item(format!("Ignore all files with extension {ext}"), ignore(format!("*{ext}"), vec![f.clone()])));
+            ign.push(item(tr!("commands-ignore-all-files-with-extension", extension = ext), ignore(format!("*{ext}"), vec![f.clone()])));
         }
-        items.push(sub(if tracked { "Ignore and stop tracking" } else { "Ignore" }, ign));
+        items.push(sub(if tracked { tr!("commands-ignore-and-stop-tracking") } else { tr!("commands-ignore") }, ign));
         if let Some(ext) = &ext {
-            items.push(item(format!("Track {ext} files with Git LFS"), act(tab, Action::LfsTrack { pattern: format!("*{ext}"), lockable: false })));
+            items.push(item(tr!("commands-track-files-with-git-lfs", extension = ext), act(tab, Action::LfsTrack { pattern: format!("*{ext}"), lockable: false })));
         }
         if !in_commit {
             let untracked = !staged && !tracked;
             let patch_file = f.clone();
-            items.push(item("Create patch from file changes", move |app| app.save_file_patch(tab, patch_file, staged, untracked)));
+            items.push(item(tr!("commands-create-patch-from-file-changes"), move |app| app.save_file_patch(tab, patch_file, staged, untracked)));
             if gitcraft_core::files::repo_file(std::path::Path::new(&repo.path), file).is_ok_and(|path| path.symlink_metadata().is_ok_and(|meta| meta.is_file())) {
                 let deleted = f.clone();
-                items.push(danger("Delete file", move |app| {
-                    app.confirm_act(tab, "Delete this file?", &format!("Permanently delete {deleted} from the working directory? Unstaged or untracked contents will be lost. Staged changes are kept."), "Delete File", Action::DeleteWorkingFile { file: deleted.clone() });
+                items.push(danger(tr!("commands-delete-file"), move |app| {
+                    app.confirm_act(tab, tr!("commands-delete-this-file"), &tr!("commands-permanently-delete-from-the-working-directory", file = deleted), tr!("commands-delete-file-2"), Action::DeleteWorkingFile { file: deleted.clone() });
                 }));
             }
             let mut lfs = vec![
-                item("Lock file", act(tab, Action::LfsLock { path: f.clone() })),
-                item("Unlock file", act(tab, Action::LfsUnlock { path: f.clone(), force: false })),
+                item(tr!("commands-lock-file"), act(tab, Action::LfsLock { path: f.clone() })),
+                item(tr!("commands-unlock-file"), act(tab, Action::LfsUnlock { path: f.clone(), force: false })),
             ];
             if let Some(ext) = &ext {
-                lfs.push(item("Track this extension and require a lock", act(tab, Action::LfsTrack { pattern: format!("*{ext}"), lockable: true })));
+                lfs.push(item(tr!("commands-track-this-extension-and-require-a"), act(tab, Action::LfsTrack { pattern: format!("*{ext}"), lockable: true })));
             }
-            items.push(sub("Git LFS", lfs));
+            items.push(sub(tr!("commands-git-lfs"), lfs));
             let tool = self.settings.string("diffTool", "");
-            items.push(item("Open in External Diff Tool", act(tab, Action::ExternalDiff { file: f.clone(), staged, tool })));
+            items.push(item(tr!("commands-open-in-external-diff-tool"), act(tab, Action::ExternalDiff { file: f.clone(), staged, tool })));
         }
         if repo.data.status.unstaged.iter().any(|x| x.path == file && x.status == 'U') {
             let tool = self.settings.string("mergeTool", "");
-            items.push(item("Open in External Merge Tool", act(tab, Action::ExternalMerge { file: f.clone(), tool })));
+            items.push(item(tr!("commands-open-in-external-merge-tool"), act(tab, Action::ExternalMerge { file: f.clone(), tool })));
         }
         items.push(Entry::Separator);
         let f2 = f.clone();
-        items.push(item("Copy file path", move |app| app.copy(&f2)));
+        items.push(item(tr!("commands-copy-file-path"), move |app| app.copy(&f2)));
         let rev = if in_commit { storage.or(commit).map(str::to_owned) } else if staged { Some(":".to_owned()) } else { None };
         let f2 = f.clone();
-        items.push(item("Copy file contents to clipboard", move |app| app.copy_file_text(tab, &f2, rev)));
+        items.push(item(tr!("commands-copy-file-contents-to-clipboard"), move |app| app.copy_file_text(tab, &f2, rev)));
         let editor = super::external_tools::editor_name(&self.settings.string("externalEditor", "vscode"));
         let f2 = f.clone();
-        items.push(item(format!("Open in {editor}"), move |app| app.open_in_editor(tab, Some(&f2))));
+        items.push(item(tr!("commands-open-in", editor = editor), move |app| app.open_in_editor(tab, Some(&f2))));
         let f2 = f.clone();
-        items.push(item("Open file in default program", move |app| app.open_default(tab, &f2)));
+        items.push(item(tr!("commands-open-file-in-default-program"), move |app| app.open_default(tab, &f2)));
         let f2 = f.clone();
-        items.push(item("Open in File Manager", move |app| app.reveal_file(tab, &f2)));
+        items.push(item(tr!("commands-open-in-file-manager"), move |app| app.reveal_file(tab, &f2)));
         items.push(Entry::Separator);
         let f2 = f.clone();
         let start = commit.map(str::to_owned);
-        items.push(item("File History", move |app| app.open_history_at(tab, &f2, super::repo::HistoryMode::History, start)));
+        items.push(item(tr!("commands-file-history-2"), move |app| app.open_history_at(tab, &f2, super::repo::HistoryMode::History, start)));
         if let Some(sep) = file.rfind('/').filter(|i| *i > 0) {
             let folder = file[..sep].to_owned();
-            items.push(item("Containing folder history", move |app| {
+            items.push(item(tr!("commands-containing-folder-history"), move |app| {
                 app.set_history_filter(tab, Some(gitcraft_core::git::HistoryFilter { path: Some(folder), ..Default::default() }));
             }));
         }
         let f2 = f.clone();
         let start = commit.map(str::to_owned);
-        items.push(item("Blame", move |app| app.open_history_at(tab, &f2, super::repo::HistoryMode::Blame, start)));
+        items.push(item(tr!("commands-blame"), move |app| app.open_history_at(tab, &f2, super::repo::HistoryMode::Blame, start)));
         items
     }
 }

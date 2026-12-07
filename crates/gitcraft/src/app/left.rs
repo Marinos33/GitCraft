@@ -50,18 +50,18 @@ impl SidebarSection {
 
     fn label(self) -> &'static str {
         match self {
-            Self::Local => "Local branches",
-            Self::Remote => "Remotes",
-            Self::Worktrees => "Worktrees",
+            Self::Local => tr!("panels-local-branches"),
+            Self::Remote => tr!("panels-remotes"),
+            Self::Worktrees => tr!("panels-worktrees"),
             Self::Gitflow => "Gitflow",
             Self::Lfs => "LFS",
-            Self::Stashes => "Stashes",
-            Self::Patches => "Patches",
-            Self::PullRequests => "Pull requests",
-            Self::Issues => "Issues",
-            Self::Teams => "Teams and conflict prevention",
-            Self::Tags => "Tags",
-            Self::Submodules => "Submodules",
+            Self::Stashes => tr!("panels-stashes"),
+            Self::Patches => tr!("panels-patches"),
+            Self::PullRequests => tr!("panels-pull-requests"),
+            Self::Issues => tr!("panels-issues"),
+            Self::Teams => tr!("panels-teams-and-conflict-prevention"),
+            Self::Tags => tr!("panels-tags"),
+            Self::Submodules => tr!("panels-submodules"),
         }
     }
 
@@ -137,11 +137,11 @@ impl App {
 
     pub(super) fn sidebar_layout_dialog(&mut self) {
         use super::dialogs::{Body, Dialog};
-        self.dialog = Some(Dialog::new("Sidebar sections", Body::Custom(Box::new(|app, ui| {
+        self.dialog = Some(Dialog::new(tr!("panels-sidebar-sections"), Body::Custom(Box::new(|app, ui| {
             let mut layout = SidebarLayout::read(&app.settings);
             let mut changed = false;
             let mut reorder = None;
-            ui.label(egui::RichText::new("Choose which sections appear and set their order. Active warnings can bring back a section.").size(12.0).color(p().fg2));
+            ui.label(egui::RichText::new(tr!("panels-choose-which-sections-appear-and-set")).size(12.0).color(p().fg2));
             ui.add_space(6.0);
             for (index, section) in layout.order.iter().copied().enumerate() {
                 ui.horizontal(|ui| {
@@ -156,7 +156,7 @@ impl App {
                             (Icon::ArrowDown, (index + 1 < layout.order.len()).then_some(index + 1), "down"),
                             (Icon::ArrowUp, index.checked_sub(1), "up"),
                         ] {
-                            let label = format!("Move {} {direction}", section.label());
+                            let label = tr!("panels-move-section", section = section.label(), direction = direction);
                             if ui.add_enabled_ui(next.is_some(), |ui| widgets::icon_button(ui, icon, 13.0, &label)).inner.clicked() {
                                 reorder = next.map(|next| (index, next));
                             }
@@ -170,7 +170,7 @@ impl App {
                 changed = true;
             }
             ui.add_space(8.0);
-            if widgets::small(ui, Kind::Default, "Reset to Default").clicked() {
+            if widgets::small(ui, Kind::Default, tr!("panels-reset-to-default")).clicked() {
                 layout = SidebarLayout::default();
                 changed = true;
             }
@@ -178,7 +178,7 @@ impl App {
                 app.settings.set("sidebarSectionLayout", layout);
             }
             false
-        }))).width(450.0).cancel_label("Done"));
+        }))).width(450.0).cancel_label(tr!("panels-done")));
     }
 
     /// Read the side sections' data again after the repository changed.
@@ -252,14 +252,14 @@ impl App {
             let (b, resp) = ui.allocate_exact_size(Vec2::splat(17.0), Sense::click());
             ui.painter().circle_filled(b.center(), 8.5, if resp.hovered() { c.white(1.0) } else { c.white(0.85) });
             icons::paint(ui, b, Icon::ChevronLeft, 13.0, c.panel);
-            if resp.tip("Collapse Panel (Ctrl+J)").clicked() {
+            if resp.tip(tr!("panels-collapse-panel-ctrl-j")).clicked() {
                 later.push(Box::new(|app| app.settings.set("showLeft", false)));
             }
             ui.add_space(9.0);
             let w = ui.available_width() - 11.0;
             let (sw, _) = ui.allocate_exact_size(vec2(w, 24.0), Sense::hover());
             ui.painter().rect_stroke(sw, CornerRadius::same(3), Stroke::new(1.0, c.white(0.1)), StrokeKind::Inside);
-            let parts: Vec<(&str, Icon, &str)> = if agents_on { vec![("list", Icon::List, "List"), ("agents", Icon::Bot, "Agents")] } else { vec![("list", Icon::List, "List")] };
+            let parts: Vec<(&str, Icon, &str)> = if agents_on { vec![("list", Icon::List, tr!("panels-list")), ("agents", Icon::Bot, tr!("panels-agents"))] } else { vec![("list", Icon::List, tr!("panels-list"))] };
             let pw = sw.width() / parts.len() as f32;
             for (i, (id, icon, label)) in parts.iter().enumerate() {
                 let pr = Rect::from_min_size(pos2(sw.left() + i as f32 * pw, sw.top()), vec2(pw, sw.height()));
@@ -287,7 +287,7 @@ impl App {
         }
         let Some(v) = r.view.as_ref() else {
             ui.add_space(20.0);
-            ui.label(egui::RichText::new("Loading…").size(12.0).color(c.fg3));
+            ui.label(egui::RichText::new(tr!("panels-loading")).size(12.0).color(c.fg3));
             return;
         };
         let path = v.path.clone();
@@ -297,11 +297,11 @@ impl App {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.add_space(14.0);
-            ui.label(egui::RichText::new("Viewing").size(13.0).color(c.fg));
+            ui.label(egui::RichText::new(tr!("panels-viewing")).size(13.0).color(c.fg));
             ui.label(egui::RichText::new(viewing.to_string()).size(13.0).strong().color(c.link));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(8.0);
-                if widgets::icon_button(ui, Icon::Settings2, 14.0, "Customize sidebar sections").clicked() {
+                if widgets::icon_button(ui, Icon::Settings2, 14.0, tr!("panels-customize-sidebar-sections")).clicked() {
                     later.push(Box::new(App::sidebar_layout_dialog));
                 }
             });
@@ -320,7 +320,7 @@ impl App {
             icons::paint(ui, Rect::from_min_size(pos2(fr.right() - 19.0, fr.center().y - 7.0), Vec2::splat(14.0)), Icon::Search, 14.0, c.white(0.7));
             let resp = ui.put(
                 Rect::from_min_max(fr.min + vec2(5.0, 0.0), pos2(fr.right() - 22.0, fr.bottom())),
-                egui::TextEdit::singleline(&mut filter).id(id).frame(egui::Frame::NONE).font(FontId::proportional(12.5)).hint_text(egui::RichText::new("Filter (Ctrl + Alt + f)").color(c.fg3)).align(Align2::LEFT_CENTER),
+                egui::TextEdit::singleline(&mut filter).id(id).frame(egui::Frame::NONE).font(FontId::proportional(12.5)).hint_text(egui::RichText::new(tr!("panels-filter-ctrl-alt-f")).color(c.fg3)).align(Align2::LEFT_CENTER),
             );
             if self.focus_left_filter.get() {
                 resp.request_focus();
@@ -386,14 +386,14 @@ impl App {
                 match sidebar {
                     SidebarSection::Local => {
                         let local_full: Vec<GitRef> = locals.iter().map(|r| (*r).clone()).collect();
-                        let resp = section_inner(ui, "LOCAL", Icon::Laptop, Some(locals.len()), is_open("local", &open), Some((Icon::Brush, "Clean up local branches")), &mut |_| later.push(Box::new(move |app| app.cleanup_dialog(tab))), Some(focus == Some(FocusSection::Local)));
+                        let resp = section_inner(ui, tr!("panels-local-heading"), Icon::Laptop, Some(locals.len()), is_open("local", &open), Some((Icon::Brush, tr!("panels-clean-up-local-branches"))), &mut |_| later.push(Box::new(move |app| app.cleanup_dialog(tab))), Some(focus == Some(FocusSection::Local)));
                         if resp.2 {
                             next_focus = (focus != Some(FocusSection::Local)).then_some(FocusSection::Local);
                         }
                         if resp.0 {
                             toggled = Some("local".into());
                         }
-                        self.hide_all_menu(&resp.1, tab, v, &local_full, "local branches", later);
+                        self.hide_all_menu(&resp.1, tab, v, &local_full, "local", later);
                         if is_open("local", &open) {
                             let tree = BranchFolder::from_refs(locals.iter().map(|r| (r.name.as_str(), *r)));
                             section_contents(ui, FocusSection::Local, focus, focus_height, |ui| {
@@ -408,35 +408,35 @@ impl App {
                     }
                     SidebarSection::Remote => {
                         let remote_full: Vec<GitRef> = by_remote.iter().flat_map(|(_, l)| l.iter().map(|r| (*r).clone())).collect();
-                        let resp = section_inner(ui, "REMOTE", Icon::Cloud, Some(remotes.len()), is_open("remote", &open), Some((Icon::Plus, "Add a remote")), &mut |_| later.push(Box::new(move |app| app.add_remote(tab))), Some(focus == Some(FocusSection::Remote)));
+                        let resp = section_inner(ui, tr!("panels-remote-heading"), Icon::Cloud, Some(remotes.len()), is_open("remote", &open), Some((Icon::Plus, tr!("panels-add-a-remote"))), &mut |_| later.push(Box::new(move |app| app.add_remote(tab))), Some(focus == Some(FocusSection::Remote)));
                         if resp.2 {
                             next_focus = (focus != Some(FocusSection::Remote)).then_some(FocusSection::Remote);
                         }
                         if resp.0 {
                             toggled = Some("remote".into());
                         }
-                        self.hide_all_menu(&resp.1, tab, v, &remote_full, "remotes", later);
+                        self.hide_all_menu(&resp.1, tab, v, &remote_full, "remote", later);
                         if is_open("remote", &open) {
                             section_contents(ui, FocusSection::Remote, focus, focus_height, |ui| for (rem, refs) in &by_remote {
                                 let rr = row(ui, 1, Icon::Cloud, rem, None, true, None);
                                 let (rem2, refs2): (String, Vec<GitRef>) = (rem.clone(), refs.iter().map(|r| (*r).clone()).collect());
                                 ctxmenu::attach_row(ui, &rr, false, later, || {
                                     let mut items = vec![
-                                        item(format!("Fetch {rem2}"), ctxmenu::act(tab, Action::FetchRemote { remote: rem2.clone() })),
+                                        item(tr!("panels-fetch", remote = rem2), ctxmenu::act(tab, Action::FetchRemote { remote: rem2.clone() })),
                                         {
                                             let r = rem2.clone();
-                                            item(format!("Remote details for {rem2}"), move |app| app.open_remote_details(tab, r))
+                                            item(tr!("panels-remote-details-for", remote = rem2), move |app| app.open_remote_details(tab, r))
                                         },
                                         {
                                             let r = rem2.clone();
-                                            item(format!("Open Remote: {rem2}"), move |app| app.open_web_link(tab, &r, &super::weblinks::Target::Repo))
+                                            item(tr!("panels-open-remote", remote = rem2), move |app| app.open_web_link(tab, &r, &super::weblinks::Target::Repo))
                                         },
                                         Entry::Separator,
                                     ];
-                                    items.extend(self.hide_all_entries(tab, v, &refs2, &format!("{rem2} branches")));
+                                    items.extend(self.hide_all_entries(tab, v, &refs2, (tr!("panels-hide-all-remote-branches", remote = rem2), tr!("panels-show-all-remote-branches", remote = rem2))));
                                     items.push(Entry::Separator);
                                     let r = rem2.clone();
-                                    items.push(ctxmenu::danger(format!("Remove {rem2}"), move |app| app.remove_remote(tab, &r)));
+                                    items.push(ctxmenu::danger(tr!("panels-remove", remote = rem2), move |app| app.remove_remote(tab, &r)));
                                     items
                                 });
                                 let prefix = format!("{rem}/");
@@ -451,7 +451,7 @@ impl App {
                         }
                     }
                     SidebarSection::Worktrees => {
-                        let resp = section_inner(ui, "WORKTREES", Icon::Network, Some(worktrees.len()), is_open("worktrees", &open), Some((Icon::Plus, "Add a new worktree")), &mut |_| later.push(Box::new(move |app| app.add_worktree(tab, None))), Some(focus == Some(FocusSection::Worktrees)));
+                        let resp = section_inner(ui, tr!("panels-worktrees-heading"), Icon::Network, Some(worktrees.len()), is_open("worktrees", &open), Some((Icon::Plus, tr!("panels-add-a-new-worktree"))), &mut |_| later.push(Box::new(move |app| app.add_worktree(tab, None))), Some(focus == Some(FocusSection::Worktrees)));
                         if resp.2 {
                             next_focus = (focus != Some(FocusSection::Worktrees)).then_some(FocusSection::Worktrees);
                         }
@@ -463,7 +463,7 @@ impl App {
                             section_contents(ui, FocusSection::Worktrees, focus, focus_height, |ui| for w in &worktrees {
                                 let is_main = Some(&w.path) == main.as_ref();
                                 let label = if w.branch.is_empty() { w.path.clone() } else { w.branch.clone() };
-                                let note = if is_main { "main worktree".to_owned() } else { w.path.clone() };
+                                let note = if is_main { tr!("panels-main-worktree").to_owned() } else { w.path.clone() };
                                 let id = egui::Id::unique(("worktree", &w.path));
                                 let selected = selected_row == Some(id);
                                 let rr = selectable_row(ui, 1, if is_main { Icon::Check } else { Icon::Folder }, &label, Some(&note), false, is_main.then_some(GOOD), selected).tip(&w.path);
@@ -477,16 +477,16 @@ impl App {
                                 let (wp, locked, wb) = (w.path.clone(), w.locked, w.branch.clone());
                                 ctxmenu::attach_row(ui, &rr, is_main || selected, later, || {
                                     let p1 = wp.clone();
-                                    let mut items = vec![item("Open worktree", move |app| app.open_repo(&p1))];
+                                    let mut items = vec![item(tr!("panels-open-worktree"), move |app| app.open_repo(&p1))];
                                     if !is_main {
                                         let p2 = wp.clone();
-                                        items.push(if locked { item("Unlock worktree", ctxmenu::act(tab, Action::WorktreeUnlock { path: p2 })) } else { item("Lock worktree", move |app| app.lock_worktree(tab, &p2)) });
+                                        items.push(if locked { item(tr!("panels-unlock-worktree"), ctxmenu::act(tab, Action::WorktreeUnlock { path: p2 })) } else { item(tr!("panels-lock-worktree"), move |app| app.lock_worktree(tab, &p2)) });
                                         items.push(Entry::Separator);
                                         let p3 = wp.clone();
-                                        items.push(ctxmenu::off(ctxmenu::danger("Remove worktree", move |app| app.remove_worktree(tab, &p3)), !locked));
+                                        items.push(ctxmenu::off(ctxmenu::danger(tr!("panels-remove-worktree"), move |app| app.remove_worktree(tab, &p3)), !locked));
                                         if !wb.is_empty() {
                                             let (p4, b4) = (wp.clone(), wb.clone());
-                                            items.push(ctxmenu::off(ctxmenu::danger("Remove worktree and delete branch…", move |app| app.remove_worktree_and_branch(tab, &p4, &b4)), !locked));
+                                            items.push(ctxmenu::off(ctxmenu::danger(tr!("panels-remove-worktree-and-delete-branch"), move |app| app.remove_worktree_and_branch(tab, &p4, &b4)), !locked));
                                         }
                                     }
                                     items
@@ -497,7 +497,7 @@ impl App {
                     }
                     SidebarSection::Gitflow => {
                         if let Some(gf) = r.side.gitflow.as_ref().filter(|g| g.initialized) {
-                            let resp = section(ui, "GITFLOW", Icon::GitFork, None, is_open("gitflow", &open), Some((Icon::Plus, "Gitflow settings")), &mut |_| later.push(Box::new(move |app| app.init_gitflow(tab))));
+                            let resp = section(ui, "GITFLOW", Icon::GitFork, None, is_open("gitflow", &open), Some((Icon::Plus, tr!("panels-gitflow-settings"))), &mut |_| later.push(Box::new(move |app| app.init_gitflow(tab))));
                             if resp.0 {
                                 toggled = Some("gitflow".into());
                             }
@@ -505,7 +505,7 @@ impl App {
                                 ui.horizontal(|ui| {
                                     ui.add_space(28.0);
                                     ui.spacing_mut().item_spacing.x = 6.0;
-                                    for (kind, label) in [("feature", "Start Feature"), ("release", "Start Release"), ("hotfix", "Start Hotfix")] {
+                                    for (kind, label) in [("feature", tr!("panels-start-feature")), ("release", tr!("panels-start-release")), ("hotfix", tr!("panels-start-hotfix"))] {
                                         if widgets::button(ui, Kind::Default, None, label, 22.0, true).clicked() {
                                             later.push(Box::new(move |app| app.start_gitflow(tab, kind)));
                                         }
@@ -517,10 +517,10 @@ impl App {
                                         continue;
                                     }
                                     for rr in v.data.refs.iter().filter(|r| r.kind == RefKind::Local && r.name.starts_with(&prefix)) {
-                                        let resp = row(ui, 1, Icon::GitFork, &rr.name, None, false, None).tip(format!("Right-click to finish this {kind}"));
+                                        let resp = row(ui, 1, Icon::GitFork, &rr.name, None, false, None).tip(tr!("panels-right-click-to-finish-gitflow", kind = kind));
                                         let name = rr.name[prefix.len()..].to_owned();
                                         let full = rr.name.clone();
-                                        ctxmenu::attach_row(ui, &resp, false, later, || vec![item(format!("Finish {full}"), move |app| app.finish_gitflow(tab, kind, &name))]);
+                                        ctxmenu::attach_row(ui, &resp, false, later, || vec![item(tr!("panels-finish", branch = full), move |app| app.finish_gitflow(tab, kind, &name))]);
                                     }
                                 }
                             }
@@ -539,36 +539,36 @@ impl App {
                                 for pat in &lfs.patterns {
                                     let resp = row(ui, 1, Icon::Package, pat, None, false, None);
                                     let p2 = pat.clone();
-                                    ctxmenu::attach_row(ui, &resp, false, later, || vec![item(format!("Stop tracking {p2}"), ctxmenu::act(tab, Action::LfsUntrack { pattern: p2.clone() }))]);
+                                    ctxmenu::attach_row(ui, &resp, false, later, || vec![item(tr!("panels-stop-tracking", pattern = p2), ctxmenu::act(tab, Action::LfsUntrack { pattern: p2.clone() }))]);
                                 }
                                 match &r.side.locks {
                                     Some(Ok(locks)) => {
                                         for l in locks {
-                                            let who = if l.ours { "You".to_owned() } else if l.owner.is_empty() { "Another user".into() } else { l.owner.clone() };
-                                            let resp = row(ui, 1, Icon::Lock, &l.path, Some(&who), false, Some(WARN)).tip(format!("Locked by {}", l.owner));
+                                            let who = if l.ours { tr!("panels-you").to_owned() } else if l.owner.is_empty() { tr!("panels-another-user").into() } else { l.owner.clone() };
+                                            let resp = row(ui, 1, Icon::Lock, &l.path, Some(&who), false, Some(WARN)).tip(tr!("panels-locked-by", owner = l.owner));
                                             let (lp, ours) = (l.path.clone(), l.ours);
                                             ctxmenu::attach_row(ui, &resp, false, later, || {
                                                 if ours {
-                                                    vec![item(format!("Unlock {lp}"), ctxmenu::act(tab, Action::LfsUnlock { path: lp.clone(), force: false }))]
+                                                    vec![item(tr!("panels-unlock", file = lp), ctxmenu::act(tab, Action::LfsUnlock { path: lp.clone(), force: false }))]
                                                 } else {
                                                     let lp2 = lp.clone();
-                                                    vec![ctxmenu::danger("Force unlock", move |app| app.confirm_act(tab, "Force unlock this file?", &format!("Remove the Git LFS lock on {lp2}?"), "Force Unlock", Action::LfsUnlock { path: lp2.clone(), force: true }))]
+                                                    vec![ctxmenu::danger(tr!("panels-force-unlock"), move |app| app.confirm_act(tab, tr!("panels-force-unlock-this-file"), &tr!("panels-remove-the-git-lfs-lock-on", file = lp2), tr!("panels-force-unlock-2"), Action::LfsUnlock { path: lp2.clone(), force: true }))]
                                                 }
                                             });
                                         }
                                     }
-                                    Some(Err(_)) => note(ui, "Could not verify Git LFS locks."),
+                                    Some(Err(_)) => note(ui, tr!("panels-could-not-verify-git-lfs-locks")),
                                     None => {}
                                 }
                                 if lfs.patterns.is_empty() {
-                                    note(ui, "No patterns tracked yet. Right-click a file to track its type with LFS.");
+                                    note(ui, tr!("panels-no-patterns-tracked-yet-right-click"));
                                 }
                             }
                         }
                     }
                     SidebarSection::Stashes => {
                         if !v.data.stashes.is_empty() {
-                            let resp = section(ui, "STASHES", Icon::Archive, Some(stashes.len()), is_open("stashes", &open), None, &mut |_| {});
+                            let resp = section(ui, tr!("panels-stashes-heading"), Icon::Archive, Some(stashes.len()), is_open("stashes", &open), None, &mut |_| {});
                             if resp.0 {
                                 toggled = Some("stashes".into());
                             }
@@ -592,7 +592,7 @@ impl App {
                         }
                     }
                     SidebarSection::Patches => {
-                        let resp = section(ui, "PATCHES", Icon::CloudCog, None, is_open("patches", &open), None, &mut |_| {});
+                        let resp = section(ui, tr!("panels-patches-heading"), Icon::CloudCog, None, is_open("patches", &open), None, &mut |_| {});
                         if resp.0 {
                             toggled = Some("patches".into());
                         }
@@ -600,20 +600,20 @@ impl App {
                             ui.horizontal(|ui| {
                                 ui.add_space(44.0);
                                 ui.spacing_mut().item_spacing.x = 10.0;
-                                if widgets::link(ui, "Save uncommitted changes as a patch…", 12.0).clicked() {
+                                if widgets::link(ui, tr!("panels-save-uncommitted-changes-as-a-patch"), 12.0).clicked() {
                                     let name = super::patches::patch_name(v.data.head_branch.as_deref().unwrap_or("changes"));
                                     later.push(Box::new(move |app| app.save_patch(tab, Vec::new(), &name)));
                                 }
                             });
                             ui.horizontal(|ui| {
                                 ui.add_space(44.0);
-                                if widgets::link(ui, "Apply a patch file…", 12.0).clicked() {
+                                if widgets::link(ui, tr!("panels-apply-a-patch-file"), 12.0).clicked() {
                                     later.push(Box::new(move |app| app.apply_patch(tab)));
                                 }
                             });
                             ui.horizontal(|ui| {
                                 ui.add_space(44.0);
-                                if widgets::link(ui, "Share a private patch…", 12.0).clicked() {
+                                if widgets::link(ui, tr!("panels-share-a-private-patch"), 12.0).clicked() {
                                     let name = super::patches::patch_name(v.data.head_branch.as_deref().unwrap_or("changes"));
                                     later.push(Box::new(move |app| app.share_private_patch(tab, Vec::new(), &name)));
                                 }
@@ -636,7 +636,7 @@ impl App {
                         let conflicts = r.side.conflicts.as_ref();
                         let n = conflicts.map_or(0, |(check, _)| check.files.len());
                         let teams_open = focus.is_none() && (is_open("teams", &open) || (n > 0 && !open.contains_key("teams")));
-                        let resp = section(ui, "TEAMS", Icon::Users, (n > 0).then_some(n), teams_open, None, &mut |_| {});
+                        let resp = section(ui, tr!("panels-teams-heading"), Icon::Users, (n > 0).then_some(n), teams_open, None, &mut |_| {});
                         if resp.0 {
                             if focus.is_some() {
                                 toggled = Some("teams".into());
@@ -649,25 +649,25 @@ impl App {
                                 None => {
                                     // Off for this repository, or the check hasn't finished yet.
                                     let detecting = self.settings.flag("conflictDetection", true) && self.repo_pref(&r.path, "conflictDetection").and_then(|v| v.as_bool()).unwrap_or(true);
-                                    note(ui, if detecting { "Checking for conflicts…" } else { "Conflict prevention is off for this repository." });
+                                    note(ui, if detecting { tr!("panels-checking-for-conflicts") } else { tr!("panels-conflict-prevention-is-off-for-this") });
                                 }
                                 Some((check, checked_at)) => {
                                     if !check.target.is_empty() {
-                                        note(ui, &format!("Merge target  {}", check.target));
+                                        note(ui, &tr!("panels-merge-target", target = check.target));
                                         let date_format = self.settings.string("dateTimeFormat", "MM/DD/YYYY @ h:mm A");
-                                        note(ui, &format!("Last checked  {}", widgets::format_date(*checked_at, &date_format)));
+                                        note(ui, &tr!("panels-last-checked", time = widgets::format_date(*checked_at, &date_format)));
                                     }
                                     if let Some(reason) = check.note.as_deref() {
                                         note(ui, reason);
                                     } else if check.files.is_empty() {
-                                        note(ui, "No conflicts in the committed changes.");
+                                        note(ui, tr!("panels-no-conflicts-in-the-committed-changes"));
                                     } else {
-                                        note(ui, "Potential conflicts in committed changes. Pick a file to compare both tips.");
+                                        note(ui, tr!("panels-potential-conflicts-in-committed-changes-pick"));
                                         if let Some([head, target]) = &check.revisions {
                                             for file in &check.files {
-                                                let resp = row(ui, 1, Icon::TriangleAlert, file, Some("Compare"), false, Some(WARN))
-                                                    .tip(format!("Compare {file} with {}", check.target));
-                                                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Compare {file}")));
+                                                let resp = row(ui, 1, Icon::TriangleAlert, file, Some(tr!("panels-compare")), false, Some(WARN))
+                                                    .tip(tr!("panels-compare-with", file = file, target = check.target));
+                                                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("panels-compare-2", file = file)));
                                                 if resp.clicked() {
                                                     let diff = DiffTarget { source: DiffSource::Range(head.clone(), target.clone()), file: file.clone(), untracked: false, parent: None };
                                                     later.push(Box::new(move |app| {
@@ -690,11 +690,11 @@ impl App {
                     SidebarSection::Tags => {
                         if !tags.is_empty() {
                             let tag_full: Vec<GitRef> = tags.iter().map(|r| (*r).clone()).collect();
-                            let resp = section(ui, "TAGS", Icon::Tag, Some(tags.len()), is_open("tags", &open), None, &mut |_| {});
+                            let resp = section(ui, tr!("panels-tags-heading"), Icon::Tag, Some(tags.len()), is_open("tags", &open), None, &mut |_| {});
                             if resp.0 {
                                 toggled = Some("tags".into());
                             }
-                            self.hide_all_menu(&resp.1, tab, v, &tag_full, "tags", later);
+                            self.hide_all_menu(&resp.1, tab, v, &tag_full, "tag", later);
                             if is_open("tags", &open) {
                                 for t in &tags {
                                     let id = egui::Id::unique(("ref", &t.full));
@@ -714,7 +714,7 @@ impl App {
                     }
                     SidebarSection::Submodules => {
                         if !v.data.submodules.is_empty() {
-                            let resp = section(ui, "SUBMODULES", Icon::Package, Some(v.data.submodules.len()), is_open("submodules", &open), Some((Icon::Plus, "Add Submodule")), &mut |_| later.push(Box::new(move |app| app.add_submodule(tab))));
+                            let resp = section(ui, tr!("panels-submodules-heading"), Icon::Package, Some(v.data.submodules.len()), is_open("submodules", &open), Some((Icon::Plus, tr!("panels-add-submodule"))), &mut |_| later.push(Box::new(move |app| app.add_submodule(tab))));
                             if resp.0 {
                                 toggled = Some("submodules".into());
                             }
@@ -722,10 +722,10 @@ impl App {
                                 let list: Vec<gitcraft_core::manage::Submodule> = r.side.submodules.clone().unwrap_or_else(|| v.data.submodules.iter().map(|p| gitcraft_core::manage::Submodule { path: p.clone(), sha: String::new(), state: "in-sync".into(), url: String::new() }).collect());
                                 for s in list {
                                     let (color, tip) = match s.state.as_str() {
-                                        "in-sync" => (GOOD, "This submodule is in-sync with your repository."),
-                                        "out-of-sync" => (WARN, "This submodule is out-of-sync with your repository."),
-                                        "uninitialized" => (Color32::from_gray(0x88), "Your submodule directory has not been initialized."),
-                                        _ => (super::theme::BAD, "This submodule has a conflict."),
+                                        "in-sync" => (GOOD, tr!("panels-this-submodule-is-in-sync-with")),
+                                        "out-of-sync" => (WARN, tr!("panels-this-submodule-is-out-of-sync")),
+                                        "uninitialized" => (Color32::from_gray(0x88), tr!("panels-your-submodule-directory-has-not-been")),
+                                        _ => (super::theme::BAD, tr!("panels-this-submodule-has-a-conflict")),
                                     };
                                     let short: String = s.sha.chars().take(7).collect();
                                     let resp = row(ui, 1, Icon::Package, &s.path, (!short.is_empty()).then_some(short.as_str()), false, Some(color)).tip(format!("{}\n{tip}", s.url));
@@ -742,12 +742,12 @@ impl App {
                                         vec![
                                             {
                                                 let path = p2.clone();
-                                                item("Inspect submodule", move |app| app.inspect_submodule(tab, &path))
+                                                item(tr!("panels-inspect-submodule"), move |app| app.inspect_submodule(tab, &path))
                                             },
-                                            ctxmenu::off(item(format!("Open submodule: {p2}"), move |app| app.open_repo(&sp)), !uninit),
-                                            item(if uninit { format!("Initialize {p2}") } else { format!("Update {p2}") }, ctxmenu::act(tab, Action::SubmoduleUpdate { paths: vec![p3] })),
+                                            ctxmenu::off(item(tr!("panels-open-submodule", path = p2), move |app| app.open_repo(&sp)), !uninit),
+                                            item(if uninit { tr!("panels-initialize", path = p2) } else { tr!("panels-update", path = p2) }, ctxmenu::act(tab, Action::SubmoduleUpdate { paths: vec![p3] })),
                                             Entry::Separator,
-                                            ctxmenu::danger("Delete this submodule", move |app| app.confirm_act(tab, "Remove this submodule?", &format!("Remove {p4}? Local changes must be committed, stashed, or backed up first."), "Remove", Action::SubmoduleRemove { path: p4.clone() })),
+                                            ctxmenu::danger(tr!("panels-delete-this-submodule"), move |app| app.confirm_act(tab, tr!("panels-remove-this-submodule"), &tr!("panels-remove-local-changes-must-be-committed", path = p4), tr!("panels-remove-2"), Action::SubmoduleRemove { path: p4.clone() })),
                                         ]
                                     });
                                 }
@@ -826,7 +826,7 @@ impl App {
             badges.push("solo".into());
         }
         if r.upstream_gone {
-            badges.push("upstream gone".into());
+            badges.push(tr!("panels-upstream-gone").into());
         }
         if r.ahead > 0 {
             badges.push(format!("{}↑", r.ahead));
@@ -854,7 +854,7 @@ impl App {
         if is_hidden || resp.hovered() || eye_resp.hovered() {
             icons::paint(ui, eye, if is_hidden { Icon::EyeOff } else { Icon::Eye }, 13.0, if is_hidden { WARN } else if eye_resp.hovered() { c.white(1.0) } else { c.fg2 });
         }
-        if eye_resp.tip(if is_hidden { "Show in the graph" } else { "Hide in the graph" }).clicked() {
+        if eye_resp.tip(if is_hidden { tr!("panels-show-in-the-graph") } else { tr!("panels-hide-in-the-graph") }).clicked() {
             let full = r.full.clone();
             later.push(Box::new(move |app| app.toggle_ref_list(tab, "hidden", &full)));
         } else if resp.clicked() {
@@ -862,15 +862,15 @@ impl App {
             *select = Some(r.sha.clone());
         }
         let resp = if r.upstream_gone {
-            resp.tip(format!("The upstream branch {} no longer exists locally. Fetch with pruning or set a new upstream.", r.upstream))
+            resp.tip(tr!("panels-the-upstream-branch-no-longer-exists", upstream = r.upstream))
         } else { resp.tip(if is_head {
-            "Checked out"
+            tr!("panels-checked-out")
         } else if r.kind == RefKind::Local && super::repo::other_worktree(v, &r.name).is_some() {
-            "Double-click to open its worktree"
+            tr!("panels-double-click-to-open-its-worktree")
         } else if r.kind == RefKind::Remote {
-            "Double-click to check out and fast-forward the local branch if it's behind"
+            tr!("panels-double-click-to-check-out-and")
         } else {
-            "Double-click to checkout"
+            tr!("panels-double-click-to-checkout")
         }) };
         if resp.double_clicked() && !is_head {
             let target = r.clone();
@@ -880,7 +880,8 @@ impl App {
         ctxmenu::attach_row(ui, &resp, is_head || selected, later, || self.branch_menu(tab, v, &r2));
     }
 
-    fn hide_all_entries(&self, tab: u64, v: &RepoView, refs: &[GitRef], what: &str) -> Vec<Entry> {
+    /// "Hide all …" and "Show all …" for `refs`, with those two labels.
+    fn hide_all_entries(&self, tab: u64, v: &RepoView, refs: &[GitRef], (hide, show): (String, String)) -> Vec<Entry> {
         if refs.is_empty() {
             return Vec::new();
         }
@@ -890,8 +891,8 @@ impl App {
         let all_hidden = hideable.iter().all(|f| hidden.contains(f));
         let any_hidden = fulls.iter().any(|f| hidden.contains(f));
         vec![
-            ctxmenu::off(item(format!("Hide all {what}"), move |app| app.set_hidden_many(tab, hideable, true)), !all_hidden),
-            ctxmenu::off(item(format!("Show all {what}"), move |app| app.set_hidden_many(tab, fulls, false)), any_hidden),
+            ctxmenu::off(item(hide, move |app| app.set_hidden_many(tab, hideable, true)), !all_hidden),
+            ctxmenu::off(item(show, move |app| app.set_hidden_many(tab, fulls, false)), any_hidden),
         ]
     }
 
@@ -899,7 +900,7 @@ impl App {
         if refs.is_empty() {
             return;
         }
-        ctxmenu::attach(resp, later, || self.hide_all_entries(tab, v, refs, what));
+        ctxmenu::attach(resp, later, || self.hide_all_entries(tab, v, refs, (tr!("panels-hide-all", what = what), tr!("panels-show-all", what = what))));
     }
 
     pub(crate) fn want_lfs_locks(&mut self, tab: u64) {
@@ -921,22 +922,22 @@ impl App {
         let v = r.and_then(|r| r.view.as_ref());
         let locals = v.map_or(0, |v| v.data.refs.iter().filter(|r| r.kind == RefKind::Local).count());
         let items = [
-            (SidebarSection::Local, Icon::Laptop, "Local", Some(locals)),
-            (SidebarSection::Remote, Icon::Cloud, "Remote", Some(v.map_or(0, |v| v.data.refs.iter().filter(|r| r.kind == RefKind::Remote).count()))),
-            (SidebarSection::Worktrees, Icon::Network, "Worktrees", Some(v.map_or(0, |v| v.data.worktrees.len()))),
+            (SidebarSection::Local, Icon::Laptop, tr!("panels-local"), Some(locals)),
+            (SidebarSection::Remote, Icon::Cloud, tr!("panels-remote"), Some(v.map_or(0, |v| v.data.refs.iter().filter(|r| r.kind == RefKind::Remote).count()))),
+            (SidebarSection::Worktrees, Icon::Network, tr!("panels-worktrees"), Some(v.map_or(0, |v| v.data.worktrees.len()))),
             // Patch files (export and apply), the full panel's PATCHES section; it has no count.
-            (SidebarSection::Patches, Icon::CloudCog, "Patches", None),
+            (SidebarSection::Patches, Icon::CloudCog, tr!("panels-patches"), None),
             // The loaded pull requests, as the full panel counts them; none before they load.
-            (SidebarSection::PullRequests, Icon::GitPullRequest, "Pull Requests", tab.and_then(|t| self.hosted.get(&t)).filter(|h| h.prs.started && !h.prs.loading).map(|h| h.prs.items.len())),
-            (SidebarSection::Issues, Icon::CircleDot, "Issues", None),
-            (SidebarSection::Teams, Icon::Users, "Teams", None),
+            (SidebarSection::PullRequests, Icon::GitPullRequest, tr!("panels-pull-requests-2"), tab.and_then(|t| self.hosted.get(&t)).filter(|h| h.prs.started && !h.prs.loading).map(|h| h.prs.items.len())),
+            (SidebarSection::Issues, Icon::CircleDot, tr!("panels-issues"), None),
+            (SidebarSection::Teams, Icon::Users, tr!("panels-teams"), None),
         ];
         let mut y = rect.top() + 9.0;
         let b = Rect::from_center_size(pos2(rect.center().x, y + 8.5), Vec2::splat(17.0));
         let resp = ui.interact(b, ui.scope_id().with("strip_expand"), Sense::click());
         ui.painter().circle_filled(b.center(), 8.5, if resp.hovered() { c.white(1.0) } else { c.white(0.85) });
         icons::paint(ui, b, Icon::ChevronsRight, 12.0, c.panel);
-        let mut expand = resp.tip("Expand Panel (Ctrl+J)").clicked();
+        let mut expand = resp.tip(tr!("panels-expand-panel-ctrl-j")).clicked();
         y += 17.0 + 8.0 + 3.0;
         for section in self.visible_sidebar_sections(tab, r) {
             let Some((_, icon, label, n)) = items.iter().copied().find(|item| item.0 == section) else { continue };
@@ -1129,7 +1130,7 @@ fn section_inner(ui: &mut Ui, title: &str, icon: Icon, count: Option<usize>, ope
     let focus_clicked = focus.is_some_and(|focused| {
         let rect = Rect::from_min_size(pos2(right - 18.0, rect.center().y - 9.0), Vec2::splat(18.0));
         let button = ui.interact(rect, ui.scope_id().with(("section-focus", title)), Sense::click());
-        let label = if focused { "Restore sidebar sections".into() } else { format!("Focus {} section", title.to_lowercase()) };
+        let label = if focused { tr!("panels-restore-sidebar-sections").into() } else { tr!("panels-focus-section", section = title.to_lowercase()) };
         button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
         if focused || hovered || button.has_focus() {
             if button.hovered() || focused {

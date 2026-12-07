@@ -36,12 +36,12 @@ pub fn read_workspace(file: &Path) -> Result<Vec<WorkspaceFolder>, String> {
     const LIMIT: u64 = 8 * 1024 * 1024;
     let mut bytes = Vec::new();
     std::fs::File::open(file).and_then(|source| source.take(LIMIT + 1).read_to_end(&mut bytes))
-        .map_err(|error| format!("Could not read the workspace: {error}"))?;
+        .map_err(|error| tr!("core-system-could-not-read-the-workspace", error = error))?;
     if bytes.len() as u64 > LIMIT {
-        return Err("The workspace file is larger than 8 MiB.".into());
+        return Err(tr!("core-system-the-workspace-file-is-larger-than-2").into());
     }
     let json = json_without_comments(&bytes)?;
-    let workspace: Workspace = serde_json::from_slice(&json).map_err(|error| format!("Could not read the workspace folders: {error}"))?;
+    let workspace: Workspace = serde_json::from_slice(&json).map_err(|error| tr!("core-system-could-not-read-the-workspace-folders", error = error))?;
     // Keep relative paths relative to the named file's directory, including files opened through a link.
     let base = file.parent().unwrap_or_else(|| Path::new("."));
     let mut seen = HashSet::new();
@@ -58,7 +58,7 @@ pub fn read_workspace(file: &Path) -> Result<Vec<WorkspaceFolder>, String> {
                 };
                 (path.to_string_lossy().into_owned(), status)
             }
-            None => (entry.path.or(entry.uri).unwrap_or_else(|| "Folder path is missing".into()), WorkspaceFolderStatus::NonLocal),
+            None => (entry.path.or(entry.uri).unwrap_or_else(|| tr!("core-system-folder-path-is-missing").into()), WorkspaceFolderStatus::NonLocal),
         };
         rows.push(WorkspaceFolder { name: entry.name, path: shown, status });
     }
@@ -124,7 +124,7 @@ fn json_without_comments(data: &[u8]) -> Result<Vec<u8>, String> {
                     pos += 1;
                 }
                 if data.get(pos..pos + 2) != Some(b"*/") {
-                    return Err("A block comment in the workspace is incomplete.".into());
+                    return Err(tr!("core-system-a-block-comment-in-the-workspace").into());
                 }
                 pos += 2;
                 for byte in &mut output[start..pos] {

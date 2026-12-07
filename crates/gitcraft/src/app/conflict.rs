@@ -176,17 +176,17 @@ fn show_base_preview(ui: &mut Ui, rect: Rect, editor: u64, base: &str) {
     egui::Frame::new().fill(c.toolbar).inner_margin(egui::Margin::symmetric(8, 3)).show(&mut panel, |ui| {
         ui.set_min_width(ui.available_width());
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("Base version").size(12.0).strong());
-            ui.label(egui::RichText::new("Common ancestor").size(11.5).color(c.fg3));
+            ui.label(egui::RichText::new(tr!("repo-base-version")).size(12.0).strong());
+            ui.label(egui::RichText::new(tr!("repo-common-ancestor")).size(11.5).color(c.fg3));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if widgets::icon_button(ui, Icon::Copy, 13.0, "Copy base version").clicked() {
+                if widgets::icon_button(ui, Icon::Copy, 13.0, tr!("repo-copy-base-version")).clicked() {
                     ui.ctx().copy_text(base.to_owned());
                 }
             });
         });
     });
     if base.is_empty() {
-        panel.label(egui::RichText::new("The base file is empty.").size(12.0).color(c.fg3));
+        panel.label(egui::RichText::new(tr!("repo-the-base-file-is-empty")).size(12.0).color(c.fg3));
         return;
     }
     let lines: Vec<&str> = base.lines().collect();
@@ -238,9 +238,9 @@ impl App {
         if info.decoding_loss && !utf8 {
             let held = self.hold_for_conversion(tab, super::guard::Editor::Conflict);
             self.dialog = Some(super::dialogs::Dialog::confirm_with(
-                "Review this encoding before saving",
-                "Some original bytes could not be decoded. Choose the correct repository encoding to preserve them. Converting this output to UTF-8 saves the text shown and can replace undecodable bytes.",
-                "Convert output to UTF-8",
+                tr!("repo-review-this-encoding-before-saving"),
+                tr!("repo-some-original-bytes-could-not-be"),
+                tr!("repo-convert-output-to-utf-8"),
                 false,
                 move |app, _| {
                     app.resume_after_conversion(&held);
@@ -267,7 +267,7 @@ impl App {
             let path = r.path.clone();
             let token = info.working_token.clone();
             self.spawn(move || match gitcraft_core::files::save_checked_mode(std::path::Path::new(&path), &file, &text, Some(&token), utf8) {
-                Ok(()) => Msg::ConflictSaved { tab, result: Ok(format!("Saved {file}; conflict markers remain to resolve")) },
+                Ok(()) => Msg::ConflictSaved { tab, result: Ok(tr!("repo-saved-conflict-markers-remain-to-resolve", file = file)) },
                 Err(e) => Msg::ConflictSaved { tab, result: Err(e) },
             });
         }
@@ -309,9 +309,9 @@ impl App {
             Err(e) if e.contains("ENCODING_UNREPRESENTABLE") || e.contains("ENCODING_DECODE_LOSS") => {
                 let held = self.hold_for_conversion(tab, super::guard::Editor::Conflict);
                 self.dialog = Some(super::dialogs::Dialog::confirm_with(
-                    "Save this file as UTF-8?",
-                    "The current encoding cannot preserve all characters. The original file is unchanged. Convert it to UTF-8 with a byte-order mark?",
-                    "Save as UTF-8",
+                    tr!("repo-save-this-file-as-utf-8"),
+                    tr!("repo-the-current-encoding-cannot-preserve-all"),
+                    tr!("repo-save-as-utf-8"),
                     false,
                     move |app, _| {
                         app.resume_after_conversion(&held);
@@ -350,7 +350,7 @@ impl App {
             }
             _ => {
                 ui.add_space(16.0);
-                ui.label(egui::RichText::new("Loading conflict…").size(13.0).color(c.fg3));
+                ui.label(egui::RichText::new(tr!("repo-loading-conflict")).size(13.0).color(c.fg3));
                 return;
             }
         };
@@ -365,10 +365,10 @@ impl App {
             None
         };
         let side_button = |ours: bool| match modify_delete {
-            Some(deleted_ours) if ours == deleted_ours => "Keep deletion".into(),
-            Some(_) => "Keep modified file".into(),
-            None if ours => format!("Take current ({ours_label})"),
-            None => format!("Take incoming ({theirs_label})"),
+            Some(deleted_ours) if ours == deleted_ours => tr!("repo-keep-deletion").into(),
+            Some(_) => tr!("repo-keep-modified-file").into(),
+            None if ours => tr!("repo-take-current", branch = ours_label),
+            None => tr!("repo-take-incoming", branch = theirs_label),
         };
         let unresolved_files: Vec<_> = r.view.as_ref().into_iter()
             .flat_map(|view| &view.data.status.unstaged).filter(|entry| entry.status == 'U')
@@ -384,7 +384,7 @@ impl App {
         ui.painter().line_segment([bar.left_bottom(), bar.right_bottom()], Stroke::new(1.0, c.black(0.3)));
         widgets::status_mark(ui, Rect::from_min_size(pos2(bar.left() + 12.0, bar.center().y - 7.0), Vec2::splat(14.0)), 'U');
         let mut hr = ui.new_child(egui::UiBuilder::new().max_rect(bar.shrink2(vec2(8.0, 0.0))).layout(egui::Layout::right_to_left(egui::Align::Center)));
-        if widgets::icon_button(&mut hr, Icon::X, 16.0, "Close (Esc)").clicked() {
+        if widgets::icon_button(&mut hr, Icon::X, 16.0, tr!("repo-close-esc")).clicked() {
             close = true;
         }
         let room = (hr.available_width() - 34.0).max(0.0);
@@ -396,7 +396,7 @@ impl App {
             ui.set_min_width(ui.available_width());
             ui.spacing_mut().item_spacing = vec2(5.0, 4.0);
             ui.horizontal_wrapped(|ui| {
-                for (ours, label, side) in [(true, "Keep Current", "ours"), (false, "Keep Incoming", "theirs")] {
+                for (ours, label, side) in [(true, tr!("repo-keep-current"), "ours"), (false, tr!("repo-keep-incoming"), "theirs")] {
                     let text = side_button(ours);
                     let label = if modify_delete.is_some() { &text } else { label };
                     if widgets::button(ui, Kind::Default, None, label, 22.0, !saving).tip(text).clicked() {
@@ -406,37 +406,37 @@ impl App {
                 }
                 let n = chunks.len();
                 if n > 0 {
-                    if widgets::icon_button(ui, Icon::ArrowUp, 14.0, "Previous conflict").clicked() {
+                    if widgets::icon_button(ui, Icon::ArrowUp, 14.0, tr!("repo-previous-conflict")).clicked() {
                         cu.current = (cu.current + n - 1) % n;
                         cu.jump = true;
                     }
-                    if widgets::icon_button(ui, Icon::ArrowDown, 14.0, "Next conflict").clicked() {
+                    if widgets::icon_button(ui, Icon::ArrowDown, 14.0, tr!("repo-next-conflict")).clicked() {
                         cu.current = (cu.current + 1) % n;
                         cu.jump = true;
                     }
-                    ui.label(egui::RichText::new(format!("Conflict {} of {n}", (cu.current + 1).min(n))).size(12.0).color(c.fg2));
+                    ui.label(egui::RichText::new(tr!("repo-conflict-of", current = (cu.current + 1).min(n), total = n)).size(12.0).color(c.fg2));
                 }
                 if let Some(next) = &next_file {
-                    move_file = widgets::button(ui, Kind::Default, None, "Next Unresolved File", 22.0, !saving).tip(next).clicked();
+                    move_file = widgets::button(ui, Kind::Default, None, tr!("repo-next-unresolved-file"), 22.0, !saving).tip(next).clicked();
                 }
                 if base_content.is_some() {
-                    if widgets::small(ui, Kind::Default, if cu.show_base { "Hide Base" } else { "Show Base" })
-                        .tip("Inspect the common ancestor from Git's conflict index")
+                    if widgets::small(ui, Kind::Default, if cu.show_base { tr!("repo-hide-base") } else { tr!("repo-show-base") })
+                        .tip(tr!("repo-inspect-the-common-ancestor-from-gits"))
                         .clicked()
                     {
                         cu.show_base = !cu.show_base;
                     }
                 } else {
                     let text = match (&info.base, &info.ours, &info.theirs) {
-                        (None, Some(_), Some(_)) => "No base · Added on both sides",
-                        (None, _, _) => "No base version",
-                        (Some(_), _, _) => "Base preview unavailable for binary conflicts",
+                        (None, Some(_), Some(_)) => tr!("repo-no-base-added-on-both-sides"),
+                        (None, _, _) => tr!("repo-no-base-version"),
+                        (Some(_), _, _) => tr!("repo-base-preview-unavailable-for-binary-conflicts"),
                     };
                     ui.label(egui::RichText::new(text).size(12.0).color(c.fg3));
                 }
                 if !unresolved_files.is_empty() {
                     let remaining = unresolved_files.len();
-                    ui.label(egui::RichText::new(format!("{remaining} {} left", if remaining == 1 { "file" } else { "files" })).size(12.0).color(c.fg2));
+                    ui.label(egui::RichText::new(tr!("repo-files-left", count = remaining)).size(12.0).color(c.fg2));
                 }
             });
         });
@@ -454,10 +454,10 @@ impl App {
         let base_content = base_content.filter(|_| cu.show_base);
         if modify_delete.is_some() || info.binary || chunks.is_empty() {
             let text = match modify_delete {
-                Some(true) => format!("Deleted in {ours_label}, modified in {theirs_label}."),
-                Some(false) => format!("Deleted in {theirs_label}, modified in {ours_label}."),
-                None if info.binary => "This is a binary file, so its lines can't be merged here. Choose which version to keep with Take current or Take incoming.".into(),
-                None => "This file has no conflict markers. Choose which version to keep, or mark it resolved from the file list.".into(),
+                Some(true) => tr!("repo-deleted-in-modified-in", deleted = ours_label, modified = theirs_label),
+                Some(false) => tr!("repo-deleted-in-modified-in", deleted = theirs_label, modified = ours_label),
+                None if info.binary => tr!("repo-this-is-a-binary-file-so").into(),
+                None => tr!("repo-this-file-has-no-conflict-markers").into(),
             };
             egui::Frame::new().inner_margin(egui::Margin::same(20)).show(ui, |ui| {
                 ui.add(egui::Label::new(egui::RichText::new(text).size(13.0).color(c.fg2)).wrap());
@@ -508,7 +508,7 @@ impl App {
             let all_id = pui.scope_id().with(("take_all", side));
             let mut all: bool = pui.data(|d| d.get_temp(all_id)).unwrap_or(false);
             let mut child = pui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(head.right() - 90.0, head.top()), head.max)).layout(egui::Layout::left_to_right(egui::Align::Center)));
-            if widgets::checkbox(&mut child, &mut all, "Take all", 12.0).clicked() {
+            if widgets::checkbox(&mut child, &mut all, tr!("repo-take-all"), 12.0).clicked() {
                 take_all = Some((side, all));
             }
             pui.data_mut(|d| d.insert_temp(all_id, all));
@@ -530,7 +530,7 @@ impl App {
                             if lines.is_empty() {
                                 let (row, _) = ui.allocate_exact_size(vec2(half, 19.0), Sense::hover());
                                 ui.painter().rect_filled(row, CornerRadius::ZERO, color.gamma_multiply(0.25));
-                                ui.painter().text(pos2(row.left() + 28.0, row.center().y), Align2::LEFT_CENTER, "(no lines on this side)", FontId::proportional(11.0), c.fg3);
+                                ui.painter().text(pos2(row.left() + 28.0, row.center().y), Align2::LEFT_CENTER, tr!("repo-no-lines-on-this-side"), FontId::proportional(11.0), c.fg3);
                             }
                             for (k, l) in lines.iter().enumerate() {
                                 let (row, resp) = ui.allocate_exact_size(vec2(half.max(l.len() as f32 * 7.3 + 40.0), 19.0), Sense::click());
@@ -547,7 +547,7 @@ impl App {
                                     ui.painter().rect_stroke(bx, CornerRadius::same(2), Stroke::new(1.0, c.white(0.4)), egui::StrokeKind::Inside);
                                 }
                                 ui.painter().text(pos2(row.left() + 28.0, row.center().y), Align2::LEFT_CENTER, l, font.clone(), c.white(0.9));
-                                if resp.tip("Take this line").clicked() {
+                                if resp.tip(tr!("repo-take-this-line")).clicked() {
                                     let mut np = p.clone();
                                     let list = if side { &mut np.b } else { &mut np.a };
                                     if let Some(x) = list.get_mut(k) {
@@ -608,23 +608,23 @@ impl App {
         oui.painter().rect_filled(Rect::from_min_size(orect.min, vec2(orect.width(), 2.0)), CornerRadius::ZERO, out_color);
         oui.add_space(2.0);
         let state = if !all_done {
-            if unresolved > 0 { format!("{unresolved} conflict{} left", if unresolved == 1 { "" } else { "s" }) } else { "conflict markers remain".into() }
+            if unresolved > 0 { tr!("repo-conflicts-left", count = unresolved) } else { tr!("repo-conflict-markers-remain").into() }
         } else if cu.manual.is_some() {
-            "edited by hand".into()
+            tr!("repo-edited-by-hand").into()
         } else {
-            "all conflicts decided".into()
+            tr!("repo-all-conflicts-decided").into()
         };
         egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 4)).show(&mut oui, |ui| {
             ui.spacing_mut().item_spacing = vec2(5.0, 4.0);
             ui.horizontal_wrapped(|ui| {
-                ui.label(egui::RichText::new("Output").strong().color(out_color));
+                ui.label(egui::RichText::new(tr!("repo-output")).strong().color(out_color));
                 ui.label(egui::RichText::new(state).size(12.0).color(c.fg2));
-                    if widgets::button(ui, Kind::Success, None, if all_done { "Save Output" } else { "Create Conflict Chunks" }, 22.0, !saving).clicked() {
+                    if widgets::button(ui, Kind::Success, None, if all_done { tr!("repo-save-output") } else { tr!("repo-create-conflict-chunks") }, 22.0, !saving).clicked() {
                         later.push(Box::new(move |app| {
                             app.save_conflict(tab, false);
                         }));
                     }
-                    if widgets::button(ui, Kind::Default, None, "Reset", 22.0, !saving).clicked() {
+                    if widgets::button(ui, Kind::Default, None, tr!("repo-reset"), 22.0, !saving).clicked() {
                         cu.picks.clear();
                         cu.manual = None;
                         cu.base = None;
@@ -632,15 +632,15 @@ impl App {
                         cu.revision += 1;
                         cu.ai_notes.clear();
                     }
-                    if cu.manual.is_none() && widgets::button(ui, Kind::Default, Some(Icon::Pencil), "Edit", 22.0, !saving).tip("Type in the output directly").clicked() {
+                    if cu.manual.is_none() && widgets::button(ui, Kind::Default, Some(Icon::Pencil), tr!("repo-edit"), 22.0, !saving).tip(tr!("repo-type-in-the-output-directly")).clicked() {
                         if cu.base.is_none() {
                             cu.base = Some(info.clone());
                         }
                         cu.manual = Some(built.clone());
                         cu.revision += 1;
                     }
-                    let ai_label = if cu.ai_busy { "Resolving…" } else { "Auto-resolve with AI" };
-                    if widgets::button(ui, Kind::Ai, Some(Icon::Sparkles), ai_label, 22.0, !cu.ai_busy).tip("Ask the AI (Preferences > AI) to merge both sides; check the result before saving").clicked() {
+                    let ai_label = if cu.ai_busy { tr!("repo-resolving") } else { tr!("repo-auto-resolve-with-ai") };
+                    if widgets::button(ui, Kind::Ai, Some(Icon::Sparkles), ai_label, 22.0, !cu.ai_busy).tip(tr!("repo-ask-the-ai-preferences-ai-to")).clicked() {
                         cu.ai_busy = true;
                         let (base, ours, theirs, f, editor, revision) = (info.base.clone().unwrap_or_default(), info.ours.clone().unwrap_or_default(), info.theirs.clone().unwrap_or_default(), file.to_owned(), cu.editor, cu.revision);
                         later.push(Box::new(move |app| app.ai_resolve_conflict(tab, base, ours, theirs, f, editor, revision)));
@@ -649,7 +649,7 @@ impl App {
         });
         // The AI's notes on its suggestion: each conflict, how it was resolved, and how sure it is.
         if !cu.ai_notes.is_empty() && cu.manual.is_some() {
-            egui::CollapsingHeader::new(egui::RichText::new(format!("AI notes ({})", cu.ai_notes.len())).size(12.0).color(c.fg2)).id_salt(("ai_notes", cu.editor)).default_open(true).show(&mut oui, |ui| {
+            egui::CollapsingHeader::new(egui::RichText::new(tr!("panels-ai-notes", count = cu.ai_notes.len())).size(12.0).color(c.fg2)).id_salt(("ai_notes", cu.editor)).default_open(true).show(&mut oui, |ui| {
                 for note in &cu.ai_notes {
                     let color = match note.confidence.as_str() {
                         "high" => super::theme::GOOD,
@@ -658,7 +658,7 @@ impl App {
                     };
                     ui.horizontal_wrapped(|ui| {
                         egui::Frame::new().fill(color.gamma_multiply(0.2)).corner_radius(CornerRadius::same(3)).inner_margin(egui::Margin::symmetric(5, 1)).show(ui, |ui| {
-                            ui.label(egui::RichText::new(format!("{} confidence", note.confidence)).size(11.0).color(color));
+                            ui.label(egui::RichText::new(tr!("repo-ai-confidence", confidence = note.confidence.as_str())).size(11.0).color(color));
                         });
                         ui.label(egui::RichText::new(&note.summary).size(12.0).strong());
                     });
@@ -714,9 +714,9 @@ impl App {
         }
         r.conflict_ui.ai_busy = false;
         match result {
-            Ok(_) if r.conflict_ui.revision != revision => self.toast(false, "The conflict or your output changed. The outdated AI suggestion was not applied."),
+            Ok(_) if r.conflict_ui.revision != revision => self.toast(false, tr!("repo-the-conflict-or-your-output-changed")),
             // A save in progress clears the output when it finishes, which would erase the suggestion unseen.
-            Ok(_) if r.conflict_ui.saving => self.toast(false, "The output was being saved, so the AI suggestion was not applied. Ask again once the save finishes."),
+            Ok(_) if r.conflict_ui.saving => self.toast(false, tr!("repo-the-output-was-being-saved-so")),
             Ok((text, notes)) => {
                 let cu = &mut r.conflict_ui;
                 cu.ai_notes = notes;
@@ -727,7 +727,7 @@ impl App {
                 }
                 cu.manual = Some(text.replace("\r\n", "\n"));
                 cu.revision += 1;
-                self.toast(true, "AI suggestion is in the Output - review it, then Save Output");
+                self.toast(true, tr!("repo-ai-suggestion-is-in-the-output"));
             }
             Err(e) => self.toast(false, e),
         }

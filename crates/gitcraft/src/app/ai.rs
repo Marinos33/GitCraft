@@ -42,10 +42,10 @@ impl App {
         let Some(PendingCommitMessage { path, before, summary, description }) = self.pending_commit_ai.pop_front() else { return; };
         let mut text = format!("{summary}\n\n{description}");
         if self.draft(&path) != before {
-            text.push_str("\n\nYour draft changed while this was generated.");
+            text.push_str(tr!("ai-your-draft-changed-while-this-was"));
         }
-        self.dialog = Some(Dialog::new("Generated commit message", super::dialogs::Body::Text(text))
-            .choice("Use generated message", Kind::Default, move |app, _| {
+        self.dialog = Some(Dialog::new(tr!("ai-generated-commit-message"), super::dialogs::Body::Text(text))
+            .choice(tr!("ai-use-generated-message"), Kind::Default, move |app, _| {
                 let mut draft = app.draft(&path);
                 draft.summary = summary;
                 draft.description = description;
@@ -108,7 +108,7 @@ impl App {
                 if let Some(tab) = commit_tab {
                     return self.commit_ai_failed(tab, e);
                 }
-                if e.contains("Preferences > AI") {
+                if gitcraft_core::ai::mentions_settings(&e) {
                     self.open_prefs(Some("ai"));
                 }
                 return self.toast(false, e);
@@ -118,7 +118,7 @@ impl App {
             AiOutput::CommitMessage { path, before, message, review } => {
                 let ai::GeneratedCommitMessage { summary, description, local_fallback } = message;
                 if local_fallback {
-                    self.toast(true, "The AI size limit was reached. GitCraft prepared a summary from the changed files.");
+                    self.toast(true, tr!("ai-the-ai-size-limit-was-reached"));
                 }
                 let now = self.draft(&path);
                 if review || now != before {
@@ -139,8 +139,8 @@ impl App {
                         r.work.stash_message = text;
                     }
                 } else {
-                    let shown = format!("{text}\n\nYour stash title changed while this was generated.");
-                    self.dialog = Some(Dialog::new("Generated stash title", super::dialogs::Body::Text(shown)).choice("Use generated title", Kind::Default, move |app, _| {
+                    let shown = tr!("ai-your-stash-title-changed-while-this", text = text);
+                    self.dialog = Some(Dialog::new(tr!("ai-generated-stash-title"), super::dialogs::Body::Text(shown)).choice(tr!("ai-use-generated-title"), Kind::Default, move |app, _| {
                         if let Some(r) = app.repo_mut(tab) {
                             r.work.stash_message = text;
                         }
@@ -148,7 +148,7 @@ impl App {
                 }
             }
             AiOutput::Explain { key, title, text } => {
-                let text = format!("{text}\n\nGenerated using your selected AI connection. Review the result before using it.");
+                let text = tr!("ai-generated-using-your-selected-ai-connection", text = text);
                 // The last few explanations are kept, so asking again shows them without another request.
                 if let Some(key) = key {
                     self.explanations.retain(|(k, ..)| *k != key);
@@ -160,8 +160,7 @@ impl App {
             AiOutput::Compose { tab, commits, source } => {
                 let n = commits.len();
                 let list = commits.iter().enumerate().map(|(i, c)| format!("{}. {}\n{}", i + 1, c.summary, c.files.iter().map(|f| format!("     {f}")).collect::<Vec<_>>().join("\n"))).collect::<Vec<_>>().join("\n\n");
-                let plural = if n == 1 { "" } else { "s" };
-                self.dialog = Some(Dialog::confirm_with(&format!("Create {n} commit{plural}?"), &format!("{list}\n\nYou can undo this with Undo."), &format!("Create {n} Commit{plural}"), false, move |app, _| app.act(tab, Action::ComposeCommits { commits, source })));
+                self.dialog = Some(Dialog::confirm_with(&tr!("ai-create-commits-title", count = n), &tr!("ai-create-commits-list", list = list), &tr!("ai-create-commits-button", count = n), false, move |app, _| app.act(tab, Action::ComposeCommits { commits, source })));
             }
             AiOutput::Merge { tab, file, editor, revision, text, notes } => self.ai_merged(tab, &file, editor, revision, Ok((text, notes))),
             AiOutput::PullText { tab, request, title, body } => self.pr_text_ready(tab, request, title, body),
@@ -170,14 +169,14 @@ impl App {
 
     fn commit_ai_failed(&mut self, tab: u64, error: String) {
         let error = if error.trim().is_empty() {
-            "The request returned no error details. Try again or test the connection in Preferences > AI.".into()
+            tr!("ai-the-request-returned-no-error-details").into()
         } else {
             gitcraft_core::git::redact_diagnostic(&error)
         };
         if let Some(repo) = self.repo_mut(tab) {
             repo.work.commit_ai_error = Some(error.clone());
         }
-        self.toast(false, format!("Could not generate a commit message. {error}"));
+        self.toast(false, tr!("ai-could-not-generate-a-commit-message", error = error));
     }
 
     /// List the untracked files a request would send, ask, then send.
@@ -188,7 +187,7 @@ impl App {
             Reviewed::Stash => PreviewKind::Stash,
             Reviewed::Compose => PreviewKind::Compose,
         };
-        self.ai_label = Some("Checking which files to share…".into());
+        self.ai_label = Some(tr!("ai-checking-which-files-to-share").into());
         self.spawn(move || {
             let result = ai_context::preview(Path::new(&path), preview_kind).map(|p| (p.id, p.files));
             super::Msg::AiPreview { tab, kind: kind as u8, result }
@@ -213,7 +212,7 @@ impl App {
             return self.ai_send(tab, kind, None);
         }
         let text = files.iter().map(|f| format!("\"{}\"", f.replace('"', "\\\""))).collect::<Vec<_>>().join("\n");
-        self.dialog = Some(Dialog::new("Send these untracked files to AI?", super::dialogs::Body::Text(text)).choice("Send and continue", Kind::Primary, move |app, _| app.ai_send(tab, kind, id)));
+        self.dialog = Some(Dialog::new(tr!("ai-send-these-untracked-files-to-ai"), super::dialogs::Body::Text(text)).choice(tr!("ai-send-and-continue"), Kind::Primary, move |app, _| app.ai_send(tab, kind, id)));
     }
 
     fn ai_send(&mut self, tab: u64, kind: Reviewed, preview: Option<u32>) {
@@ -222,7 +221,7 @@ impl App {
             Reviewed::Commit => {
                 let before = self.draft(&path);
                 let review = self.ai_config().review_commit_message;
-                self.ai_run_for("Writing a commit message…", Some(tab), move || {
+                self.ai_run_for(tr!("ai-writing-a-commit-message"), Some(tab), move || {
                     let dir = Path::new(&path);
                     let files = ai_context::take_preview(dir, PreviewKind::Commit, preview)?;
                     let message = ai::commit_message(dir, None, &files)?;
@@ -231,13 +230,13 @@ impl App {
             }
             Reviewed::Stash => {
                 let before = self.repo(tab).map(|r| r.work.stash_message.clone()).unwrap_or_default();
-                self.ai_run("Naming the stash…", move || {
+                self.ai_run(tr!("ai-naming-the-stash"), move || {
                     let dir = Path::new(&path);
                     let files = ai_context::take_preview(dir, PreviewKind::Stash, preview)?;
                     Ok(AiOutput::StashTitle { tab, before, text: ai::stash_message(dir, &files.text)? })
                 })
             }
-            Reviewed::Compose => self.ai_run("Grouping your changes into commits…", move || {
+            Reviewed::Compose => self.ai_run(tr!("ai-grouping-your-changes-into-commits"), move || {
                 let dir = Path::new(&path);
                 let files = ai_context::take_preview(dir, PreviewKind::Compose, preview)?;
                 Ok(AiOutput::Compose { tab, commits: ai::compose(dir, files)?, source: None })
@@ -268,8 +267,8 @@ impl App {
                 }
                 match review {
                     Ok(text) => {
-                        app.dialog = Some(Dialog::new("Review commit AI context", super::dialogs::Body::Mono(text))
-                            .width(740.0).resizable_height(600.0).cancel_label("Close"));
+                        app.dialog = Some(Dialog::new(tr!("ai-review-commit-ai-context"), super::dialogs::Body::Mono(text))
+                            .width(740.0).resizable_height(600.0).cancel_label(tr!("ai-close")));
                     }
                     Err(error) => app.toast(false, error),
                 }
@@ -283,19 +282,19 @@ impl App {
         let existing = config.instruction_presets.get(feature);
         let text = old.as_ref().and_then(|key| existing?.get(key)).map(String::as_str).unwrap_or_default();
         let fields = vec![
-            Field::new("name", "Preset name", FieldKind::Text),
-            Field::new("text", "Instructions", FieldKind::Multiline(5)),
+            Field::new("name", tr!("ai-preset-name"), FieldKind::Text),
+            Field::new("text", tr!("ai-instructions"), FieldKind::Multiline(5)),
         ];
         let original = old.clone();
         let validation_original = old.clone();
         let existing_names: std::collections::HashSet<String> = existing.into_iter().flat_map(|presets| presets.keys().cloned()).collect();
-        let mut dialog = Dialog::form("AI instruction preset", fields, "Save Preset", move |app, values| {
+        let mut dialog = Dialog::form(tr!("ai-ai-instruction-preset"), fields, tr!("ai-save-preset"), move |app, values| {
             let name = values.text("name").trim().to_owned();
             let text = values.text("text");
             let mut config = app.ai_config();
             let presets = config.instruction_presets.entry(feature.to_owned()).or_default();
             if presets.contains_key(&name) && original.as_ref() != Some(&name) {
-                app.toast(false, "An instruction preset already has that name for this feature.");
+                app.toast(false, tr!("ai-an-instruction-preset-already-has-that"));
                 return;
             }
             if let Some(original) = original {
@@ -312,13 +311,13 @@ impl App {
                 if name.is_empty() || values.text("text").trim().is_empty() {
                     Some(String::new())
                 } else if validation_original.as_deref() != Some(name) && existing_names.contains(name) {
-                    Some("An instruction preset already has that name for this feature.".into())
+                    Some(tr!("ai-an-instruction-preset-already-has-that").into())
                 } else {
                     None
                 }
             });
         if let Some(old) = old {
-            dialog = dialog.choice("Delete Preset", Kind::Danger, move |app, _| {
+            dialog = dialog.choice(tr!("ai-delete-preset"), Kind::Danger, move |app, _| {
                 let mut config = app.ai_config();
                 if let Some(presets) = config.instruction_presets.get_mut(feature) {
                     presets.remove(&old);
@@ -352,7 +351,7 @@ impl App {
     /// A kept explanation for `key`, shown with Explain Again (which asks the AI anew). Returns whether one was kept.
     fn cached_explanation(&mut self, key: &str, again: impl FnOnce(&mut App) + 'static) -> bool {
         let Some((_, title, text)) = self.explanations.iter().find(|(k, ..)| k == key).cloned() else { return false };
-        self.dialog = Some(Dialog::confirm_with(&title, &text, "Explain Again", false, move |app, _| again(app)).cancel_label("Close"));
+        self.dialog = Some(Dialog::confirm_with(&title, &text, tr!("ai-explain-again"), false, move |app, _| again(app)).cancel_label(tr!("ai-close")));
         true
     }
 
@@ -382,14 +381,14 @@ impl App {
         let Some(path) = self.repo(tab).map(|r| r.path.clone()) else { return };
         match what {
             ExplainWhat::Commit(sha, summary) => {
-                let title = format!("Explain: {summary}");
-                self.ai_run("Explaining the commit…", move || Ok(AiOutput::Explain { key: Some(key), title, text: ai::explain_commit(Path::new(&path), &sha)? }));
+                let title = tr!("ai-explain", summary = summary);
+                self.ai_run(tr!("ai-explaining-the-commit"), move || Ok(AiOutput::Explain { key: Some(key), title, text: ai::explain_commit(Path::new(&path), &sha)? }));
             }
             ExplainWhat::Branch(branch) => {
-                let title = format!("What {branch} changes");
-                self.ai_run(&format!("Explaining {branch}…"), move || {
+                let title = tr!("ai-what-changes", branch = branch);
+                self.ai_run(&tr!("ai-explaining", branch = branch), move || {
                     let dir = Path::new(&path);
-                    let base = gitcraft_core::extras::default_target(dir).ok_or("No branch to compare with")?;
+                    let base = gitcraft_core::extras::default_target(dir).ok_or(tr!("ai-no-branch-to-compare-with"))?;
                     Ok(AiOutput::Explain { key: Some(key), title, text: ai::explain_branch(dir, &branch, &base)? })
                 });
             }
@@ -402,12 +401,11 @@ impl App {
     pub(crate) fn recompose_commits(&mut self, tab: u64, base: String, count: usize) {
         let Some(v) = self.repo(tab).and_then(|r| r.view.as_ref()) else { return };
         if !v.data.status.staged.is_empty() || !v.data.status.unstaged.is_empty() {
-            return self.toast(false, "Commit or stash your working changes first, so only these commits are recomposed.");
+            return self.toast(false, tr!("ai-commit-or-stash-your-working-changes"));
         }
-        let plural = if count == 1 { "" } else { "s" };
         let original = v.data.head_sha.clone();
-        let text = format!("The {count} newest commit{plural} on this branch are undone (their changes stay in the working folder) and composed again into new commits with AI. You can review the result before it is committed, and Undo brings the original commits back.");
-        self.dialog = Some(Dialog::confirm_with(&format!("Recompose {count} commit{plural} with AI?"), &text, "Recompose", false, move |app, _| {
+        let text = tr!("ai-recompose-commits-text", count = count);
+        self.dialog = Some(Dialog::confirm_with(&tr!("ai-recompose-commits-title", count = count), &text, tr!("ai-recompose"), false, move |app, _| {
             app.recompose_pending = Some((tab, RecomposeSource { base: base.clone(), original }));
             app.act(tab, Action::Reset { sha: base, mode: "soft".into() });
         }));
@@ -422,7 +420,7 @@ impl App {
             && ok
             && let Some(path) = self.repo(tab).map(|repo| repo.path.clone())
         {
-            self.ai_run("Grouping your changes into commits…", move || {
+            self.ai_run(tr!("ai-grouping-your-changes-into-commits"), move || {
                 let commits = ai::compose_tree(Path::new(&path), &source.base, &source.original)?;
                 Ok(AiOutput::Compose { tab, commits, source: Some(source) })
             });
@@ -432,12 +430,12 @@ impl App {
     /// Explain the uncommitted changes. Not kept: they change as you work.
     pub(crate) fn explain_working(&mut self, tab: u64) {
         let Some(path) = self.repo(tab).map(|r| r.path.clone()) else { return };
-        self.ai_run("Explaining the working changes…", move || Ok(AiOutput::Explain { key: None, title: "Explain working changes".into(), text: ai::explain_working(Path::new(&path))? }));
+        self.ai_run(tr!("ai-explaining-the-working-changes"), move || Ok(AiOutput::Explain { key: None, title: tr!("ai-explain-working-changes").into(), text: ai::explain_working(Path::new(&path))? }));
     }
 
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn ai_resolve_conflict(&mut self, tab: u64, base: String, ours: String, theirs: String, file: String, editor: u64, revision: u64) {
-        self.ai_run("Merging both sides…", move || {
+        self.ai_run(tr!("ai-merging-both-sides"), move || {
             let (text, notes) = ai::resolve_conflict(&base, &ours, &theirs, &file)?;
             Ok(AiOutput::Merge { tab, editor, revision, text, notes, file })
         });
@@ -448,7 +446,7 @@ impl App {
 
     pub(crate) fn ai_pull_request(&mut self, tab: u64, request: u64, source: String, target: String) {
         let Some(path) = self.repo(tab).map(|r| r.path.clone()) else { return };
-        self.ai_run("Writing the pull request…", move || {
+        self.ai_run(tr!("ai-writing-the-pull-request"), move || {
             let (title, body) = ai::pull_request_text(Path::new(&path), &source, &target)?;
             Ok(AiOutput::PullText { tab, request, title, body })
         });

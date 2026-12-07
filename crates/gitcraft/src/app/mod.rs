@@ -23,7 +23,6 @@ mod local_work;
 mod hosting;
 mod icons;
 mod left;
-mod locale;
 mod manage;
 mod markdown;
 mod menu;
@@ -36,6 +35,7 @@ mod rebase;
 pub mod repo;
 mod right;
 mod screen;
+mod system_language;
 mod tabs;
 pub(crate) mod updater;
 mod terminal;
@@ -200,10 +200,14 @@ pub struct StartOptions {
     pub shot_view: Option<String>,
     /// The engine, when `main` started reading the first repository with it.
     pub engine: Option<Arc<Engine>>,
+    /// The interface language for this run only, from `--language`.
+    pub language: Option<gitcraft_l10n::Language>,
 }
 
 pub struct App {
     pub(crate) settings: Store,
+    /// `--language`: the interface language for this run, whatever Preferences says.
+    language_override: Option<gitcraft_l10n::Language>,
     pub(crate) tabs: Vec<Tab>,
     pub(crate) active: u64,
     /// Recently closed tabs, newest last, for Reopen Closed Tab.
@@ -320,17 +324,51 @@ pub struct App {
 }
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// The interface language a Preferences value names: a language code, or "system" for the
+/// first of the system's preferred languages GitCraft offers. Anything else is English.
+pub(crate) fn chosen_language(setting: &str) -> gitcraft_l10n::Language {
+    use gitcraft_l10n::Language;
+    match setting {
+        "system" => system_language::preferred().iter().find_map(|tag| Language::for_tag(tag)).unwrap_or(Language::English),
+        code => Language::from_code(code).unwrap_or(Language::English),
+    }
+}
 const DEFAULT_AUTO_FETCH_MINUTES: f64 = 1.0;
 
 impl App {
+    /// Show the interface in the language Preferences names, from the next frame, once it
+    /// changes. Fonts follow it, since the language decides which CJK forms are drawn.
+    fn follow_language(&mut self, ctx: &egui::Context) {
+        let wanted = self.language_override.unwrap_or_else(|| chosen_language(&self.settings.string("language", "en")));
+        if wanted != gitcraft_l10n::language() {
+            gitcraft_l10n::set_language(wanted);
+            fonts::install(ctx, wanted.code());
+            // Repository tabs show folder or custom names; the others are named by GitCraft.
+            for tab in &mut self.tabs {
+                let title = match tab.kind {
+                    TabKind::Start => tr!("app-new-tab"),
+                    TabKind::Launchpad => tr!("app-launchpad"),
+                    TabKind::Workspaces => tr!("workspaces-workspaces"),
+                    TabKind::Repo(_) => continue,
+                };
+                tab.title = title.into();
+            }
+            ctx.request_repaint();
+        }
+    }
+
     pub fn new(cc: &eframe::CreationContext<'_>, opts: StartOptions, settings: Store) -> App {
         bench::mark("app");
         egui_extras::install_image_loaders(&cc.egui_ctx);
-        fonts::install(&cc.egui_ctx);
+        let language = opts.language.unwrap_or_else(|| chosen_language(&settings.string("language", "en")));
+        gitcraft_l10n::set_language(language);
+        fonts::install(&cc.egui_ctx, language.code());
         let engine = opts.engine.clone().unwrap_or_default();
         let ctx = cc.egui_ctx.clone();
         let mut app = App {
             settings,
+            language_override: opts.language,
             tabs: Vec::new(),
             active: 0,
             closed: Vec::new(),
@@ -639,7 +677,7 @@ impl App {
     }
 
     pub(crate) fn new_tab(&mut self) {
-        let tab = Tab { id: self.take_id(), kind: TabKind::Start, title: "New Tab".into() };
+        let tab = Tab { id: self.take_id(), kind: TabKind::Start, title: tr!("app-new-tab").into() };
         self.active = tab.id;
         self.tabs.push(tab);
         self.remember_tabs();
@@ -650,7 +688,7 @@ impl App {
             self.active = tab.id;
             return;
         }
-        let tab = Tab { id: self.take_id(), kind: TabKind::Launchpad, title: "Launchpad".into() };
+        let tab = Tab { id: self.take_id(), kind: TabKind::Launchpad, title: tr!("app-launchpad").into() };
         self.active = tab.id;
         self.tabs.push(tab);
     }
@@ -974,6 +1012,7 @@ impl eframe::App for App {
         theme::follow_system(&ctx);
         // UI Customization > Display author initials … instead of avatars.
         avatars::enable(!self.settings.flag("authorInitials", false));
+        self.follow_language(&ctx);
         for msg in self.inbox.take() {
             self.handle(msg);
         }
@@ -1037,7 +1076,7 @@ impl eframe::App for App {
             placement::track(&ctx);
         }
         if let Err(e) = self.settings.save_when_due(&ctx) {
-            self.toast(false, format!("Could not save preferences: {e}"));
+            self.toast(false, tr!("app-could-not-save-preferences", error = e));
         }
         // Another window changed the preferences: follow its theme and zoom here too.
         if self.settings.take_reloaded() {
@@ -1272,7 +1311,7 @@ impl App {
             Msg::Cloned { token, dir, result } => self.cloned(token, dir, result),
             Msg::Initialized(token, result) => self.initialized(token, result),
             Msg::Mono { title, result } => match result {
-                Ok(text) => self.dialog = Some(dialogs::Dialog::new(&title, dialogs::Body::Mono(text)).width(820.0).cancel_label("Close")),
+                Ok(text) => self.dialog = Some(dialogs::Dialog::new(&title, dialogs::Body::Mono(text)).width(820.0).cancel_label(tr!("app-close"))),
                 Err(e) => self.toast(false, e),
             },
             Msg::Job(job) => {
@@ -1365,6 +1404,36 @@ mod tests {
         assert_eq!(folder_name(r"/home/a\b"), r"a\b");
         assert!(same_folder("/a/b/", "/a/b"));
         assert!(!same_folder("/a/b", "/a/c"));
+    }
+
+    #[test]
+    fn the_language_preference_applies_on_the_next_frame() {
+        use gitcraft_l10n::Language;
+        assert_eq!(chosen_language("es"), Language::Spanish);
+        assert_eq!(chosen_language("zh-Hans"), Language::SimplifiedChinese);
+        assert_eq!(chosen_language("zh-Hant"), Language::TraditionalChinese);
+        assert_eq!(chosen_language("pseudo"), Language::Pseudo);
+        assert_eq!(chosen_language("fr"), Language::English);
+        let cc = eframe::CreationContext::_new_kittest(egui::Context::default());
+        let mut app = App::new(&cc, StartOptions::default(), crate::settings::Store::in_memory());
+        assert_eq!(gitcraft_l10n::language(), Language::English);
+        app.open_launchpad();
+        app.settings.set("language", serde_json::json!("pseudo"));
+        app.follow_language(&cc.egui_ctx);
+        assert_eq!(gitcraft_l10n::language(), Language::Pseudo);
+        let titles: Vec<String> = app.tabs.iter().map(|tab| tab.title.clone()).collect();
+        app.settings.set("language", serde_json::json!("en"));
+        app.follow_language(&cc.egui_ctx);
+        assert_eq!(gitcraft_l10n::language(), Language::English);
+        assert!(titles.iter().all(|title| title.starts_with('⟦')), "{titles:?}");
+        assert!(app.tabs.iter().any(|tab| tab.title == "Launchpad"));
+        // --language wins over Preferences for the run.
+        let options = StartOptions { language: Some(Language::Pseudo), ..Default::default() };
+        let mut app = App::new(&cc, options, crate::settings::Store::in_memory());
+        app.follow_language(&cc.egui_ctx);
+        let pseudo = gitcraft_l10n::language();
+        gitcraft_l10n::set_language(Language::English);
+        assert_eq!(pseudo, Language::Pseudo);
     }
 
     #[test]

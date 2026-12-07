@@ -80,9 +80,9 @@ pub(crate) fn cached(dir: &Path, pointer: &Pointer) -> Option<bool> {
 
 pub(crate) fn fetch(dir: &Path, revision: &str, file: &str, oid: &str) -> Result<(), String> {
     let bytes = pointer_bytes(dir, revision, file)
-        .ok_or("Could not read the selected Git LFS pointer. Refresh the file and try again.")?;
+        .ok_or(tr!("core-system-could-not-read-the-selected-git"))?;
     let pointer = parse(&bytes).filter(|pointer| pointer.oid == oid)
-        .ok_or("The LFS pointer changed. Refresh the file and review the new object ID.")?;
+        .ok_or(tr!("core-system-the-lfs-pointer-changed-refresh-the"))?;
     if cached(dir, &pointer) == Some(true) {
         return Ok(());
     }
@@ -95,21 +95,21 @@ pub(crate) fn fetch(dir: &Path, revision: &str, file: &str, oid: &str) -> Result
     if cached(dir, &pointer) == Some(true) {
         Ok(())
     } else {
-        Err("Git LFS kept the pointer because it could not cache the object. Check the LFS endpoint and download settings.".into())
+        Err(tr!("core-system-git-lfs-kept-the-pointer-because").into())
     }
 }
 
 pub(crate) fn restore_target(dir: &Path, file: &str, oid: &str) -> Result<Pointer, String> {
     let bytes = pointer_bytes(dir, git::WORKDIR, file)
-        .ok_or("The working copy no longer has this pointer. Existing file content was kept.")?;
+        .ok_or(tr!("core-system-the-working-copy-no-longer-has"))?;
     let pointer = parse(&bytes).filter(|pointer| pointer.oid == oid)
-        .ok_or("The working copy no longer has this pointer. Existing file content was kept.")?;
+        .ok_or(tr!("core-system-the-working-copy-no-longer-has"))?;
     if bytes.split(|byte| *byte == b'\n').any(|line| line.starts_with(b"ext-")) {
-        return Err("This pointer uses a Git LFS extension. Restore it with the repository's Git LFS configuration.".into());
+        return Err(tr!("core-system-this-pointer-uses-a-git-lfs").into());
     }
     let pointer_at = |revision| pointer_bytes(dir, revision, file).and_then(|bytes| parse(&bytes));
     if pointer_at(":").as_ref() != Some(&pointer) || pointer_at("HEAD").as_ref() != Some(&pointer) {
-        return Err("The pointer differs from the current commit or staged version. Review the file before restoring it.".into());
+        return Err(tr!("core-system-the-pointer-differs-from-the-current").into());
     }
     Ok(pointer)
 }
@@ -119,13 +119,13 @@ pub(crate) fn checkout(dir: &Path, file: &str, oid: &str) -> Result<(), String> 
     use std::io::{Error, Write};
 
     let pointer = restore_target(dir, file, oid)?;
-    let destination = working_file(dir, file).ok_or("The working pointer is unavailable.")?;
+    let destination = working_file(dir, file).ok_or(tr!("core-system-the-working-pointer-is-unavailable"))?;
     let original = pointer_bytes(dir, git::WORKDIR, file)
         .filter(|bytes| parse(bytes).as_ref() == Some(&pointer))
-        .ok_or("The working pointer changed. Review the file before restoring it.")?;
-    let cache = object_path(dir, &pointer).ok_or("Git LFS did not report a local cache.")?;
+        .ok_or(tr!("core-system-the-working-pointer-changed-review-the"))?;
+    let cache = object_path(dir, &pointer).ok_or(tr!("core-system-git-lfs-did-not-report-a"))?;
     let mut object = std::fs::File::open(cache)
-        .map_err(|_| "Download the Git LFS object before replacing its working copy pointer.")?;
+        .map_err(|_| tr!("core-system-download-the-git-lfs-object-before"))?;
     files::replace_file_at(&destination, |pending| {
         let mut hash = Sha256::new();
         let mut remaining = pointer.size;
@@ -134,17 +134,17 @@ pub(crate) fn checkout(dir: &Path, file: &str, oid: &str) -> Result<(), String> 
             let count = object.read(&mut buffer)?;
             if count == 0 { break; }
             remaining = remaining.checked_sub(count as u64)
-                .ok_or_else(|| Error::other("The cached LFS object is larger than the reviewed size."))?;
+                .ok_or_else(|| Error::other(tr!("core-system-the-cached-lfs-object-is-larger")))?;
             hash.update(&buffer[..count]);
             pending.write_all(&buffer[..count])?;
         }
         if remaining != 0 || hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect::<String>() != pointer.oid {
-            return Err(Error::other("The cached LFS object failed verification. The working pointer was kept."));
+            return Err(Error::other(tr!("core-system-the-cached-lfs-object-failed-verification")));
         }
         if working_file(dir, file).as_ref() != Some(&destination)
             || pointer_bytes(dir, git::WORKDIR, file).as_ref() != Some(&original)
         {
-            return Err(Error::other("The working pointer changed while reading the cached object."));
+            return Err(Error::other(tr!("core-system-the-working-pointer-changed-while-reading")));
         }
         restore_target(dir, file, oid).map_err(Error::other)?;
         Ok(())

@@ -205,7 +205,7 @@ impl<'a> PreviewSelection<'a> {
         }
         self.response.context_menu(|ui| {
             if ui
-                .add_enabled(!range.is_empty(), egui::Button::new("Copy"))
+                .add_enabled(!range.is_empty(), egui::Button::new(tr!("diff-copy")))
                 .clicked()
             {
                 clipboard::copy(ui, source, std::slice::from_ref(&range), &[], ink);
@@ -214,7 +214,7 @@ impl<'a> PreviewSelection<'a> {
             if ui
                 .add_enabled(
                     !range.is_empty() && !syntax.is_empty(),
-                    egui::Button::new("Copy With Syntax Highlighting"),
+                    egui::Button::new(tr!("diff-copy-with-syntax-highlighting")),
                 )
                 .clicked()
             {
@@ -222,7 +222,7 @@ impl<'a> PreviewSelection<'a> {
                 ui.close();
             }
             if ui
-                .add_enabled(!source.is_empty(), egui::Button::new("Select All"))
+                .add_enabled(!source.is_empty(), egui::Button::new(tr!("diff-select-all")))
                 .clicked()
             {
                 self.state.start = 0;

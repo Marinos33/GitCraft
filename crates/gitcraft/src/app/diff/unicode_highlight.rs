@@ -229,7 +229,7 @@ impl Report {
 }
 
 pub(super) fn caption(ui: &mut Ui) {
-    ui.label("More Unicode characters in this file. Showing the first 1,000 matches.");
+    ui.label(tr!("diff-more-unicode-characters-in-this-file"));
 }
 
 pub(super) fn ink(dark: bool) -> Color32 {
@@ -296,15 +296,12 @@ pub(super) fn paint(
         if ui.rect_contains_pointer(rect) {
             let code = mark.scalar as u32;
             let label = match mark.reason {
-                Reason::Invisible => format!("Invisible Unicode character U+{code:04X}"),
+                Reason::Invisible => tr!("diff-invisible-unicode-character-u", code = format!("{:04X}", code)),
                 Reason::Confusable(other) if other.is_ascii_graphic() => {
-                    format!("Unicode character U+{code:04X} resembles {other:?}")
+                    tr!("diff-unicode-character-u-resembles", code = format!("{:04X}", code), other = format!("{:?}", other))
                 }
                 Reason::Confusable(other) => {
-                    format!(
-                        "Unicode character U+{code:04X} resembles U+{:04X}",
-                        other as u32
-                    )
+                    tr!("diff-unicode-character-u-resembles-u", code = format!("{:04X}", code), other = format!("{:04X}", other as u32))
                 }
             };
             ui.interact(rect, id.with(at), Sense::hover())
