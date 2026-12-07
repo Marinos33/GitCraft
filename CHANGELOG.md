@@ -6,6 +6,7 @@ This file records notable changes to GitCraft. It follows [Keep a Changelog](htt
 
 ### Added
 
+- GitCraft is available in Simplified Chinese (简体中文) and Traditional Chinese (繁體中文), with Traditional Chinese written as in Taiwan. **System language** picks Traditional Chinese for Taiwan, Hong Kong and Macau and Simplified Chinese elsewhere, unless the system names the script. ([#196](https://github.com/ThyMystifiedSky/GitCraft/pull/196))
 - GitCraft is available in Spanish. Choose **Español** under **Preferences > UI Customization > Language**, or keep **System language** to use it when Spanish is your system's preferred language. ([#195](https://github.com/ThyMystifiedSky/GitCraft/pull/195))
 - Choose the interface language under **Preferences > UI Customization > Language**. **System language** follows your system's preferred languages, and spell checking in the commit message follows the chosen language. `--language <code>` picks a language for one run, and `--language pseudo` marks every translated message so text that isn't translated yet stands out. ([#194](https://github.com/ThyMystifiedSky/GitCraft/pull/194))
 - Contributors add interface text to Fluent catalogs in `crates/gitcraft-l10n`. [docs/TRANSLATING.md](docs/TRANSLATING.md) explains how to add text, translate and add a language. The tests fail when a message is missing from English, unused, given the wrong values, or when English text is left in the code. ([#194](https://github.com/ThyMystifiedSky/GitCraft/pull/194))
@@ -211,6 +212,7 @@ This file records notable changes to GitCraft. It follows [Keep a Changelog](htt
 
 ### Fixed
 
+- Spell checking in the commit message no longer marks Chinese, Japanese or Korean text as misspelled, and still checks English words written next to it. ([#196](https://github.com/ThyMystifiedSky/GitCraft/pull/196))
 - The Stage All and Unstage All buttons no longer cover the Working Changes headings, and a long heading ends in an ellipsis. Compose with AI shows only its icon when its label would cover Commit options, and an agent card's status no longer runs into its session count. ([#195](https://github.com/ThyMystifiedSky/GitCraft/pull/195))
 - Preferences shows “Checking for saved HTTPS credentials…” and “Forgetting…” with an ellipsis instead of a question mark. ([#195](https://github.com/ThyMystifiedSky/GitCraft/pull/195))
 - Counts of one read in the singular, such as “Cloned 1 of 1 repository”, “Created 1 commit” and “1 file changed”. Gitflow errors name the branch type correctly in each sentence. ([#194](https://github.com/ThyMystifiedSky/GitCraft/pull/194))

@@ -71,6 +71,8 @@ macro_rules! mentions {
 pub enum Language {
     English,
     Spanish,
+    SimplifiedChinese,
+    TraditionalChinese,
     /// English with every letter accented and each message in ⟦ ⟧, for finding text that
     /// isn't translated (it shows plain) or gets cut off (a bracket is missing). Developers
     /// choose it with `--language pseudo`; Preferences never lists it.
@@ -79,14 +81,16 @@ pub enum Language {
 
 impl Language {
     /// The languages Preferences offers, in the order it lists them.
-    pub const OFFERED: &[Language] = &[Language::English, Language::Spanish];
-    const ALL: [Language; 3] = [Language::English, Language::Spanish, Language::Pseudo];
+    pub const OFFERED: &[Language] = &[Language::English, Language::Spanish, Language::SimplifiedChinese, Language::TraditionalChinese];
+    const ALL: [Language; 5] = [Language::English, Language::Spanish, Language::SimplifiedChinese, Language::TraditionalChinese, Language::Pseudo];
 
     /// The code saved in the `language` setting and used for its catalog directory.
     pub fn code(self) -> &'static str {
         match self {
             Language::English => "en",
             Language::Spanish => "es",
+            Language::SimplifiedChinese => "zh-Hans",
+            Language::TraditionalChinese => "zh-Hant",
             Language::Pseudo => "pseudo",
         }
     }
@@ -96,6 +100,8 @@ impl Language {
         match self {
             Language::English => "English",
             Language::Spanish => "Español",
+            Language::SimplifiedChinese => "简体中文",
+            Language::TraditionalChinese => "繁體中文",
             Language::Pseudo => "Pseudo",
         }
     }
@@ -106,10 +112,25 @@ impl Language {
     }
 
     /// The offered language for a system language tag, BCP 47 (`es-MX`) or POSIX
-    /// (`es_ES.UTF-8`), if GitCraft has one.
+    /// (`es_ES.UTF-8`), if GitCraft has one. Chinese follows the script when the tag names
+    /// one, then the region: Taiwan, Hong Kong and Macau read Traditional characters, other
+    /// regions Simplified.
     pub fn for_tag(tag: &str) -> Option<Language> {
         let tag = tag.split(['.', '@']).next()?.replace('_', "-").to_ascii_lowercase();
-        let language = tag.split('-').next()?;
+        let mut subtags = tag.split('-');
+        let language = subtags.next()?;
+        if language == "zh" {
+            // The script comes before the region in a tag, so the first match decides.
+            // Windows also knows the old zh-CHS and zh-CHT.
+            let traditional = subtags
+                .find_map(|subtag| match subtag {
+                    "hans" | "chs" | "cn" | "sg" | "my" => Some(false),
+                    "hant" | "cht" | "tw" | "hk" | "mo" => Some(true),
+                    _ => None,
+                })
+                .unwrap_or(false);
+            return Some(if traditional { Language::TraditionalChinese } else { Language::SimplifiedChinese });
+        }
         Language::OFFERED.iter().copied().find(|offered| offered.code() == language)
     }
 
@@ -137,7 +158,7 @@ struct Catalog {
 }
 
 static CURRENT: AtomicUsize = AtomicUsize::new(0);
-static CATALOGS: [OnceLock<Catalog>; 3] = [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+static CATALOGS: [OnceLock<Catalog>; Language::ALL.len()] = [const { OnceLock::new() }; Language::ALL.len()];
 
 /// Show the interface in `language` from now on. Text drawn each frame follows at once; text
 /// kept from before (an open dialog's title, a notification) keeps its language.

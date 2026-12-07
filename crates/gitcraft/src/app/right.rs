@@ -987,7 +987,8 @@ impl App {
                         // The box takes the accent colour while either field has the focus.
                         let (summary_id, description_id) = (egui::Id::NULL.with(("summary", tab)), egui::Id::NULL.with(("description", tab)));
                         let focused = ui.memory(|m| m.has_focus(summary_id) || m.has_focus(description_id));
-                        // Spelling follows the interface language.
+                        // Spelling follows the interface language. Chinese has no dictionary, so it
+                        // checks the English words in a message; Han text is never marked.
                         let language = self.settings.flag("spellcheck", true).then(|| match gitcraft_l10n::language() {
                             gitcraft_l10n::Language::Spanish => spelling::Language::Spanish,
                             _ => spelling::Language::English,

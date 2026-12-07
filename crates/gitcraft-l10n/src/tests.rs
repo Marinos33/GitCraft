@@ -438,6 +438,23 @@ fn language_codes_and_system_tags_pick_offered_languages() {
     assert_eq!(Language::for_tag("pseudo"), None);
     assert_eq!(Language::for_tag("en-US"), Some(Language::English));
     assert_eq!(Language::for_tag("es_MX.UTF-8"), Some(Language::Spanish));
+    for (tag, language) in [
+        ("zh", Language::SimplifiedChinese),
+        ("zh-CN", Language::SimplifiedChinese),
+        ("zh_SG.UTF-8", Language::SimplifiedChinese),
+        ("zh-Hans", Language::SimplifiedChinese),
+        ("zh-Hans-HK", Language::SimplifiedChinese),
+        ("zh-CHS", Language::SimplifiedChinese),
+        ("zh-TW", Language::TraditionalChinese),
+        ("zh_HK.UTF-8", Language::TraditionalChinese),
+        ("zh-MO", Language::TraditionalChinese),
+        ("zh-Hant", Language::TraditionalChinese),
+        ("zh-Hant-CN", Language::TraditionalChinese),
+        ("zh-CHT", Language::TraditionalChinese),
+    ] {
+        assert_eq!(Language::for_tag(tag), Some(language), "{tag}");
+    }
+    assert_eq!(Language::from_code("ZH-hant"), Some(Language::TraditionalChinese));
     assert_eq!(Language::for_tag("fr-FR"), None);
     assert_eq!(Language::for_tag(""), None);
 }
@@ -445,7 +462,7 @@ fn language_codes_and_system_tags_pick_offered_languages() {
 #[test]
 fn mentions_finds_a_message_whatever_its_values() {
     let before = language();
-    for language in [Language::English, Language::Pseudo] {
+    for language in Language::OFFERED.iter().copied().chain([Language::Pseudo]) {
         set_language(language);
         let made = crate::tr!("core-system-file-mode-changed", old = "100644", new = "100755");
         assert!(crate::mentions!(&made, "core-system-file-mode-changed", old, new), "{made}");

@@ -2,7 +2,7 @@
 
 GitCraft's interface text lives in [Fluent](https://projectfluent.org/fluent/guide/) catalogs in [crates/gitcraft-l10n/locales](../crates/gitcraft-l10n/locales), one directory per language. English in `locales/en/` is the source text. A message that a language hasn't translated yet shows in English, so a partial translation is safe to ship.
 
-The language is chosen under **Preferences > UI Customization > Language**. **System language** uses the first of the system's preferred languages that GitCraft offers. Spell checking in the commit message follows the interface language.
+The language is chosen under **Preferences > UI Customization > Language**. **System language** uses the first of the system's preferred languages that GitCraft offers; for Chinese it picks Traditional characters for Taiwan, Hong Kong and Macau and Simplified characters elsewhere, unless the system names the script. Spell checking in the commit message follows the interface language. There is no Chinese dictionary, so the Chinese interface checks English words, and Chinese, Japanese and Korean text is never marked.
 
 ## Where the text is
 
@@ -95,20 +95,30 @@ If the guard test names a literal that people read in the window, move it into a
 3. Give each plural message the categories your language uses. Spanish uses `one`, `many` and `other`, while Chinese uses only `other`. See the [CLDR plural rules](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html). Keep the `*` on the default variant, which covers a category you leave out, such as Spanish `many` for round millions. A translation may add a select that English doesn't need, when a count changes another word in your language: Spanish writes `1 preparado` but `2 preparados`, where English has `1 staged` and `2 staged`. When a count would change too many words, a label such as `preparados: { $staged }` avoids the agreement.
 4. Keep Git's terms consistent within your language, and record the choices in a glossary comment at the top of your `app.ftl` so the next translator follows them.
 
+### Chinese
+
+`zh-Hans` (Simplified) and `zh-Hant` (Traditional, as written in Taiwan) are separate catalogs with their own glossaries at the top of `app.ftl`. The two differ in more than characters: Taiwan software uses its own terms, such as 儲存庫 for repository, 簽出 for check out, 重定基底 for rebase and 權杖 for token, distinguishes 套用 (apply) from 應用程式 (application), and writes a column as 欄 and a row as 列.
+
+- A plural message needs no select: write `{ $count } 个文件`. When English words a count of one differently, a numeric variant such as `[1]` keeps that wording.
+- Use full-width punctuation in sentences (，。：；？！（）) and a space between Chinese and Latin text or numbers.
+- Quote with “ ” in Simplified Chinese and 「 」 in Traditional Chinese, including around a section name such as `“{ core-ai-settings }”`.
+- Where English puts a space before a sentence that follows another (`{ " " }`), Chinese leaves it out.
+- When you change a message in one script, change it in the other. [OpenCC](https://github.com/BYVoid/OpenCC)'s `s2twp` conversion gives a first draft of Traditional text from Simplified, but check its terms against the `zh-Hant` glossary before you keep it.
+
 Check the result:
 
 ```powershell
 cargo test --locked -p gitcraft-l10n -- --test-threads=1
 cargo test --locked -p gitcraft-l10n translation_coverage -- --nocapture
 cargo run --locked -- --language es
-cargo run --locked -- --screenshot shot.png --language es --shot-view palette
+cargo run --locked -- --screenshot shot.png --language zh-Hant --shot-view palette
 ```
 
 Look at long text in the narrowest places: the toolbar, the tabs, the left panel headings and Preferences. Report wording problems with the documentation or translation issue form.
 
 ## Add a language
 
-1. Add it to `Language` in [crates/gitcraft-l10n/src/lib.rs](../crates/gitcraft-l10n/src/lib.rs). Set its code, its name in its own language, and its place in `Language::OFFERED`, which sets the order Preferences lists it in.
+1. Add it to `Language` in [crates/gitcraft-l10n/src/lib.rs](../crates/gitcraft-l10n/src/lib.rs). Set its code, its name in its own language, and its place in `Language::OFFERED`, which sets the order Preferences lists it in. `Language::for_tag` matches a system tag by its language subtag; a language written in more than one script, as Chinese is, also needs the script and region rules there.
 2. Create `locales/<code>/` with at least one translated file.
 3. Check the fonts. The bundled fonts cover Latin, Greek and Cyrillic. [fonts.rs](../crates/gitcraft/src/app/fonts.rs) adds the system's CJK fonts and orders the Han forms by the interface language.
 4. Optionally add a spelling dictionary in [spelling.rs](../crates/gitcraft/src/app/right/spelling.rs).

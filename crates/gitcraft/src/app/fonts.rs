@@ -72,7 +72,9 @@ pub fn install(ctx: &egui::Context, interface_language: &str) {
     #[cfg(windows)]
     load_windows_emoji(ctx, families.clone());
     let first = preferred_han(interface_language, super::system_language::preferred());
-    load_cjk_fallbacks(ctx, families, first);
+    // An interface written in Han characters shows no text without these faces, so it waits for
+    // them. Otherwise they only draw file names and commit messages and load in the background.
+    load_cjk_fallbacks(ctx, families, first, Han::of(interface_language).is_some());
 }
 
 /// The regional form of Han characters a language is written with. Chinese, Japanese and Korean
@@ -132,10 +134,10 @@ fn cjk_order(first: Option<Han>) -> Vec<Han> {
     first.into_iter().chain(Han::ALL.into_iter().filter(|han| Some(*han) != first)).collect()
 }
 
-fn load_cjk_fallbacks(ctx: &Context, families: Vec<FontFamily>, first: Option<Han>) {
+fn load_cjk_fallbacks(ctx: &Context, families: Vec<FontFamily>, first: Option<Han>, now: bool) {
     static FACES: OnceLock<Vec<(Han, &str, FontData)>> = OnceLock::new();
     let ctx = ctx.clone();
-    std::thread::spawn(move || {
+    let load = move || {
         let found = FACES.get_or_init(|| {
             let mut db = fontdb::Database::new();
             db.load_system_fonts();
@@ -153,7 +155,12 @@ fn load_cjk_fallbacks(ctx: &Context, families: Vec<FontFamily>, first: Option<Ha
         if !found.is_empty() {
             ctx.request_repaint();
         }
-    });
+    };
+    if now {
+        load();
+    } else {
+        std::thread::spawn(load);
+    }
 }
 
 #[cfg(windows)]

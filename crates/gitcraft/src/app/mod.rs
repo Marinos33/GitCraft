@@ -1410,6 +1410,8 @@ mod tests {
     fn the_language_preference_applies_on_the_next_frame() {
         use gitcraft_l10n::Language;
         assert_eq!(chosen_language("es"), Language::Spanish);
+        assert_eq!(chosen_language("zh-Hans"), Language::SimplifiedChinese);
+        assert_eq!(chosen_language("zh-Hant"), Language::TraditionalChinese);
         assert_eq!(chosen_language("pseudo"), Language::Pseudo);
         assert_eq!(chosen_language("fr"), Language::English);
         let cc = eframe::CreationContext::_new_kittest(egui::Context::default());

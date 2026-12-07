@@ -100,7 +100,7 @@ Want AI assistance? Follow the [AI setup guide](docs/AI.md) to connect your pref
 
 Choose a theme, shape the graph, and set up the tools that fit your workflow. GitCraft's Preferences bring Git, SSH, signing, external editors, terminals, AI providers, and repository settings together in one place.
 
-GitCraft is available in English and Spanish. To help translate it into your language, see [docs/TRANSLATING.md](docs/TRANSLATING.md).
+GitCraft is available in English, Spanish, Simplified Chinese and Traditional Chinese. To help translate it into your language, see [docs/TRANSLATING.md](docs/TRANSLATING.md).
 
 ## Community
 
