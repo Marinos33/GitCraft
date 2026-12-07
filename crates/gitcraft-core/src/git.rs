@@ -1463,3 +1463,44 @@ pub fn commit_file_entries(dir: &Path, commit: &Commit) -> Vec<CommitFile> {
     }
     files
 }
+
+#[cfg(test)]
+mod preview_index_tests {
+    use super::*;
+
+    /// Opening an unstaged diff must not write the index. A write wakes the .git watcher, which
+    /// refreshes the status, drops the diff and reads it again; on some setups that never ends
+    /// and the diff stays on "Loading…" (issue #79).
+    #[test]
+    fn unstaged_previews_leave_the_index_untouched() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        for args in [&["init", "-q", "-b", "main"][..], &["config", "user.name", "Test"], &["config", "user.email", "test@example.com"], &["config", "commit.gpgsign", "false"]] {
+            assert!(run(dir, args).ok);
+        }
+        std::fs::write(dir.join("modify.txt"), "one\ntwo\n").unwrap();
+        std::fs::write(dir.join("touched.txt"), "same\n").unwrap();
+        assert!(run(dir, &["add", "."]).ok);
+        assert!(run(dir, &["commit", "-q", "-m", "init"]).ok);
+        std::fs::write(dir.join("modify.txt"), "one\nchanged\n").unwrap();
+        // Same content, new timestamp: Git's stat data no longer matches, which is what makes
+        // `git diff` refresh and rewrite the index when it is allowed to.
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(120);
+        for file in ["modify.txt", "touched.txt"] {
+            std::fs::File::options().write(true).open(dir.join(file)).unwrap().set_modified(later).unwrap();
+        }
+        let index = dir.join(".git").join("index");
+        let before = std::fs::read(&index).unwrap();
+
+        for file in ["modify.txt", "touched.txt"] {
+            rename_source(dir, &DiffSource::Unstaged, file, None);
+            diff_text(dir, &DiffSource::Unstaged, file, None, false);
+            file_diff_opts(dir, &DiffSource::Unstaged, file, false, None, false);
+        }
+        let lines = file_diff_opts(dir, &DiffSource::Unstaged, "modify.txt", false, None, false);
+        assert!(lines.iter().any(|line| line.kind == DiffLineKind::Added && line.text.contains("changed")));
+
+        assert_eq!(std::fs::read(&index).unwrap(), before, "an unstaged preview rewrote .git/index");
+        assert!(!dir.join(".git").join("index.lock").exists());
+    }
+}
