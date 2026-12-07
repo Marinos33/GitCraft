@@ -207,6 +207,7 @@ This file records notable changes to GitCraft. It follows [Keep a Changelog](htt
 
 ### Fixed
 
+- Chinese, Japanese and Korean text in commit messages, file names and other repository content uses the regional character forms of your system's language, so Simplified and Traditional Chinese no longer mix in Japanese-style characters drawn on an uneven baseline. ([#193](https://github.com/ThyMystifiedSky/GitCraft/pull/193))
 - Hovering the first branch or tag label of a commit with several refs no longer shows a tooltip over the stack that lists the others. ([#173](https://github.com/ThyMystifiedSky/GitCraft/pull/173))
 - Linux CI and release builds use Ubuntu's HTTPS package archives directly, with a separate timeout for package setup when an archive is unavailable. ([#170](https://github.com/ThyMystifiedSky/GitCraft/pull/170))
 

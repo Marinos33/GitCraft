@@ -19,7 +19,9 @@ const WINDOWS_EMOJI: &str = "GitCraft Windows Emoji";
 const EMOJI_FAMILY: &str = "editor-emoji";
 const MONO_BYTES: &[u8] = include_bytes!("../../assets/fonts/DejaVuSansMono.ttf");
 
-pub fn install(ctx: &egui::Context) {
+/// Install the interface fonts. `interface_language` is the language setting; with the system's
+/// languages, it decides which regional CJK face draws Han characters first.
+pub fn install(ctx: &egui::Context, interface_language: &str) {
     let mut fonts = FontDefinitions::default();
     let fallbacks = fonts
         .families
@@ -69,31 +71,86 @@ pub fn install(ctx: &egui::Context) {
     ctx.set_fonts(fonts);
     #[cfg(windows)]
     load_windows_emoji(ctx, families.clone());
-    load_cjk_fallbacks(ctx, families);
+    let first = preferred_han(interface_language, super::system_language::preferred());
+    load_cjk_fallbacks(ctx, families, first);
 }
 
-fn load_cjk_fallbacks(ctx: &Context, families: Vec<FontFamily>) {
-    static FACES: OnceLock<Vec<(&str, FontData)>> = OnceLock::new();
+/// The regional form of Han characters a language is written with. Chinese, Japanese and Korean
+/// share most Han code points but draw many differently (直, 骨, 角), so the face for the
+/// reader's own form should come before the others: each face then fills in only what it lacks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Han {
+    Japanese,
+    Simplified,
+    Traditional,
+    Korean,
+}
+
+impl Han {
+    /// The order without a preference.
+    const ALL: [Han; 4] = [Han::Japanese, Han::Simplified, Han::Traditional, Han::Korean];
+
+    /// The form for a BCP 47 or POSIX tag: `ja`, `ko`, `zh-Hans`, `zh_CN.UTF-8`, `zh-Hant-TW`.
+    /// Chinese without a script follows its region: Taiwan, Hong Kong and Macao write Traditional
+    /// characters, other regions Simplified. Cantonese is Traditional unless it says Hans.
+    pub(crate) fn of(tag: &str) -> Option<Han> {
+        let tag = tag.split(['.', '@']).next()?.replace('_', "-").to_ascii_lowercase();
+        let mut subtags = tag.split('-');
+        let language = subtags.next()?;
+        let rest: Vec<&str> = subtags.collect();
+        let has = |subtag: &str| rest.contains(&subtag);
+        match language {
+            "ja" => Some(Han::Japanese),
+            "ko" => Some(Han::Korean),
+            "zh" | "yue" if has("hans") => Some(Han::Simplified),
+            "zh" | "yue" if has("hant") || has("tw") || has("hk") || has("mo") => Some(Han::Traditional),
+            "zh" => Some(Han::Simplified),
+            "yue" => Some(Han::Traditional),
+            _ => None,
+        }
+    }
+
+    /// System faces with this form, best first: Noto CJK (Linux), Windows, macOS, then older ones.
+    fn faces(self) -> [&'static str; 4] {
+        match self {
+            Han::Japanese => ["Noto Sans CJK JP", "Yu Gothic", "Hiragino Sans", "Meiryo"],
+            Han::Simplified => ["Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "SimHei"],
+            Han::Traditional => ["Noto Sans CJK TC", "Microsoft JhengHei", "PingFang TC", "Heiti TC"],
+            Han::Korean => ["Noto Sans CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", "NanumGothic"],
+        }
+    }
+}
+
+/// The form to draw first: the interface language's, else the first CJK language among the
+/// system's, so Chinese file names and commit messages look right with an English interface.
+pub(crate) fn preferred_han(interface_language: &str, system: &[String]) -> Option<Han> {
+    Han::of(interface_language).or_else(|| system.iter().find_map(|tag| Han::of(tag)))
+}
+
+/// The forms in fallback order, `first` ahead of the usual order.
+fn cjk_order(first: Option<Han>) -> Vec<Han> {
+    first.into_iter().chain(Han::ALL.into_iter().filter(|han| Some(*han) != first)).collect()
+}
+
+fn load_cjk_fallbacks(ctx: &Context, families: Vec<FontFamily>, first: Option<Han>) {
+    static FACES: OnceLock<Vec<(Han, &str, FontData)>> = OnceLock::new();
     let ctx = ctx.clone();
     std::thread::spawn(move || {
-        let faces = FACES.get_or_init(|| {
+        let found = FACES.get_or_init(|| {
             let mut db = fontdb::Database::new();
             db.load_system_fonts();
-            [
-                ["Noto Sans CJK JP", "Yu Gothic", "Hiragino Sans", "Meiryo"],
-                ["Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "SimHei"],
-                ["Noto Sans CJK TC", "Microsoft JhengHei", "PingFang TC", "Heiti TC"],
-                ["Noto Sans CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", "NanumGothic"],
-            ].into_iter().filter_map(|names| names.into_iter().find_map(|name| regular_face(&db, name).map(|font| (name, font)))).collect()
+            Han::ALL.into_iter().filter_map(|han| han.faces().into_iter().find_map(|name| regular_face(&db, name).map(|font| (han, name, font)))).collect()
         });
-        for (name, data) in faces {
+        // Faces added at the lowest priority are tried in the order they are added.
+        let faces = cjk_order(first).into_iter().filter_map(|han| found.iter().find(|(face, ..)| *face == han));
+        for (_, name, data) in faces {
             let target = families.iter().filter(|family| match family {
                 FontFamily::Name(name) => matches!(name.as_ref(), SEMIBOLD | BOLD),
                 _ => true,
             }).cloned().map(|family| InsertFontFamily { family, priority: FontPriority::Lowest }).collect();
-            ctx.add_font(FontInsert::new(*name, data.clone(), target));
+            ctx.add_font(FontInsert::new(name, data.clone(), target));
         }
-        if !faces.is_empty() {
+        if !found.is_empty() {
             ctx.request_repaint();
         }
     });
@@ -373,11 +430,51 @@ fn headless_font_preference_uses_the_requested_family() {
 fn headless_editor_fonts_cover_common_emoji() {
     let ctx = Context::default();
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-        install(ui.ctx());
+        install(ui.ctx(), "en");
         let font = FontId::monospace(12.0);
         assert!(ui.fonts_mut(|fonts| fonts.has_glyphs(&font, "😀👩💻🍕🌈")));
     });
     output.textures_delta.clear();
+}
+
+#[cfg(test)]
+#[test]
+fn han_forms_follow_the_script_then_the_region() {
+    for (tag, han) in [
+        ("zh-Hans", Some(Han::Simplified)),
+        ("zh-CN", Some(Han::Simplified)),
+        ("zh_SG.UTF-8", Some(Han::Simplified)),
+        ("zh", Some(Han::Simplified)),
+        ("zh-Hans-HK", Some(Han::Simplified)),
+        ("zh-Hant", Some(Han::Traditional)),
+        ("zh-Hant-CN", Some(Han::Traditional)),
+        ("zh-TW", Some(Han::Traditional)),
+        ("zh_HK.UTF-8", Some(Han::Traditional)),
+        ("zh-MO", Some(Han::Traditional)),
+        ("yue", Some(Han::Traditional)),
+        ("yue-Hans", Some(Han::Simplified)),
+        ("ja-JP", Some(Han::Japanese)),
+        ("ja_JP.eucJP@mod", Some(Han::Japanese)),
+        ("ko-KR", Some(Han::Korean)),
+        ("en-US", None),
+        ("es", None),
+        ("", None),
+    ] {
+        assert_eq!(Han::of(tag), han, "{tag}");
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn the_interface_language_then_the_system_picks_the_first_cjk_face() {
+    let system = |tags: &[&str]| tags.iter().map(|tag| (*tag).to_owned()).collect::<Vec<_>>();
+    assert_eq!(preferred_han("zh-Hant", &system(&["zh-CN", "ja-JP"])), Some(Han::Traditional));
+    assert_eq!(preferred_han("en", &system(&["en-US", "zh-CN"])), Some(Han::Simplified));
+    assert_eq!(preferred_han("es", &system(&["es-ES", "en-US"])), None);
+    assert_eq!(cjk_order(None), Han::ALL);
+    assert_eq!(cjk_order(Some(Han::Simplified)), [Han::Simplified, Han::Japanese, Han::Traditional, Han::Korean]);
+    assert_eq!(cjk_order(Some(Han::Traditional)), [Han::Traditional, Han::Japanese, Han::Simplified, Han::Korean]);
+    assert_eq!(cjk_order(Some(Han::Korean)), [Han::Korean, Han::Japanese, Han::Simplified, Han::Traditional]);
 }
 
 #[cfg(all(test, windows))]
@@ -407,3 +504,4 @@ pub fn semibold(size: f32) -> FontId {
 pub fn bold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name(BOLD.into()))
 }
+

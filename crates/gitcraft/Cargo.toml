@@ -150,11 +150,11 @@ craft-ipc = { git = "https://github.com/storytold/craft-libs", rev = "08da5e1486
 epaint = { version = "0.37", features = ["color_fonts"] }
 windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_HiDpi"] }
 
-# gitcraft:// links and the Finder's "Open in GitCraft" service.
+# gitcraft:// links, the Finder's "Open in GitCraft" service and the preferred languages.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSPasteboard", "NSResponder"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["NSAppleEventDescriptor", "NSAppleEventManager", "NSArray", "NSObject", "NSString", "NSURL", "NSEnumerator"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSAppleEventDescriptor", "NSAppleEventManager", "NSArray", "NSLocale", "NSObject", "NSString", "NSURL", "NSEnumerator"] }
 
 [dev-dependencies]
 tempfile = "3"

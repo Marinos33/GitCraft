@@ -36,6 +36,7 @@ mod rebase;
 pub mod repo;
 mod right;
 mod screen;
+mod system_language;
 mod tabs;
 pub(crate) mod updater;
 mod terminal;
@@ -326,7 +327,7 @@ impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, opts: StartOptions, settings: Store) -> App {
         bench::mark("app");
         egui_extras::install_image_loaders(&cc.egui_ctx);
-        fonts::install(&cc.egui_ctx);
+        fonts::install(&cc.egui_ctx, &settings.string("language", "en"));
         let engine = opts.engine.clone().unwrap_or_default();
         let ctx = cc.egui_ctx.clone();
         let mut app = App {
