@@ -90,8 +90,7 @@ pub fn button(ui: &mut Ui, kind: Kind, icon: Option<Icon>, text: &str, height: f
 /// A button drawn with `text` but named `accessible` for screen readers.
 pub fn button_labeled(ui: &mut Ui, kind: Kind, icon: Option<Icon>, text: &str, accessible: &str, height: f32, enabled: bool) -> Response {
     let c = p();
-    let size = if height <= 20.5 { 11.0 } else if height <= 24.5 { 12.0 } else if height >= 40.0 { 14.0 } else { 13.0 };
-    let pad = if height <= 24.5 { 8.0 } else { 12.0 };
+    let (size, pad) = button_metrics(height);
     let text_color = match kind {
         Kind::Danger => REMOVED,
         Kind::Default => c.fg,
@@ -120,6 +119,19 @@ pub fn button_labeled(ui: &mut Ui, kind: Kind, icon: Option<Icon>, text: &str, a
     }
     ui.painter().galley(pos2(x, rect.center().y - galley.size().y / 2.0), galley, text_color.gamma_multiply(fade));
     response
+}
+
+/// The text size and side padding of a button `height` tall.
+fn button_metrics(height: f32) -> (f32, f32) {
+    let size = if height <= 20.5 { 11.0 } else if height <= 24.5 { 12.0 } else if height >= 40.0 { 14.0 } else { 13.0 };
+    (size, if height <= 24.5 { 8.0 } else { 12.0 })
+}
+
+/// The width `button` takes for `text` and `icon` at `height`.
+pub fn button_width(ui: &Ui, icon: Option<Icon>, text: &str, height: f32) -> f32 {
+    let (size, pad) = button_metrics(height);
+    let text_w = ui.painter().layout_no_wrap(text.to_owned(), FontId::proportional(size), Color32::WHITE).size().x;
+    pad * 2.0 + icon.map_or(0.0, |_| size + if text.is_empty() { 0.0 } else { 6.0 }) + text_w
 }
 
 /// A small (24 px) button.
@@ -241,10 +253,27 @@ pub fn section_head(ui: &mut Ui, open: bool, height: f32, title: &str, extra: im
         ui.painter().rect_filled(rect, CornerRadius::ZERO, c.white(0.05));
     }
     chevron(ui, Rect::from_min_size(pos2(rect.left() + 6.0, rect.center().y - 7.5), Vec2::splat(15.0)), open, 15.0, c.white(0.9));
-    ui.painter().text(pos2(rect.left() + 26.0, rect.center().y), Align2::LEFT_CENTER, title, FontId::proportional(13.0), c.white(0.9));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(vec2(8.0, 5.0))).layout(egui::Layout::right_to_left(egui::Align::Center)));
     extra(&mut child);
+    // The title ends in an ellipsis rather than running under the buttons.
+    let used = child.min_rect();
+    let end = if used.width() > 0.0 { used.left() - SECTION_HEAD_GAP } else { rect.right() - 8.0 };
+    let mut job = egui::text::LayoutJob::simple_singleline(title.to_owned(), FontId::proportional(SECTION_HEAD_FONT), c.white(0.9));
+    job.wrap = egui::text::TextWrapping::truncate_at_width((end - rect.left() - SECTION_HEAD_INDENT).max(0.0));
+    let galley = ui.fonts_mut(|f| f.layout_job(job));
+    ui.painter().galley(pos2(rect.left() + SECTION_HEAD_INDENT, rect.center().y - galley.size().y / 2.0), galley, c.white(0.9));
     response
+}
+
+const SECTION_HEAD_FONT: f32 = 13.0;
+const SECTION_HEAD_INDENT: f32 = 26.0;
+const SECTION_HEAD_GAP: f32 = 8.0;
+
+/// Whether a `section_head` titled `title` has room for a `small` button labelled `label` beside it.
+pub fn section_head_fits(ui: &Ui, title: &str, label: &str) -> bool {
+    let title_w = ui.painter().layout_no_wrap(title.to_owned(), FontId::proportional(SECTION_HEAD_FONT), Color32::WHITE).size().x;
+    // The heading keeps 8 px at its right edge.
+    SECTION_HEAD_INDENT + title_w + SECTION_HEAD_GAP + button_width(ui, None, label, 24.0) + 8.0 <= ui.available_width()
 }
 
 /// A checkbox with the label after it.

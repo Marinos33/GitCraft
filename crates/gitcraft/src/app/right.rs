@@ -854,10 +854,12 @@ impl App {
                 staged.retain(|f| file_matches(f, &search));
             }
             let title = |label: &str, shown: usize, count: usize| if filtered { tr!("panels-files-shown-of-total", label = label, shown = shown, total = count) } else { format!("{label} ({count})") };
-            let compact = ui.available_width() < 290.0;
-            let resp = widgets::section_head(ui, !wu.unstaged_closed, FILE_SECTION_HEIGHT, &title(tr!("panels-unstaged-files"), unstaged.len(), unstaged_count), |ui| {
+            // The full label when it fits beside the heading, in any language; otherwise the short one.
+            let unstaged_title = title(tr!("panels-unstaged-files"), unstaged.len(), unstaged_count);
+            let stage_label = if widgets::section_head_fits(ui, &unstaged_title, tr!("panels-stage-all-changes")) { tr!("panels-stage-all-changes") } else { tr!("panels-stage-all") };
+            let resp = widgets::section_head(ui, !wu.unstaged_closed, FILE_SECTION_HEIGHT, &unstaged_title, |ui| {
                 let tip = if filtered { tr!("panels-stage-all-including-hidden").into() } else { format!("{}+Shift+S", super::menu::MOD) };
-                if unstaged_count > 0 && widgets::small(ui, Kind::Success, if compact { tr!("panels-stage-all") } else { tr!("panels-stage-all-changes") }).tip(tip).clicked() {
+                if unstaged_count > 0 && widgets::small(ui, Kind::Success, stage_label).tip(tip).clicked() {
                     later.push(Box::new(move |app| app.act_quiet(tab, Action::StageAll, true)));
                 }
             });
@@ -877,9 +879,11 @@ impl App {
                     events.push((false, e));
                 }
             }
-            let resp = widgets::section_head(ui, !wu.staged_closed, FILE_SECTION_HEIGHT, &title(tr!("panels-staged-files"), staged.len(), staged_count), |ui| {
+            let staged_title = title(tr!("panels-staged-files"), staged.len(), staged_count);
+            let unstage_label = if widgets::section_head_fits(ui, &staged_title, tr!("panels-unstage-all-changes")) { tr!("panels-unstage-all-changes") } else { tr!("panels-unstage-all") };
+            let resp = widgets::section_head(ui, !wu.staged_closed, FILE_SECTION_HEIGHT, &staged_title, |ui| {
                 let tip = if filtered { tr!("panels-unstage-all-including-hidden").into() } else { format!("{}+Shift+U", super::menu::MOD) };
-                if staged_count > 0 && widgets::small(ui, Kind::Danger, if compact { tr!("panels-unstage-all") } else { tr!("panels-unstage-all-changes") }).tip(tip).clicked() {
+                if staged_count > 0 && widgets::small(ui, Kind::Danger, unstage_label).tip(tip).clicked() {
                     later.push(Box::new(move |app| app.act_quiet(tab, Action::UnstageAll, true)));
                 }
             });
@@ -1083,7 +1087,11 @@ impl App {
                         wu.commit_identity = None;
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if widgets::button(ui, Kind::Ai, Some(Icon::Sparkles), tr!("panels-compose-with-ai"), 24.0, true).tip(tr!("panels-split-your-changes-into-focused-commits")).clicked() {
+                        // Only the icon when the words would run over the heading, as longer languages can.
+                        let compose = tr!("panels-compose-with-ai");
+                        let wide = ui.available_width() >= widgets::button_width(ui, Some(Icon::Sparkles), compose, 24.0) + ui.spacing().item_spacing.x + 26.0;
+                        let tip = if wide { tr!("panels-split-your-changes-into-focused-commits").to_owned() } else { format!("{compose}\n{}", tr!("panels-split-your-changes-into-focused-commits")) };
+                        if widgets::button_labeled(ui, Kind::Ai, Some(Icon::Sparkles), if wide { compose } else { "" }, compose, 24.0, true).tip(tip).clicked() {
                             later.push(Box::new(move |app| app.compose_commits(tab)));
                         }
                         if Self::ai_button(ui, tr!("panels-explain-the-working-changes-with-ai")).clicked() {

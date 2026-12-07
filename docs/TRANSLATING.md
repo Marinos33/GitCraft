@@ -69,6 +69,8 @@ core-git-enter-a-name =
 
 Name variables for what they hold (`$branch`, `$count`, `$error`), not `$s` or `$value`, because translators see only the names. A phrase shared by several messages can be one message that the others include, as `{ core-ai-settings }` does for "Preferences > AI".
 
+Leave room for longer text. Translations often run a third longer than English. When a place has a long and a short label, choose by measuring the text, as `widgets::section_head_fits` does, not by a width tuned for English. Let text that can't fit end in an ellipsis rather than run under the next control.
+
 Never compare text that a person reads. Code that needs to know what happened compares an enum, an id or a key, or uses `mentions!` on a message it made, because the text is different in every language. Output from Git is the exception: GitCraft runs Git in English and may match its wording.
 
 ## What stays in English
@@ -90,7 +92,7 @@ If the guard test names a literal that people read in the window, move it into a
 
 1. Copy the English file you want to translate from `locales/en/` to `locales/<code>/`. A message you leave out shows in English.
 2. Translate each message's text. Keep the id, the variables and the message references (`{ core-ai-settings }`) as they are. Translator comments explain what a message is for; you don't need to copy them.
-3. Give each plural message the categories your language uses. Spanish uses `one`, `many` and `other`, while Chinese uses only `other`. See the [CLDR plural rules](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html). Keep the `*` on the default variant.
+3. Give each plural message the categories your language uses. Spanish uses `one`, `many` and `other`, while Chinese uses only `other`. See the [CLDR plural rules](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html). Keep the `*` on the default variant, which covers a category you leave out, such as Spanish `many` for round millions. A translation may add a select that English doesn't need, when a count changes another word in your language: Spanish writes `1 preparado` but `2 preparados`, where English has `1 staged` and `2 staged`. When a count would change too many words, a label such as `preparados: { $staged }` avoids the agreement.
 4. Keep Git's terms consistent within your language, and record the choices in a glossary comment at the top of your `app.ftl` so the next translator follows them.
 
 Check the result:

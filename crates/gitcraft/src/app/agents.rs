@@ -666,9 +666,13 @@ impl App {
             ui.painter().line_segment([row.left_top(), row.right_top()], Stroke::new(1.0, c.white(0.05)));
             let dot = if sessions.first().is_some_and(|a| a.status == "recent") { GOOD } else { c.white(0.4) };
             ui.painter().circle_filled(pos2(row.left() + 14.0, row.center().y), 3.5, dot);
-            ui.painter().text(pos2(row.left() + 24.0, row.center().y), egui::Align2::LEFT_CENTER, session_status(sessions.first()), egui::FontId::proportional(12.0), c.fg2);
+            // The count sits at the right; the status before it ends in an ellipsis when the two would meet.
             let n = sessions.len();
-            ui.painter().text(pos2(row.right() - 10.0, row.center().y), egui::Align2::RIGHT_CENTER, tr!("agents-sessions", count = n), egui::FontId::proportional(11.0), c.fg3);
+            let count_left = if n > 0 { ui.painter().text(pos2(row.right() - 10.0, row.center().y), egui::Align2::RIGHT_CENTER, tr!("agents-sessions", count = n), egui::FontId::proportional(11.0), c.fg3).left() - 8.0 } else { row.right() - 10.0 };
+            let mut job = egui::text::LayoutJob::simple_singleline(session_status(sessions.first()).to_owned(), egui::FontId::proportional(12.0), c.fg2);
+            job.wrap = egui::text::TextWrapping::truncate_at_width((count_left - row.left() - 24.0).max(0.0));
+            let galley = ui.fonts_mut(|f| f.layout_job(job));
+            ui.painter().galley(pos2(row.left() + 24.0, row.center().y - galley.size().y / 2.0), galley, c.fg2);
             resp.tip(tr!("agents-session-history-reflects-activity-saved-by"));
             let now = chrono::Local::now().timestamp();
             for a in &shown {

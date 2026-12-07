@@ -90,7 +90,7 @@ const GENERAL_SECTIONS: [PrefSection; 14] = [
     PrefSection { id: "editor", label: msg!("prefs-editor"), icon: Icon::Code, tasks: msg!("prefs-fonts-line-numbers-syntax-highlighting-whitespac") },
     PrefSection { id: "cli", label: msg!("prefs-in-app-terminal"), icon: Icon::SquareTerminal, tasks: msg!("prefs-shell-terminal-font-line-height-cursor") },
     PrefSection { id: "tools", label: msg!("prefs-external-tools"), icon: Icon::Wrench, tasks: msg!("prefs-open-in-editor-test-external-editor") },
-    PrefSection { id: "ai", label: "AI", icon: Icon::Sparkles, tasks: msg!("prefs-commit-message-generation-model-provider-github") },
+    PrefSection { id: "ai", label: msg!("prefs-ai"), icon: Icon::Sparkles, tasks: msg!("prefs-commit-message-generation-model-provider-github") },
     PrefSection { id: "agents", label: msg!("prefs-agents"), icon: Icon::Bot, tasks: msg!("prefs-agent-sidebar-worktree-activity-background-sessi") },
     PrefSection { id: "commit", label: msg!("prefs-commit"), icon: Icon::GitCommitHorizontal, tasks: msg!("prefs-commit-template-summary-description-hooks-signin") },
     PrefSection { id: "experimental", label: msg!("prefs-experimental"), icon: Icon::FlaskConical, tasks: msg!("prefs-preview-features-experimental-settings") },
@@ -1769,7 +1769,7 @@ impl App {
 
     fn ai_section(&mut self, ui: &mut Ui, pui: &mut PrefsUi) {
         let c = p();
-        h(ui, "AI");
+        h(ui, tr!("prefs-ai"));
         note(ui, tr!("prefs-use-your-chatgpt-claude-or-github"));
         let ai = self.ai_config();
         let a = |k: &str| Target::Ai(k.into());
