@@ -24,73 +24,72 @@ impl App {
     fn menus(&self) -> MenuBar {
         let repo = self.active_tab().and_then(|t| t.path()).is_some();
         let s = &self.settings;
-        let locale = self.locale();
         let editor = super::external_tools::editor_name(&s.string("externalEditor", "vscode"));
-        let i = |id: &str, label: &str| -> Node { self.item(id, locale.text(label)).into() };
-        let on = |id: &str, label: &str, enabled: bool| -> Node { self.item(id, locale.text(label)).enabled(enabled).into() };
+        let i = |id: &str, label: &str| -> Node { self.item(id, label).into() };
+        let on = |id: &str, label: &str, enabled: bool| -> Node { self.item(id, label).enabled(enabled).into() };
         let update = match self.update.checked_at {
-            Some(at) if at.elapsed().as_secs() < 60 => format!("{} · checked just now", locale.text("Check for Updates")),
-            Some(at) => format!("{} · checked {}m ago", locale.text("Check for Updates"), at.elapsed().as_secs() / 60),
-            None => locale.text("Check for Updates").to_owned(),
+            Some(at) if at.elapsed().as_secs() < 60 => tr!("app-check-for-updates-checked-just-now").to_owned(),
+            Some(at) => tr!("app-check-for-updates-checked-minutes-ago", minutes = at.elapsed().as_secs() / 60),
+            None => tr!("app-check-for-updates").to_owned(),
         };
         let file = vec![
-            i("nav:newTab", "New Tab"),
-            i("nav:closeTab", "Close Tab"),
-            on("nav:reopenTab", "Reopen Closed Tab", !self.closed.is_empty()),
+            i("nav:newTab", tr!("app-new-tab")),
+            i("nav:closeTab", tr!("app-close-tab")),
+            on("nav:reopenTab", tr!("app-reopen-closed-tab"), !self.closed.is_empty()),
             Node::Separator,
-            i("nav:clone", "Clone Repo..."),
-            i("nav:init", "Init Repo..."),
-            i("nav:openRepo", "Open Repo..."),
-            i("app.window", "Open Repo in New Window…"),
-            i("nav:repoManagement", "Open Repo Management"),
-            i("nav:workspaceManager", "Manage Workspaces…"),
-            on("repo:openInEditor", &locale.open_in_editor(&editor), repo),
+            i("nav:clone", tr!("app-clone-repo")),
+            i("nav:init", tr!("app-init-repo")),
+            i("nav:openRepo", tr!("app-open-repo")),
+            i("app.window", tr!("app-open-repo-in-new-window")),
+            i("nav:repoManagement", tr!("app-open-repo-management")),
+            i("nav:workspaceManager", tr!("app-manage-workspaces")),
+            on("repo:openInEditor", &tr!("app-open-repo-in", editor = editor), repo),
             Node::Separator,
-            on("repo:terminal", "Open External Terminal", repo),
-            on("repo:fileManager", "Open in File Manager", repo),
+            on("repo:terminal", tr!("app-open-external-terminal"), repo),
+            on("repo:fileManager", tr!("app-open-in-file-manager"), repo),
             Node::Separator,
-            on("repo:history", "File History / Blame...", repo),
+            on("repo:history", tr!("app-file-history-blame"), repo),
             Node::Separator,
-            i("ui:settings", "Preferences..."),
+            i("ui:settings", tr!("app-preferences")),
             Node::Separator,
             self.item("app.update", &update).into(),
-            i("app.sign_out", "Sign Out"),
-            self.item("app.exit", locale.text("Exit")).role(ItemRole::Quit).into(),
+            i("app.sign_out", tr!("app-sign-out")),
+            self.item("app.exit", tr!("app-exit")).role(ItemRole::Quit).into(),
         ];
-        let edit = vec![on("repo:undo", "Undo", repo), on("repo:redo", "Redo", repo)];
+        let edit = vec![on("repo:undo", tr!("app-undo"), repo), on("repo:redo", tr!("app-redo"), repo)];
         let view = vec![
-            self.item("ui:leftPanel", locale.text("Show Left Panel")).check(s.flag("showLeft", true)).into(),
-            self.item("ui:detailPanel", locale.text("Show Commit Details Panel")).check(s.flag("showRight", true)).into(),
-            self.item("ui:detailPanelBottom", locale.text("Commit Details Below Graph")).check(s.flag("rightPanelBottom", false)).into(),
-            self.item("ui:toolbarLabels", locale.text("Show Toolbar Labels")).check(s.flag("toolbarLabels", true)).into(),
-            self.item("ui:menusInTitleBar", locale.text("Show Menus in Title Bar")).check(s.flag("menusInTitleBar", true)).into(),
-            self.item("ui:terminalPanel", locale.text("Show Terminal Panel")).check(s.flag("showTerminal", false)).into(),
+            self.item("ui:leftPanel", tr!("app-show-left-panel")).check(s.flag("showLeft", true)).into(),
+            self.item("ui:detailPanel", tr!("app-show-commit-details-panel")).check(s.flag("showRight", true)).into(),
+            self.item("ui:detailPanelBottom", tr!("app-commit-details-below-graph")).check(s.flag("rightPanelBottom", false)).into(),
+            self.item("ui:toolbarLabels", tr!("app-show-toolbar-labels")).check(s.flag("toolbarLabels", true)).into(),
+            self.item("ui:menusInTitleBar", tr!("app-show-menus-in-title-bar")).check(s.flag("menusInTitleBar", true)).into(),
+            self.item("ui:terminalPanel", tr!("app-show-terminal-panel")).check(s.flag("showTerminal", false)).into(),
             Node::Separator,
-            i("ui:zoomIn", "Increase Zoom"),
-            i("ui:zoomOut", "Decrease Zoom"),
-            i("ui:zoomReset", "Reset Zoom"),
+            i("ui:zoomIn", tr!("app-increase-zoom")),
+            i("ui:zoomOut", tr!("app-decrease-zoom")),
+            i("ui:zoomReset", tr!("app-reset-zoom-2")),
             Node::Separator,
-            i("ui:fullscreen", "Toggle Full Screen"),
-            i("ui:activityLog", "Activity Log"),
+            i("ui:fullscreen", tr!("app-toggle-full-screen")),
+            i("ui:activityLog", tr!("app-activity-log-2")),
         ];
         let help = vec![
-            i("palette:toggle", "Command Palette"),
-            i("ui:shortcuts", "Keyboard Shortcuts"),
-            i("help.guided_demo", "Guided Sample Workflows"),
-            i("help.plan", "Feature Plan"),
-            i("help.diagnostics", "Copy diagnostics"),
-            i("ui:activityLog", "View Activity Logs"),
+            i("palette:toggle", tr!("app-command-palette")),
+            i("ui:shortcuts", tr!("app-keyboard-shortcuts-2")),
+            i("help.guided_demo", tr!("app-guided-sample-workflows-2")),
+            i("help.plan", tr!("app-feature-plan-2")),
+            i("help.diagnostics", tr!("app-copy-diagnostics")),
+            i("ui:activityLog", tr!("app-view-activity-logs")),
             Node::Separator,
-            i("help.release_notes", "View Release Notes"),
-            i("help.discord", "Join Discord"),
-            i("help.about", "About GitCraft"),
+            i("help.release_notes", tr!("app-view-release-notes")),
+            i("help.discord", tr!("app-join-discord")),
+            i("help.about", tr!("app-about-gitcraft")),
         ];
         MenuBar {
             menus: vec![
-                Menu::new(locale.text("File"), file).role(MenuRole::File),
-                Menu::new(locale.text("Edit"), edit).role(MenuRole::Edit),
-                Menu::new(locale.text("View"), view).role(MenuRole::View),
-                Menu::new(locale.text("Help"), help).role(MenuRole::Help),
+                Menu::new(tr!("app-file"), file).role(MenuRole::File),
+                Menu::new(tr!("app-edit"), edit).role(MenuRole::Edit),
+                Menu::new(tr!("app-view"), view).role(MenuRole::View),
+                Menu::new(tr!("app-help"), help).role(MenuRole::Help),
             ],
             documents: Vec::new(),
         }
@@ -165,7 +164,7 @@ impl App {
         std::thread::spawn(move || {
             let report = gitcraft_core::diagnostics::report(super::VERSION);
             ctx.copy_text(report);
-            inbox.send(true, "Diagnostics copied");
+            inbox.send(true, tr!("app-diagnostics-copied"));
             ctx.request_repaint();
         });
     }
@@ -180,13 +179,13 @@ impl App {
                 ui.add_space(8.0);
                 ui.label(egui::RichText::new("GitCraft").font(super::fonts::bold(18.0)).color(c.white(1.0)));
                 ui.add_space(8.0);
-                ui.label(egui::RichText::new(format!("Version {} · Stage 6", super::VERSION)).size(12.5).color(c.fg2));
+                ui.label(egui::RichText::new(tr!("app-version-stage-6", version = super::VERSION)).size(12.5).color(c.fg2));
                 ui.add_space(16.0);
-                ui.label(egui::RichText::new("A graphical Git client built with Rust. Every action runs the real Git command line.").size(12.0).color(c.fg3));
+                ui.label(egui::RichText::new(tr!("app-a-graphical-git-client-built-with")).size(12.0).color(c.fg3));
                 ui.add_space(8.0);
             });
             false
         };
-        self.dialog = Some(super::dialogs::Dialog::new("About GitCraft", super::dialogs::Body::Custom(Box::new(draw))).width(380.0).no_cancel());
+        self.dialog = Some(super::dialogs::Dialog::new(tr!("app-about-gitcraft"), super::dialogs::Body::Custom(Box::new(draw))).width(380.0).no_cancel());
     }
 }

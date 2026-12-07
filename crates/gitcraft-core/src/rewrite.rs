@@ -45,7 +45,7 @@ pub fn rebase_commits(dir: &Path, base: &str) -> Result<Vec<Commit>, String> {
     }
     let commits = git::parse_commits(&o.stdout);
     if commits.iter().any(|c| c.parents.len() > 1) {
-        return Err("These commits include a merge. Interactive rebase over merge commits isn't supported.".into());
+        return Err(tr!("core-system-these-commits-include-a-merge-interactive").into());
     }
     Ok(commits)
 }
@@ -92,9 +92,9 @@ pub fn cleanup_replay_files(dir: &Path) {
 
 fn run_replay(dir: &Path, args: &[&str], items: &[TodoItem], skip_hooks: bool) -> git::GitOut {
     let gd = git_dir(dir);
-    if !gd.is_absolute() || !gd.is_dir() { return git::GitOut::failed("Could not locate the repository's Git directory."); }
+    if !gd.is_absolute() || !gd.is_dir() { return git::GitOut::failed(tr!("core-system-could-not-locate-the-repositorys-git")); }
     if replay_active(&gd) || gd.join("CHERRY_PICK_HEAD").exists() {
-        return git::GitOut::failed("Finish or abort the current replay before starting another plan.");
+        return git::GitOut::failed(tr!("core-system-finish-or-abort-the-current-replay"));
     }
     cleanup_replay_files(dir);
     let files = match tempfile::Builder::new().prefix("gitcraft-replay-").tempdir_in(&gd) {
@@ -134,7 +134,7 @@ fn write_todo(folder: &Path, items: &[TodoItem], skip_hooks: bool) -> Result<Pat
     let mut picked_any = false;
     for (i, it) in items.iter().enumerate() {
         if !matches!(it.sha.len(), 40 | 64) || !it.sha.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-            return Err("Each replay step must identify a commit by its full hash.".into());
+            return Err(tr!("core-system-each-replay-step-must-identify-a").into());
         }
         match it.action {
             Step::Drop => text.push_str(&format!("drop {}\n", it.sha)),
@@ -147,7 +147,7 @@ fn write_todo(folder: &Path, items: &[TodoItem], skip_hooks: bool) -> Result<Pat
             Step::Exec => {
                 let command = it.message.as_deref().unwrap_or_default().trim();
                 if command.is_empty() || command.len() > 8192 || command.contains(['\r', '\n', '\0']) {
-                    return Err("A replay command must be one nonempty line of at most 8192 bytes.".into());
+                    return Err(tr!("core-system-a-replay-command-must-be-one").into());
                 }
                 text.push_str(&format!("exec {command}\n"));
             }
@@ -178,7 +178,7 @@ pub fn interactive_cherry_pick(dir: &Path, items: &[TodoItem], skip_hooks: bool)
         let commits = git::run(dir, &inspect);
         if !commits.ok { return commits; }
         if commits.stdout.lines().any(|line| line.split_whitespace().nth(2).is_some()) {
-            return git::GitOut::failed("The replay plan contains a merge commit. Cherry-pick it individually to choose a parent.");
+            return git::GitOut::failed(tr!("core-system-the-replay-plan-contains-a-merge"));
         }
     }
     let head = git::run(dir, &["rev-parse", "--verify", "HEAD"]);

@@ -313,12 +313,12 @@ pub fn format_date(unix: i64, fmt: &str) -> String {
         match t {
             "YYYY" => d.year().to_string(),
             "YY" => format!("{:02}", d.year() % 100),
-            "MMMM" => d.format("%B").to_string(),
-            "MMM" => d.format("%b").to_string(),
+            "MMMM" => tr!("app-month-name", month = d.month()),
+            "MMM" => tr!("app-month-short", month = d.month()),
             "MM" => format!("{:02}", d.month()),
             "M" => d.month().to_string(),
-            "dddd" => d.format("%A").to_string(),
-            "ddd" => d.format("%a").to_string(),
+            "dddd" => tr!("app-weekday-name", day = d.weekday().number_from_monday()),
+            "ddd" => tr!("app-weekday-short", day = d.weekday().number_from_monday()),
             "DD" => format!("{:02}", d.day()),
             "D" => d.day().to_string(),
             "HH" => format!("{:02}", d.hour()),
@@ -362,15 +362,14 @@ pub fn format_date(unix: i64, fmt: &str) -> String {
 pub fn timeline(times: &[i64], now: i64) -> std::collections::HashMap<usize, String> {
     use chrono::{Datelike, Local, TimeZone};
     let mut marks: Vec<(i64, String)> = Vec::new();
-    let plural = |n: i64, one: &str, many: &str| if n == 1 { one.to_owned() } else { many.replace("{0}", &n.to_string()) };
     for n in 1..=23 {
-        marks.push((now - 3600 * n, plural(n, "1 hour ago", "{0} hours ago")));
+        marks.push((now - 3600 * n, tr!("app-time-hours-ago", count = n)));
     }
     for n in 1..=6 {
-        marks.push((now - 86400 * n, plural(n, "yesterday", "{0} days ago")));
+        marks.push((now - 86400 * n, tr!("app-time-days-ago", count = n)));
     }
     for n in 1..=4 {
-        marks.push((now - 604800 * n, plural(n, "a week ago", "{0} weeks ago")));
+        marks.push((now - 604800 * n, tr!("app-time-weeks-ago", count = n)));
     }
     if let Some(today) = Local.timestamp_opt(now, 0).single() {
         let at = |year: i32, month0: i32| -> Option<i64> {
@@ -381,12 +380,12 @@ pub fn timeline(times: &[i64], now: i64) -> std::collections::HashMap<usize, Str
         };
         for n in 1..=11 {
             if let Some(t) = at(today.year(), today.month0() as i32 - n) {
-                marks.push((t, plural(n as i64, "a month ago", "{0} months ago")));
+                marks.push((t, tr!("app-time-months-ago", count = n)));
             }
         }
         for n in 1..=6 {
             if let Some(t) = at(today.year() - n, today.month0() as i32) {
-                let text = if n == 1 { "a year ago".into() } else if n == 6 { format!("{n}+ years ago") } else { format!("{n} years ago") };
+                let text = if n == 6 { tr!("app-time-years-or-more-ago", count = n) } else { tr!("app-time-years-ago", count = n) };
                 marks.push((t, text));
             }
         }

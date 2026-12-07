@@ -27,7 +27,7 @@ fn tag_context(path: &str, target: &str) -> Result<(String, String), String> {
     let dir = Path::new(path);
     let revision = gitcraft_core::git::run(dir, &["rev-parse", "--verify", "--end-of-options", &format!("{target}^{{commit}}")]);
     if !revision.ok {
-        return Err("Select a commit before creating a tag.".into());
+        return Err(tr!("commands-select-a-commit-before-creating-a").into());
     }
     let commit = gitcraft_core::session::commit_details(path, revision.stdout.trim())?;
     let keys = ["tag.gpgsign", "tag.forcesignannotated", "gpg.format", "user.signingkey"].map(str::to_owned);
@@ -35,20 +35,20 @@ fn tag_context(path: &str, target: &str) -> Result<(String, String), String> {
     let on = |key: &str| config.get(key).is_some_and(|value| value == "true");
     let configured = |key: &str| config.get(key).map(String::as_str).filter(|value| !value.is_empty());
     let signing = if on("tag.gpgsign") {
-        "Git signs all tags"
+        tr!("commands-git-signs-all-tags")
     } else if on("tag.forcesignannotated") {
-        "Git signs annotated tags"
+        tr!("commands-git-signs-annotated-tags")
     } else {
-        "Git tag signing is off"
+        tr!("commands-git-tag-signing-is-off")
     };
     let signing = if on("tag.gpgsign") || on("tag.forcesignannotated") {
         let format = configured("gpg.format").unwrap_or("openpgp");
-        let key = configured("user.signingkey").unwrap_or("Git's default key");
+        let key = configured("user.signingkey").unwrap_or(tr!("commands-gits-default-key"));
         format!("{signing} · {format} · {key}")
     } else {
         signing.to_owned()
     };
-    let note = format!("Commit {}\n{}\n\nSigning on open · {signing}", commit.sha, commit.summary);
+    let note = tr!("commands-commit-signing-on-open", sha = commit.sha, summary = commit.summary, signing = signing);
     Ok((commit.sha, note))
 }
 
@@ -62,19 +62,19 @@ fn read_upstream_comparison(dir: &Path, name: String) -> Result<super::repo::Ups
     }
     let mut fields = details.stdout.trim_end_matches(['\r', '\n']).split('\0');
     if fields.next() != Some(full.as_str()) {
-        return Err(format!("The local branch {name} is no longer available."));
+        return Err(tr!("commands-the-local-branch-is-no-longer", name = name));
     }
     let Some(local) = fields.next().filter(|value| !value.is_empty()) else {
-        return Err(format!("The local branch {name} is no longer available."));
+        return Err(tr!("commands-the-local-branch-is-no-longer", name = name));
     };
     let Some(upstream_ref) = fields.next().filter(|value| !value.is_empty()) else {
-        return Err(format!("{name} has no upstream branch configured."));
+        return Err(tr!("commands-has-no-upstream-branch-configured", name = name));
     };
     let upstream = fields.next().filter(|value| !value.is_empty()).unwrap_or(upstream_ref);
     let remote = fields.next().filter(|value| !value.is_empty() && *value != ".").map(str::to_owned);
     let tip = git::run(dir, &["rev-parse", "--verify", "--end-of-options", &format!("{upstream_ref}^{{commit}}")]);
     if !tip.ok {
-        return Err(format!("The upstream {upstream} is missing locally. Fetch its remote or update the branch's upstream."));
+        return Err(tr!("commands-the-upstream-is-missing-locally-fetch", upstream = upstream));
     }
     Ok(super::repo::UpstreamComparison {
         local: (name, local.to_owned()),
@@ -87,34 +87,33 @@ fn read_upstream_comparison(dir: &Path, name: String) -> Result<super::repo::Ups
 fn submodule_dialog(tab: u64, file: String, details: gitcraft_core::manage::SubmoduleDetails) -> Dialog {
     let safe_url = gitcraft_core::git::redact_diagnostic(&details.url);
     let status = if details.conflicted {
-        "Unresolved gitlink conflict"
+        tr!("commands-unresolved-gitlink-conflict")
     } else {
         match (details.checked_out.as_ref(), details.dirty) {
-            (None, _) => "No checkout",
-            (Some(_), Some(true)) => "Checkout has local changes",
-            (Some(_), Some(false)) => "Checkout is clean",
-            (Some(_), None) => "Checkout status unavailable",
+            (None, _) => tr!("commands-no-checkout"),
+            (Some(_), Some(true)) => tr!("commands-checkout-has-local-changes"),
+            (Some(_), Some(false)) => tr!("commands-checkout-is-clean"),
+            (Some(_), None) => tr!("commands-checkout-status-unavailable"),
         }
     };
-    let intro = format!("Path  {file}\nConfigured URL  {safe_url}\n\nRecorded in parent HEAD  {}\nStaged in parent index  {}\nChecked out  {}\n{status}",
-        details.recorded.as_deref().unwrap_or("—"), details.staged.as_deref().unwrap_or("—"), details.checked_out.as_deref().unwrap_or("—"));
+    let intro = tr!("commands-path-configured-url-recorded-in-parent", file = file, url = safe_url, recorded = details.recorded.as_deref().unwrap_or("—"), staged = details.staged.as_deref().unwrap_or("—"), checked_out = details.checked_out.as_deref().unwrap_or("—"), status = status);
     let original = details.url.clone();
-    Dialog::new("Submodule details", Body::Form {
+    Dialog::new(tr!("commands-submodule-details"), Body::Form {
         intro,
-        fields: vec![Field::new("url", "New remote URL", FieldKind::Text).placeholder("Leave empty to inspect only")],
+        fields: vec![Field::new("url", tr!("commands-new-remote-url"), FieldKind::Text).placeholder(tr!("commands-leave-empty-to-inspect-only"))],
         grid: false,
-    }).width(580.0).cancel_label("Close")
-        .choice("Review URL Change", Kind::Primary, move |app, values| {
+    }).width(580.0).cancel_label(tr!("commands-close"))
+        .choice(tr!("commands-review-url-change"), Kind::Primary, move |app, values| {
             let url = s(values, "url");
             let destination = gitcraft_core::git::redact_diagnostic(&url);
             let sync = if details.registered {
-                "Git will also synchronize the remote URL for this registered submodule."
+                tr!("commands-git-will-also-synchronize-the-remote")
             } else {
-                "Git will use the new URL the next time this submodule is initialized."
+                tr!("commands-git-will-use-the-new-url")
             };
-            let body = format!(".gitmodules · submodule.{}.url\n\nCurrent\n{safe_url}\n\nNew\n{destination}\n\n{sync}\nThe recorded revision and working files stay as they are.", details.name);
+            let body = tr!("commands-gitmodules-submodule-url-current-new-the", name = details.name, url = safe_url, new_url = destination, sync = sync);
             let action = Action::SubmoduleSetUrl { path: file, config_token: details.config_token, url };
-            app.dialog = Some(Dialog::confirm_with("Review submodule URL change", &body, "Update URL", false, move |app, _| app.act(tab, action)).width(580.0));
+            app.dialog = Some(Dialog::confirm_with(tr!("commands-review-submodule-url-change"), &body, tr!("commands-update-url"), false, move |app, _| app.act(tab, action)).width(580.0));
         })
         .checked(move |values| {
             let url = s(values, "url");
@@ -141,7 +140,7 @@ impl App {
 
     pub(crate) fn copy(&mut self, text: &str) {
         self.ctx.copy_text(text.to_owned());
-        self.toast(true, "Copied to clipboard");
+        self.toast(true, tr!("commands-copied-to-clipboard"));
     }
 
     /// A failure also goes to the bell's list.
@@ -153,7 +152,7 @@ impl App {
         if !self.notice_enabled(category) {
             return;
         }
-        let title = action.zip(repository.as_ref()).map(|(action, (_, name))| format!("{action} in {name}"));
+        let title = action.zip(repository.as_ref()).map(|(action, (_, name))| tr!("app-action-in-repository", action = action, repository = name));
         self.notices.push(super::Notice { text: text.to_owned(), repository, action, at: chrono::Local::now().timestamp(), read: false, category });
         if self.notices.len() > 100 {
             self.notices.remove(0);
@@ -184,7 +183,7 @@ impl App {
                 }
                 let normalized = if kind == "branch" { name.trim().replace(' ', "-") } else { name.trim().to_owned() };
                 if names.contains(&normalized) {
-                    return Some(format!("The {kind} {normalized} already exists."));
+                    return Some(tr!("commands-name-already-exists", kind = kind, name = normalized));
                 }
                 let mut c = cache.borrow_mut();
                 let result = c.entry(name.clone()).or_insert_with(|| gitcraft_core::actions::validate_ref_name(Path::new(&path), kind, &name).err());
@@ -196,14 +195,14 @@ impl App {
     }
 
     pub(crate) fn prompt_branch(&mut self, tab: u64, at: Option<String>, checkout: bool) {
-        let title = if at.is_some() { "Create branch here" } else { "Create branch" };
-        self.ref_prompt(tab, title, "Branch name", "", "Create Branch", "branch", None, move |app, v| app.act_from_ref_dialog(tab, Action::CreateBranch { name: s(v, "value"), at: at.clone(), checkout }));
+        let title = if at.is_some() { tr!("commands-create-branch-here") } else { tr!("commands-create-branch-2") };
+        self.ref_prompt(tab, title, tr!("commands-branch-name"), "", tr!("commands-create-branch"), "branch", None, move |app, v| app.act_from_ref_dialog(tab, Action::CreateBranch { name: s(v, "value"), at: at.clone(), checkout }));
     }
 
     pub(crate) fn prompt_tag(&mut self, tab: u64, at: Option<String>, annotated: bool, name: String) {
         let Some(path) = self.repo(tab).map(|repo| repo.path.clone()) else { return };
-        let title = if annotated { "Create annotated tag" } else { "Create tag" };
-        let dialog = Dialog::new(title, Body::Text("Reading the target commit and tag signing settings…".into()));
+        let title = if annotated { tr!("commands-create-annotated-tag") } else { tr!("commands-create-tag-2") };
+        let dialog = Dialog::new(title, Body::Text(tr!("commands-reading-the-target-commit-and-tag").into()));
         let token = dialog.token;
         self.show_dialog(dialog);
         self.spawn(move || {
@@ -215,7 +214,7 @@ impl App {
                 let (sha, intro) = match context {
                     Ok(context) => context,
                     Err(error) => {
-                        app.show_dialog(Dialog::new(title, Body::Info(error)).cancel_label("Close"));
+                        app.show_dialog(Dialog::new(title, Body::Info(error)).cancel_label(tr!("commands-close")));
                         return;
                     }
                 };
@@ -225,8 +224,8 @@ impl App {
     }
 
     pub(super) fn show_tag_form(&mut self, tab: u64, title: &str, annotated: bool, name: &str, sha: String, intro: String) {
-        let extra = if annotated { "Annotation message" } else { "Annotation message (optional)" };
-        self.ref_prompt(tab, title, "Tag name", name, "Create Tag", "tag", Some(extra), move |app, v| {
+        let extra = if annotated { tr!("commands-annotation-message") } else { tr!("commands-annotation-message-optional") };
+        self.ref_prompt(tab, title, tr!("commands-tag-name"), name, tr!("commands-create-tag"), "tag", Some(extra), move |app, v| {
             let message = v.text("extra");
             app.act_from_ref_dialog(tab, Action::CreateTag {
                 name: s(v, "value"), at: Some(sha.clone()), message: (!message.trim().is_empty()).then_some(message),
@@ -241,7 +240,7 @@ impl App {
                 let valid_name = dialog.check.take();
                 dialog.check = Some(Box::new(move |values| {
                     valid_name.as_ref().and_then(|check| check(values)).or_else(|| {
-                        values.text("extra").trim().is_empty().then(|| "Enter an annotation message.".into())
+                        values.text("extra").trim().is_empty().then(|| tr!("commands-enter-an-annotation-message").into())
                     })
                 }));
             }
@@ -250,11 +249,11 @@ impl App {
 
     pub(crate) fn prompt_rename_branch(&mut self, tab: u64, old: &str) {
         let old = old.to_owned();
-        self.ref_prompt(tab, &format!("Rename {old}"), "New branch name", &old.clone(), "Rename", "branch", None, move |app, v| app.act_from_ref_dialog(tab, Action::RenameBranch { old: old.clone(), new: s(v, "value") }));
+        self.ref_prompt(tab, &tr!("commands-rename", name = old), tr!("commands-new-branch-name"), &old.clone(), tr!("commands-rename-2"), "branch", None, move |app, v| app.act_from_ref_dialog(tab, Action::RenameBranch { old: old.clone(), new: s(v, "value") }));
     }
 
     pub(crate) fn prompt_stash_branch(&mut self, tab: u64, index: usize, sha: String) {
-        self.ref_prompt(tab, "Create branch from stash", "Branch name", "", "Create Branch", "branch", None, move |app, v| {
+        self.ref_prompt(tab, tr!("commands-create-branch-from-stash"), tr!("commands-branch-name"), "", tr!("commands-create-branch"), "branch", None, move |app, v| {
             app.dialog = None;
             app.act(tab, Action::StashBranch { index, expected: Some(sha.clone()), name: s(v, "value") });
         });
@@ -262,11 +261,11 @@ impl App {
 
     pub(crate) fn prompt_stash(&mut self, tab: u64, mode: &'static str) {
         let title = match mode {
-            "keep" => "Stash changes and keep staged",
-            "untracked" => "Stash untracked files only",
-            _ => "Stash changes",
+            "keep" => tr!("commands-stash-changes-and-keep-staged"),
+            "untracked" => tr!("commands-stash-untracked-files-only-2"),
+            _ => tr!("commands-stash-changes"),
         };
-        let d = Dialog::prompt(title, "Stash title (optional)", "", "Stash", move |app, v| {
+        let d = Dialog::prompt(title, tr!("commands-stash-title-optional"), "", tr!("commands-stash"), move |app, v| {
             let message = v.text("value").trim().to_owned();
             let action = match mode {
                 "keep" => Action::StashKeepIndex { message },
@@ -285,16 +284,16 @@ impl App {
         let Some(v) = self.repo(tab).and_then(|r| r.view.as_ref()) else { return };
         let Some(head) = v.data.head_branch.clone() else { return };
         if !v.data.refs.iter().any(|r| r.kind == RefKind::Remote) {
-            return self.toast(false, "Set an upstream branch before pulling.");
+            return self.toast(false, tr!("commands-set-an-upstream-branch-before-pulling"));
         }
-        self.dialog = Some(Dialog::confirm_with("Set an upstream branch?", "Choose the remote branch this local branch should pull from.", "Choose upstream", false, move |app, _| app.prompt_upstream_for(tab, &head)));
+        self.dialog = Some(Dialog::confirm_with(tr!("commands-set-an-upstream-branch"), tr!("commands-choose-the-remote-branch-this-local"), tr!("commands-choose-upstream"), false, move |app, _| app.prompt_upstream_for(tab, &head)));
     }
 
     pub(crate) fn compare_branch_upstream(&mut self, tab: u64, name: String) {
         let Some(repo) = self.repo(tab) else { return };
         let path = repo.path.clone();
         let fetch_history = repo.fetch_history.clone();
-        let token = Dialog::new("Compare with upstream", Body::Text("Reading the local and upstream branch tips…".into()));
+        let token = Dialog::new(tr!("commands-compare-with-upstream"), Body::Text(tr!("commands-reading-the-local-and-upstream-branch").into()));
         let request = token.token;
         self.show_dialog(token);
         self.spawn(move || {
@@ -315,7 +314,7 @@ impl App {
                             repo.ui.compare_with_upstream(comparison);
                         }
                     }
-                    Err(error) => app.show_dialog(Dialog::new("Compare with upstream", Body::Info(error)).cancel_label("Close")),
+                    Err(error) => app.show_dialog(Dialog::new(tr!("commands-compare-with-upstream"), Body::Info(error)).cancel_label(tr!("commands-close"))),
                 }
             }))
         });
@@ -330,16 +329,16 @@ impl App {
             .or_else(|| options.iter().find(|(_, name)| name.ends_with(&format!("/{branch}"))))
             .or_else(|| options.first()).map(|(full, _)| full.clone());
         if options.is_empty() && r.upstream.is_empty() {
-            return self.toast(false, "Fetch a remote to list its branches.");
+            return self.toast(false, tr!("commands-fetch-a-remote-to-list-its"));
         }
         if !r.upstream.is_empty() {
-            options.push((String::new(), "Stop tracking".into()));
+            options.push((String::new(), tr!("commands-stop-tracking").into()));
         }
         let branch = branch.to_owned();
-        let fields = vec![Field::new("value", "Remote branch", FieldKind::Select(options))];
-        self.dialog = Some(Dialog::new("Set Upstream", Body::Form { intro: format!("Choose an upstream for {branch}."), fields, grid: false })
+        let fields = vec![Field::new("value", tr!("commands-remote-branch-2"), FieldKind::Select(options))];
+        self.dialog = Some(Dialog::new(tr!("commands-set-upstream"), Body::Form { intro: tr!("commands-choose-an-upstream-for", branch = branch), fields, grid: false })
             .text_value("value", guess.as_deref().unwrap_or_default())
-            .choice("Set Upstream", Kind::Primary, move |app, v| app.act(tab, Action::SetUpstream { branch, upstream: s(v, "value") })));
+            .choice(tr!("commands-set-upstream"), Kind::Primary, move |app, v| app.act(tab, Action::SetUpstream { branch, upstream: s(v, "value") })));
     }
 
     /// Hide or solo a ref (`key` "hidden" or "solo"), or show it again.
@@ -428,14 +427,14 @@ impl App {
     fn history_filter_form(&mut self, tab: u64, current: HistoryFilter) {
         let Some(path) = self.repo(tab).map(|repo| repo.path.clone()) else { return; };
         let fields = vec![
-            Field::new("author", "Authors", FieldKind::Multiline(2)).placeholder("Name or email, one per line"),
-            Field::new("from", "Committer date from (UTC)", FieldKind::Text).placeholder("YYYY-MM-DD"),
-            Field::new("through", "Committer date through (UTC)", FieldKind::Text).placeholder("YYYY-MM-DD"),
-            Field::new("path", "File or folder path", FieldKind::Text).placeholder("src/components"),
-            Field::new("text", "Changes containing", FieldKind::Text),
-            Field::new("mode", "Content search", FieldKind::Select(vec![("text".into(), "Added or removed text".into()), ("regex".into(), "Added or removed lines matching a regular expression".into())])),
+            Field::new("author", tr!("commands-authors"), FieldKind::Multiline(2)).placeholder(tr!("commands-name-or-email-one-per-line")),
+            Field::new("from", tr!("commands-committer-date-from-utc"), FieldKind::Text).placeholder("YYYY-MM-DD"),
+            Field::new("through", tr!("commands-committer-date-through-utc"), FieldKind::Text).placeholder("YYYY-MM-DD"),
+            Field::new("path", tr!("commands-file-or-folder-path"), FieldKind::Text).placeholder("src/components"),
+            Field::new("text", tr!("commands-changes-containing"), FieldKind::Text),
+            Field::new("mode", tr!("commands-content-search"), FieldKind::Select(vec![("text".into(), tr!("commands-added-or-removed-text").into()), ("regex".into(), tr!("commands-added-or-removed-lines-matching-a").into())])),
         ];
-        let mut dialog = Dialog::new("Filter commit history", Body::Form { intro: "Search the selected branches across their full history. Enter one author per line to match any of them.".into(), fields, grid: false })
+        let mut dialog = Dialog::new(tr!("commands-filter-commit-history"), Body::Form { intro: tr!("commands-search-the-selected-branches-across-their").into(), fields, grid: false })
             .width(510.0)
             .text_value("author", current.author.as_deref().unwrap_or_default())
             .text_value("from", current.from_date.as_deref().unwrap_or_default())
@@ -443,22 +442,22 @@ impl App {
             .text_value("path", current.path.as_deref().unwrap_or_default())
             .text_value("text", current.text.as_deref().unwrap_or_default())
             .text_value("mode", current.mode.as_deref().unwrap_or("text"))
-            .choice("Save filter…", Kind::Default, move |app, values| {
+            .choice(tr!("commands-save-filter"), Kind::Default, move |app, values| {
                 let filter = history_filter_from_fields(values);
                 if let Err(error) = filter.validate() {
                     app.toast(false, error);
                     return app.history_filter_form(tab, filter);
                 }
                 if !filter.is_active() {
-                    app.toast(false, "Enter at least one history filter before saving.");
+                    app.toast(false, tr!("commands-enter-at-least-one-history-filter"));
                     return app.history_filter_form(tab, filter);
                 }
                 app.save_history_filter_prompt(tab, filter);
             });
         if !self.saved_history_filters(&path).is_empty() {
-            dialog = dialog.choice("Saved filters\u{2026}", Kind::Default, move |app, _| app.saved_history_filter_picker(tab));
+            dialog = dialog.choice(tr!("commands-saved-filters"), Kind::Default, move |app, _| app.saved_history_filter_picker(tab));
         }
-        let dialog = dialog.choice("Apply filters", Kind::Primary, move |app, v| {
+        let dialog = dialog.choice(tr!("commands-apply-filters"), Kind::Primary, move |app, v| {
                 let filter = history_filter_from_fields(v);
                 if let Err(error) = filter.validate() {
                     app.toast(false, error);
@@ -475,15 +474,15 @@ impl App {
 
     fn save_history_filter_prompt(&mut self, tab: u64, filter: HistoryFilter) {
         let Some(path) = self.repo(tab).map(|repo| repo.path.clone()) else { return; };
-        self.dialog = Some(Dialog::prompt("Save history filter", "Filter name", "", "Save and apply", move |app, values| {
+        self.dialog = Some(Dialog::prompt(tr!("commands-save-history-filter"), tr!("commands-filter-name"), "", tr!("commands-save-and-apply"), move |app, values| {
             let name = s(values, "value");
             if name.is_empty() || name.chars().count() > 80 {
-                app.toast(false, "Enter a filter name of 1 to 80 characters.");
+                app.toast(false, tr!("commands-enter-a-filter-name-of-1"));
                 return app.save_history_filter_prompt(tab, filter);
             }
             let mut saved = app.saved_history_filters(&path);
             if saved.contains_key(&name) {
-                app.toast(false, "That name already exists. Choose another name or remove the saved filter.");
+                app.toast(false, tr!("commands-that-name-already-exists-choose-another"));
                 return app.save_history_filter_prompt(tab, filter);
             }
             saved.insert(name, filter.clone());
@@ -497,16 +496,16 @@ impl App {
         let saved = self.saved_history_filters(&path);
         let Some(first) = saved.keys().next() else { return; };
         let options = saved.keys().map(|name| (name.clone(), name.clone())).collect();
-        let field = Field::new("filter", "Saved filter", FieldKind::Select(options));
-        self.dialog = Some(Dialog::new("Saved history filters", Body::Form { intro: "Filters are saved for this repository.".into(), fields: vec![field], grid: false })
+        let field = Field::new("filter", tr!("commands-saved-filter"), FieldKind::Select(options));
+        self.dialog = Some(Dialog::new(tr!("commands-saved-history-filters"), Body::Form { intro: tr!("commands-filters-are-saved-for-this-repository").into(), fields: vec![field], grid: false })
             .text_value("filter", first)
-            .choice("Delete saved filter", Kind::Danger, move |app, values| {
+            .choice(tr!("commands-delete-saved-filter"), Kind::Danger, move |app, values| {
                 let mut saved = app.saved_history_filters(&path);
                 saved.remove(&values.text("filter"));
                 app.set_pref(&Target::Repo(path, "historyFilters".into()), serde_json::json!(saved));
                 app.edit_history_filter(tab);
             })
-            .choice("Apply filter", Kind::Primary, move |app, values| {
+            .choice(tr!("commands-apply-filter"), Kind::Primary, move |app, values| {
                 if let Some(filter) = saved.get(&values.text("filter")) {
                     if let Err(error) = filter.validate() { return app.toast(false, error); }
                     app.set_history_filter(tab, Some(filter.clone()));
@@ -539,8 +538,8 @@ impl App {
 
     pub(crate) fn open_remote_details(&mut self, tab: u64, name: String) {
         let Some(path) = self.repo(tab).map(|r| r.path.clone()) else { return };
-        let title = format!("Remote details · {name}");
-        let dialog = Dialog::new(&title, Body::Text("Reading remote destinations…".into()));
+        let title = tr!("commands-remote-details", name = name);
+        let dialog = Dialog::new(&title, Body::Text(tr!("commands-reading-remote-destinations").into()));
         let token = dialog.token;
         self.show_dialog(dialog);
         self.spawn(move || {
@@ -562,8 +561,8 @@ impl App {
                         ui.add(egui::Label::new(egui::RichText::new(shown).monospace().size(12.0)).wrap().selectable(true));
                     };
                     for (heading, result) in [
-                        ("Fetch", destinations.fetch.as_ref().map(std::slice::from_ref)),
-                        ("Push", destinations.push.as_deref()),
+                        (tr!("commands-fetch"), destinations.fetch.as_ref().map(std::slice::from_ref)),
+                        (tr!("commands-push"), destinations.push.as_deref()),
                     ] {
                         ui.label(egui::RichText::new(heading).strong().size(13.0));
                         match result {
@@ -579,27 +578,27 @@ impl App {
                         ui.add_space(6.0);
                     }
                     ui.separator();
-                    ui.label(egui::RichText::new("Tracking branches").strong().size(13.0));
+                    ui.label(egui::RichText::new(tr!("commands-tracking-branches")).strong().size(13.0));
                     if upstreams.is_empty() {
-                        ui.label(egui::RichText::new("No local branches track this remote.").color(c.fg3));
+                        ui.label(egui::RichText::new(tr!("commands-no-local-branches-track-this-remote")).color(c.fg3));
                     }
                     for (branch, upstream, gone, current) in &upstreams {
                         ui.horizontal_wrapped(|ui| {
                             ui.label(egui::RichText::new(branch).strong());
                             if *current {
-                                ui.label(egui::RichText::new("Current").color(c.link).size(11.5));
+                                ui.label(egui::RichText::new(tr!("commands-current")).color(c.link).size(11.5));
                             }
-                            ui.label("tracks");
+                            ui.label(tr!("commands-tracks"));
                             ui.label(upstream);
                             if *gone {
-                                ui.colored_label(super::theme::WARN, "Missing locally");
+                                ui.colored_label(super::theme::WARN, tr!("commands-missing-locally"));
                             }
                         });
                     }
                     false
                 }));
-                app.show_dialog(Dialog::new(&title, body).width(620.0).cancel_label("Close")
-                    .choice("Edit Remote", Kind::Default, move |app, _| app.edit_remote(tab, &name)));
+                app.show_dialog(Dialog::new(&title, body).width(620.0).cancel_label(tr!("commands-close"))
+                    .choice(tr!("commands-edit-remote"), Kind::Default, move |app, _| app.edit_remote(tab, &name)));
             }))
         });
     }
@@ -608,19 +607,19 @@ impl App {
         let Some(path) = self.repo(tab).map(|r| r.path.clone()) else { return };
         let fetch = gitcraft_core::manage::configured_remote_url(Path::new(&path), name, false);
         let push = gitcraft_core::manage::configured_remote_url(Path::new(&path), name, true);
-        let fields = vec![Field::new("name", "Name", FieldKind::Text), Field::new("url", "Fetch URL", FieldKind::Text),
-            Field::new("push", "Push URL", FieldKind::Text).placeholder("Use Git's configured default")];
+        let fields = vec![Field::new("name", tr!("commands-name"), FieldKind::Text), Field::new("url", tr!("commands-fetch-url"), FieldKind::Text),
+            Field::new("push", tr!("commands-push-url"), FieldKind::Text).placeholder(tr!("commands-use-gits-configured-default"))];
         let old = name.to_owned();
-        let d = Dialog::form("Edit Remote", fields, "Save", move |app, v| app.act(tab, Action::RemoteEdit { name: old, new_name: s(v, "name"), url: s(v, "url"), push_url: s(v, "push") }))
+        let d = Dialog::form(tr!("commands-edit-remote"), fields, tr!("commands-save"), move |app, v| app.act(tab, Action::RemoteEdit { name: old, new_name: s(v, "name"), url: s(v, "url"), push_url: s(v, "push") }))
             .text_value("name", name)
             .text_value("url", &fetch)
             .text_value("push", &push)
-            .checked(|values| (values.text("url").trim().is_empty()).then(|| "Enter a fetch URL.".into()));
+            .checked(|values| (values.text("url").trim().is_empty()).then(|| tr!("commands-enter-a-fetch-url").into()));
         self.dialog = Some(d);
     }
 
     pub(crate) fn remove_remote(&mut self, tab: u64, name: &str) {
-        self.confirm_act(tab, &format!("Remove {name}?"), "The remote and its remote-tracking branches are removed from this repository. Nothing on the server changes.", "Remove", Action::RemoteRemove { name: name.to_owned() });
+        self.confirm_act(tab, &tr!("commands-remove", name = name), tr!("commands-the-remote-and-its-remote-tracking"), tr!("commands-remove-2"), Action::RemoteRemove { name: name.to_owned() });
     }
 
     pub(crate) fn add_worktree(&mut self, tab: u64, start: Option<String>) {
@@ -633,19 +632,19 @@ impl App {
 
     fn worktree_form(&mut self, tab: u64, form: WorktreeForm, error: Option<String>) {
         let new_label = match &form.start {
-            Some(s) => format!("Create a new branch from {}", s.chars().take(8).collect::<String>()),
-            None => "Create this as a new branch from the checked-out commit".into(),
+            Some(s) => tr!("commands-create-a-new-branch-from", start = s.chars().take(8).collect::<String>()),
+            None => tr!("commands-create-this-as-a-new-branch").into(),
         };
         let fields = vec![
-            Field::new("path", "Folder for the worktree", FieldKind::Folder),
-            Field::new("branch", "Branch", FieldKind::Text).placeholder("existing branch, or a new branch name"),
+            Field::new("path", tr!("commands-folder-for-the-worktree"), FieldKind::Folder),
+            Field::new("branch", tr!("commands-branch"), FieldKind::Text).placeholder(tr!("commands-existing-branch-or-a-new-branch")),
             Field::new("new", &new_label, FieldKind::Check),
         ];
-        let mut dialog = Dialog::new("Add a new worktree", Body::Form { intro: "A worktree is a second working folder for the same repository, with its own branch checked out.".into(), fields, grid: false })
+        let mut dialog = Dialog::new(tr!("commands-add-a-new-worktree"), Body::Form { intro: tr!("commands-a-worktree-is-a-second-working").into(), fields, grid: false })
             .text_value("path", &form.folder)
             .text_value("branch", &form.branch)
             .flag_value("new", form.new_branch)
-            .choice("Create Worktree", Kind::Primary, move |app, values| {
+            .choice(tr!("commands-create-worktree"), Kind::Primary, move |app, values| {
                 app.review_worktree_creation(tab, WorktreeForm {
                     folder: s(values, "path"),
                     branch: s(values, "branch"),
@@ -659,7 +658,7 @@ impl App {
 
     fn review_worktree_creation(&mut self, tab: u64, form: WorktreeForm) {
         let Some(repo) = self.repo(tab).map(|repo| repo.path.clone()) else { return };
-        let dialog = Dialog::new("Add a new worktree", Body::Text("Checking the folder and branch…".into()));
+        let dialog = Dialog::new(tr!("commands-add-a-new-worktree"), Body::Text(tr!("commands-checking-the-folder-and-branch").into()));
         let token = dialog.token;
         self.dialog = Some(dialog);
         self.spawn(move || {
@@ -671,10 +670,10 @@ impl App {
                         path, branch: form.branch, new_branch: form.new_branch, start: form.start,
                     }),
                     Ok(CreationCheck::Existing { path, message, openable }) => {
-                        let mut dialog = Dialog::new("Worktree already exists", Body::Text(message))
-                            .choice("Edit Details", Kind::Default, move |app, _| app.worktree_form(tab, form, None));
+                        let mut dialog = Dialog::new(tr!("commands-worktree-already-exists"), Body::Text(message))
+                            .choice(tr!("commands-edit-details"), Kind::Default, move |app, _| app.worktree_form(tab, form, None));
                         if openable {
-                            dialog = dialog.choice("Open Worktree", Kind::Primary, move |app, _| app.open_repo(&path));
+                            dialog = dialog.choice(tr!("commands-open-worktree"), Kind::Primary, move |app, _| app.open_repo(&path));
                         }
                         app.dialog = Some(dialog);
                     }
@@ -686,7 +685,7 @@ impl App {
 
     pub(crate) fn lock_worktree(&mut self, tab: u64, wt: &str) {
         let wt = wt.to_owned();
-        let mut d = Dialog::prompt("Lock worktree", "Message (optional):", "", "Lock", move |app, v| app.act(tab, Action::WorktreeLock { path: wt, message: s(v, "value") }));
+        let mut d = Dialog::prompt(tr!("commands-lock-worktree"), tr!("commands-message-optional"), "", tr!("commands-lock"), move |app, v| app.act(tab, Action::WorktreeLock { path: wt, message: s(v, "value") }));
         d.check = None;
         self.dialog = Some(d);
     }
@@ -703,7 +702,7 @@ impl App {
     fn review_worktree_removal(&mut self, tab: u64, path: &str, branch: Option<String>) {
         let Some(repo) = self.repo(tab).map(|repo| repo.path.clone()) else { return };
         let path = path.to_owned();
-        let dialog = Dialog::new("Review worktree removal", Body::Text("Checking the folder and its Git status…".into()));
+        let dialog = Dialog::new(tr!("commands-review-worktree-removal"), Body::Text(tr!("commands-checking-the-folder-and-its-git").into()));
         let token = dialog.token;
         self.dialog = Some(dialog);
         self.spawn(move || {
@@ -712,7 +711,7 @@ impl App {
                 if !app.finish_worktree_check(token, tab, &repo) { return }
                 match review {
                     Ok((worktree, state)) => app.confirm_worktree_removal(tab, worktree, state, branch),
-                    Err(error) => app.dialog = Some(Dialog::new("Could not check worktree", Body::Text(error))),
+                    Err(error) => app.dialog = Some(Dialog::new(tr!("commands-could-not-check-worktree"), Body::Text(error))),
                 }
             }))
         });
@@ -728,39 +727,39 @@ impl App {
         let wt = worktree.path;
         let (intro, stale_only) = match state {
             RemovalState::Locked => {
-                let message = format!("This worktree is locked. Unlock it from the Worktrees menu before removing it.\n\n{wt}");
-                self.dialog = Some(Dialog::new("Worktree is locked", Body::Text(message)));
+                let message = tr!("commands-this-worktree-is-locked-unlock-it", path = wt);
+                self.dialog = Some(Dialog::new(tr!("commands-worktree-is-locked"), Body::Text(message)));
                 return;
             }
-            RemovalState::MissingFolder => (format!("The worktree folder is missing. Only its stale registration will be removed.\n\n{wt}"), true),
-            RemovalState::MissingLink => (format!("The Git link is missing. The folder and its files will be kept.\n\n{wt}"), true),
+            RemovalState::MissingFolder => (tr!("commands-the-worktree-folder-is-missing-only", path = wt), true),
+            RemovalState::MissingLink => (tr!("commands-the-git-link-is-missing-the", path = wt), true),
             RemovalState::Connected(status) => {
                 let staged = status.staged.len();
                 let untracked = status.unstaged.iter().filter(|file| file.status == '?').count();
                 let unstaged = status.unstaged.len() - untracked;
                 let dirty = staged + unstaged + untracked > 0 || status.conflicted;
                 let status = if dirty {
-                    let conflicts = if status.conflicted { " · Unresolved conflicts" } else { "" };
-                    format!("{staged} staged · {unstaged} unstaged · {untracked} untracked{conflicts}\n\nDeleting these changes requires a separate Force Remove confirmation.")
+                    let conflicts = if status.conflicted { tr!("commands-unresolved-conflicts") } else { "" };
+                    tr!("commands-staged-unstaged-untracked-deleting-these-changes", staged = staged, unstaged = unstaged, untracked = untracked, conflicts = conflicts)
                 } else {
-                    "No staged, unstaged, or untracked changes. The folder and its files, including ignored files, will be deleted.".into()
+                    tr!("commands-no-staged-unstaged-or-untracked-changes").into()
                 };
                 (format!("{wt}\n\n{status}"), false)
             }
         };
-        let label = if stale_only { "Remove Registration" } else { "Remove Worktree" };
+        let label = if stale_only { tr!("commands-remove-registration") } else { tr!("commands-remove-worktree") };
         let Some(branch) = branch.filter(|branch| *branch == worktree.branch) else {
-            self.dialog = Some(Dialog::confirm_with("Remove worktree?", &format!("{intro}\n\nThe branch will be kept."), label, true, move |app, _| {
+            self.dialog = Some(Dialog::confirm_with(tr!("commands-remove-worktree-2"), &tr!("commands-the-branch-will-be-kept", intro = intro), label, true, move |app, _| {
                 app.act_worktree_removal(tab, Action::WorktreeRemove { path: wt, force: false, stale_only });
             }));
             return;
         };
         let upstream = self.repo(tab).and_then(|r| r.view.as_ref()).and_then(|v| v.data.refs.iter().find(|r| r.kind == gitcraft_core::git::RefKind::Local && r.name == branch).map(|r| r.upstream.clone())).filter(|u| !u.is_empty());
-        let mut fields = vec![Field::new("local", &format!("Also delete the branch {branch}"), FieldKind::Check)];
+        let mut fields = vec![Field::new("local", &tr!("commands-also-delete-the-branch", branch = branch), FieldKind::Check)];
         if let Some(up) = &upstream {
-            fields.push(Field::new("remote", &format!("Also delete {up} from the remote"), FieldKind::Check).when("local"));
+            fields.push(Field::new("remote", &tr!("commands-also-delete-from-the-remote", upstream = up), FieldKind::Check).when("local"));
         }
-        let d = Dialog::new("Remove worktree?", Body::Form { intro, fields, grid: false })
+        let d = Dialog::new(tr!("commands-remove-worktree-2"), Body::Form { intro, fields, grid: false })
             .choice(label, Kind::Danger, move |app, values| {
                 let action = if values.flag("local") {
                     Action::WorktreeRemoveAndBranch {
@@ -781,7 +780,7 @@ impl App {
             _ => None,
         };
         if target.is_some_and(|target| self.has_unsaved(Some(&[target]))) {
-            self.toast(false, "Save or discard open editor changes in the worktree before removing it.");
+            self.toast(false, tr!("commands-save-or-discard-open-editor-changes"));
             return;
         }
         self.act(tab, action);
@@ -797,31 +796,29 @@ impl App {
         let (path, branches) = match &action {
             Action::WorktreeRemove { path, .. } => (path, String::new()),
             Action::WorktreeRemoveAndBranch { path, branch, remote_branch, .. } => {
-                let mut branches = format!("\n\nLocal branch {branch} will also be deleted.");
+                let mut branches = tr!("commands-local-branch-will-also-be-deleted", branch = branch);
                 if let Some(remote_branch) = remote_branch {
-                    branches.push_str(&format!(" Remote branch {remote_branch} will also be deleted."));
+                    branches.push_str(&tr!("commands-remote-branch-will-also-be-deleted", remote_branch = remote_branch));
                 }
                 (path, branches)
             }
             _ => return false,
         };
-        let warning = format!(
-            "This worktree has local changes. Force removal permanently deletes the folder and all files at:\n\n{path}\n\nStaged changes, unstaged changes, untracked files, and ignored files in this folder will be lost. Commit or back up anything you want to keep before continuing.{branches}"
-        );
-        self.dialog = Some(Dialog::confirm_with("Force remove worktree?", &warning, "Force Remove", true, move |app, _| {
+        let warning = tr!("commands-this-worktree-has-local-changes-force", path = path, branches = branches);
+        self.dialog = Some(Dialog::confirm_with(tr!("commands-force-remove-worktree"), &warning, tr!("commands-force-remove"), true, move |app, _| {
             app.act_worktree_removal(tab, action);
         }));
         true
     }
 
     pub(crate) fn add_submodule(&mut self, tab: u64) {
-        let fields = vec![Field::new("url", "Remote URL", FieldKind::Text).placeholder("https://github.com/owner/library.git"), Field::new("path", "Path", FieldKind::Text).placeholder("libs/library")];
-        self.dialog = Some(Dialog::form("Add Submodule", fields, "Add Submodule", move |app, v| app.act(tab, Action::SubmoduleAdd { url: s(v, "url"), path: s(v, "path") })));
+        let fields = vec![Field::new("url", tr!("commands-remote-url"), FieldKind::Text).placeholder("https://github.com/owner/library.git"), Field::new("path", tr!("commands-path"), FieldKind::Text).placeholder("libs/library")];
+        self.dialog = Some(Dialog::form(tr!("commands-add-submodule"), fields, tr!("commands-add-submodule"), move |app, v| app.act(tab, Action::SubmoduleAdd { url: s(v, "url"), path: s(v, "path") })));
     }
 
     pub(crate) fn inspect_submodule(&mut self, tab: u64, file: &str) {
         let Some(repo) = self.repo(tab).map(|tab| tab.path.clone()) else { return };
-        let loading = Dialog::new("Submodule details", Body::Text("Reading revisions and working tree…".into())).cancel_label("Close");
+        let loading = Dialog::new(tr!("commands-submodule-details"), Body::Text(tr!("commands-reading-revisions-and-working-tree").into())).cancel_label(tr!("commands-close"));
         let token = loading.token;
         self.dialog = Some(loading);
         let file = file.to_owned();
@@ -833,7 +830,7 @@ impl App {
                 }
                 app.dialog = Some(match result {
                     Ok(details) => submodule_dialog(tab, file, details),
-                    Err(error) => Dialog::info("Submodule details", &error),
+                    Err(error) => Dialog::info(tr!("commands-submodule-details"), &error),
                 });
             }))
         });
@@ -842,16 +839,16 @@ impl App {
     pub(crate) fn init_gitflow(&mut self, tab: u64) {
         let Some(path) = self.repo(tab).map(|r| r.path.clone()) else { return };
         let c = gitcraft_core::manage::gitflow_config(Path::new(&path));
-        let title = if c.initialized { "Update Gitflow Config" } else { "Initialize Gitflow" };
+        let title = if c.initialized { tr!("commands-update-gitflow-config") } else { tr!("commands-initialize-gitflow") };
         let fields = vec![
-            Field::new("master", "Main/Master", FieldKind::Text),
-            Field::new("develop", "Develop", FieldKind::Text),
-            Field::new("feature", "Feature prefix", FieldKind::Text),
-            Field::new("release", "Release prefix", FieldKind::Text),
-            Field::new("hotfix", "Hotfix prefix", FieldKind::Text),
-            Field::new("versiontag", "Version Tag prefix", FieldKind::Text),
+            Field::new("master", tr!("commands-main-master"), FieldKind::Text),
+            Field::new("develop", tr!("commands-develop"), FieldKind::Text),
+            Field::new("feature", tr!("commands-feature-prefix"), FieldKind::Text),
+            Field::new("release", tr!("commands-release-prefix"), FieldKind::Text),
+            Field::new("hotfix", tr!("commands-hotfix-prefix"), FieldKind::Text),
+            Field::new("versiontag", tr!("commands-version-tag-prefix"), FieldKind::Text),
         ];
-        let intro = if c.initialized { "Changing these prefixes will cause any existing branches with different prefixes to be ignored by Gitflow." } else { "" };
+        let intro = if c.initialized { tr!("commands-changing-these-prefixes-will-cause-any") } else { "" };
         let d = Dialog::new(title, Body::Form { intro: intro.into(), fields, grid: false })
             .text_value("master", &c.master)
             .text_value("develop", &c.develop)
@@ -867,27 +864,18 @@ impl App {
     }
 
     pub(crate) fn start_gitflow(&mut self, tab: u64, kind: &'static str) {
-        let label = match kind {
-            "feature" => "Feature",
-            "release" => "Release",
-            _ => "Hotfix",
-        };
-        let field = if kind == "feature" { "Feature name".to_owned() } else { format!("{label} version") };
-        self.dialog = Some(Dialog::prompt(&format!("Start {label}"), &field, "", &format!("Start {label}"), move |app, v| app.act(tab, Action::GitflowStart { kind: kind.into(), name: s(v, "value") })));
+        let field = tr!("commands-gitflow-name", kind = kind);
+        let title = tr!("commands-gitflow-start", kind = kind);
+        self.dialog = Some(Dialog::prompt(&title, &field, "", &title, move |app, v| app.act(tab, Action::GitflowStart { kind: kind.into(), name: s(v, "value") })));
     }
 
     pub(crate) fn finish_gitflow(&mut self, tab: u64, kind: &'static str, name: &str) {
-        let label = match kind {
-            "feature" => "Feature",
-            "release" => "Release",
-            _ => "Hotfix",
-        };
-        let mut fields = vec![Field::new("delete", "Delete branch", FieldKind::Check)];
+        let mut fields = vec![Field::new("delete", tr!("commands-delete-branch"), FieldKind::Check)];
         if kind != "feature" {
-            fields.push(Field::new("tag", "Tag message", FieldKind::Text).placeholder("tag message"));
+            fields.push(Field::new("tag", tr!("commands-tag-message"), FieldKind::Text).placeholder(tr!("commands-tag-message-2")));
         }
         let name = name.to_owned();
-        let d = Dialog::form(&format!("Finish {label} · {name}"), fields, "Review Finish", move |app, v| {
+        let d = Dialog::form(&tr!("commands-gitflow-finish-named", kind = kind, name = name), fields, tr!("commands-review-finish"), move |app, v| {
             let Some(repo) = app.repo(tab) else { return };
             let path = repo.path.clone();
             let keep = !v.flag("delete");
@@ -901,28 +889,28 @@ impl App {
                     let reviewed = match reviewed {
                         Ok(reviewed) => reviewed,
                         Err(error) => {
-                            app.dialog = Some(Dialog::info("Gitflow finish unavailable", &error));
+                            app.dialog = Some(Dialog::info(tr!("commands-gitflow-finish-unavailable"), &error));
                             return;
                         }
                     };
-                    let title = format!("Review Gitflow finish · {name}");
-                    let mut effects = format!("Source · {}\n{}", reviewed.source.branch, reviewed.source.sha);
+                    let title = tr!("commands-review-gitflow-finish", name = name);
+                    let mut effects = tr!("commands-source", branch = reviewed.source.branch, sha = reviewed.source.sha);
                     for (index, target) in reviewed.targets.iter().enumerate() {
                         if index == 0 && reviewed.existing_tag_commit.is_some() {
-                            effects.push_str(&format!("\n\nPreviously merged into {}", target.branch));
+                            effects.push_str(&tr!("commands-previously-merged-into", branch = target.branch));
                         } else {
-                            effects.push_str(&format!("\n\nMerge into {}\n{}", target.branch, target.sha));
+                            effects.push_str(&tr!("commands-merge-into", branch = target.branch, sha = target.sha));
                         }
                         if index == 0 && let Some(tag) = &reviewed.tag {
                             if let Some(existing) = &reviewed.existing_tag_commit {
-                                effects.push_str(&format!("\nReuse tag {tag} at {existing}"));
+                                effects.push_str(&tr!("commands-reuse-tag-at", tag = tag, existing = existing));
                             } else {
-                                effects.push_str(&format!("\nCreate annotated tag {tag} on the merge result."));
+                                effects.push_str(&tr!("commands-create-annotated-tag-on-the-merge", tag = tag));
                             }
                         }
                     }
-                    effects.push_str(if keep { "\n\nKeep the source branch." } else { "\n\nDelete the source branch after the merges succeed." });
-                    app.dialog = Some(Dialog::confirm_with(&title, &effects, &format!("Finish {label}"), !keep, move |app, _| {
+                    effects.push_str(if keep { tr!("commands-keep-the-source-branch") } else { tr!("commands-delete-the-source-branch-after-the") });
+                    app.dialog = Some(Dialog::confirm_with(&title, &effects, &tr!("commands-gitflow-finish", kind = kind), !keep, move |app, _| {
                         app.act(tab, Action::GitflowFinish { kind: kind.into(), name, keep, tag_message, reviewed: Some(reviewed) });
                     }));
                 }))
@@ -933,18 +921,18 @@ impl App {
     }
 
     pub(crate) fn repository_maintenance(&mut self, tab: u64) {
-        let d = Dialog::new("Repository maintenance", Body::Text("Optimize local Git data, rebuild the commit graph, or clean up stale remote-tracking branches.".into()))
-            .choice("Run garbage collection", Kind::Default, move |app, _| {
+        let d = Dialog::new(tr!("commands-repository-maintenance"), Body::Text(tr!("commands-optimize-local-git-data-rebuild-the").into()))
+            .choice(tr!("commands-run-garbage-collection"), Kind::Default, move |app, _| {
                 app.dialog = Some(Dialog::confirm_with(
-                    "Run Git garbage collection?",
-                    "Git may remove unreachable objects according to its configured expiry. Named branches, tags, and stash entries stay available.",
-                    "Run maintenance",
+                    tr!("commands-run-git-garbage-collection"),
+                    tr!("commands-git-may-remove-unreachable-objects-according"),
+                    tr!("commands-run-maintenance"),
                     false,
                     move |app, _| app.act(tab, Action::MaintainRepository { task: "gc".into() }),
                 ));
             })
-            .choice("Write commit graph", Kind::Default, move |app, _| app.act(tab, Action::MaintainRepository { task: "commitGraph".into() }))
-            .choice("Fetch and prune remotes", Kind::Default, move |app, _| app.act(tab, Action::Fetch));
+            .choice(tr!("commands-write-commit-graph"), Kind::Default, move |app, _| app.act(tab, Action::MaintainRepository { task: "commitGraph".into() }))
+            .choice(tr!("commands-fetch-and-prune-remotes"), Kind::Default, move |app, _| app.act(tab, Action::Fetch));
         self.dialog = Some(d);
     }
 
@@ -955,26 +943,26 @@ impl App {
             Err(e) => return self.toast(false, e),
         };
         if info.remotes.is_empty() {
-            return self.toast(false, "Add a remote before fetching history.");
+            return self.toast(false, tr!("commands-add-a-remote-before-fetching-history"));
         }
         let mut options: Vec<(&str, &str)> = Vec::new();
         if info.shallow {
-            options.push(("Fetch 500 more commits", "deepen"));
-            options.push(("Fetch all history", "unshallow"));
+            options.push((tr!("commands-fetch-500-more-commits"), "deepen"));
+            options.push((tr!("commands-fetch-all-history"), "unshallow"));
         }
         if !info.promisor_remotes.is_empty() {
-            options.push(("Download filtered objects", "objects"));
+            options.push((tr!("commands-download-filtered-objects"), "objects"));
         }
         if options.is_empty() {
-            return self.toast(true, "This repository already has complete history.");
+            return self.toast(true, tr!("commands-this-repository-already-has-complete-history"));
         }
-        let mut d = Dialog::new("Fetch more repository history", Body::Text("Choose how much to download. Full history or filtered objects can be large.".into()));
+        let mut d = Dialog::new(tr!("commands-fetch-more-repository-history"), Body::Text(tr!("commands-choose-how-much-to-download-full").into()));
         for (label, mode) in options {
             let remotes = if mode == "objects" { info.promisor_remotes.clone() } else { info.remotes.clone() };
             d = d.choice(label, Kind::Default, move |app, _| {
                 let first = remotes.first().cloned().unwrap_or_default();
-                let field = Field::new("remote", "Remote", FieldKind::Select(remotes.iter().map(|r| (r.clone(), r.clone())).collect()));
-                let d = Dialog::form(label, vec![field], "Fetch", move |app, v| app.act(tab, Action::FetchHistory { remote: s(v, "remote"), mode: mode.into() })).text_value("remote", &first);
+                let field = Field::new("remote", tr!("commands-remote"), FieldKind::Select(remotes.iter().map(|r| (r.clone(), r.clone())).collect()));
+                let d = Dialog::form(label, vec![field], tr!("commands-fetch"), move |app, v| app.act(tab, Action::FetchHistory { remote: s(v, "remote"), mode: mode.into() })).text_value("remote", &first);
                 app.dialog = Some(d);
             });
         }
@@ -988,24 +976,24 @@ impl App {
             Err(e) => return self.toast(false, e),
         };
         if backups.is_empty() {
-            return self.toast(true, "No discarded changes to recover.");
+            return self.toast(true, tr!("commands-no-discarded-changes-to-recover"));
         }
         let options = backups.iter().enumerate().map(|(i, b)| (b.reference.clone(), format!("{} · {}. {}", super::widgets::format_date(b.time as i64, "MM/DD/YYYY h:mm:ss A"), i + 1, b.subject))).collect();
         let first = backups[0].reference.clone();
-        let d = Dialog::new("Recover discarded changes", Body::Form { intro: "Restores the files and staging from this backup. If your current changes overlap, Git may refuse the restore or report conflicts.".into(), fields: vec![Field::new("reference", "Backup", FieldKind::Select(options))], grid: false })
+        let d = Dialog::new(tr!("commands-recover-discarded-changes"), Body::Form { intro: tr!("commands-restores-the-files-and-staging-from").into(), fields: vec![Field::new("reference", tr!("commands-backup"), FieldKind::Select(options))], grid: false })
             .text_value("reference", &first)
-            .choice("Restore", Kind::Primary, move |app, v| app.act(tab, Action::RestoreDiscard { reference: s(v, "reference") }));
+            .choice(tr!("commands-restore"), Kind::Primary, move |app, v| app.act(tab, Action::RestoreDiscard { reference: s(v, "reference") }));
         self.dialog = Some(d);
     }
 
     pub(crate) fn compare_ranges(&mut self, tab: u64) {
-        let fields = vec![Field::new("before", "Before", FieldKind::Text).placeholder("base..old-tip"), Field::new("after", "After", FieldKind::Text).placeholder("base..new-tip")];
-        let d = Dialog::new("Compare commit ranges", Body::Form { intro: "Compare two versions of a series of commits, such as before and after a rebase.".into(), fields, grid: false }).choice("Compare", Kind::Primary, move |app, v| {
+        let fields = vec![Field::new("before", tr!("commands-before"), FieldKind::Text).placeholder("base..old-tip"), Field::new("after", tr!("commands-after"), FieldKind::Text).placeholder("base..new-tip")];
+        let d = Dialog::new(tr!("commands-compare-commit-ranges"), Body::Form { intro: tr!("commands-compare-two-versions-of-a-series").into(), fields, grid: false }).choice(tr!("commands-compare"), Kind::Primary, move |app, v| {
             let Some(path) = app.repo(tab).map(|r| r.path.clone()) else { return };
             let (before, after) = (s(v, "before"), s(v, "after"));
             app.spawn(move || {
-                let result = gitcraft_core::extras::range_diff(Path::new(&path), &before, &after).map(|text| if text.trim().is_empty() { "No commits to compare.".into() } else { text });
-                super::Msg::Mono { title: format!("Compare commit ranges: {before} → {after}"), result }
+                let result = gitcraft_core::extras::range_diff(Path::new(&path), &before, &after).map(|text| if text.trim().is_empty() { tr!("commands-no-commits-to-compare").into() } else { text });
+                super::Msg::Mono { title: tr!("commands-compare-commit-ranges-2", before = before, after = after), result }
             });
         });
         self.dialog = Some(d);
@@ -1018,20 +1006,20 @@ impl App {
                 let rows = entries.iter().map(|e| (e.message.clone(), format!("{} · {}", e.sha.chars().take(10).collect::<String>(), e.selector))).collect();
                 let shas: Vec<String> = entries.iter().map(|e| e.sha.clone()).collect();
                 let on_pick = std::rc::Rc::new(move |app: &mut App, i: usize| app.prompt_branch(tab, shas.get(i).cloned(), false));
-                let body = Body::Pick { hint: "Search the last 200 entries".into(), filter: String::new(), rows, button: "Create branch here".into(), on_pick };
-                self.dialog = Some(Dialog::new("Recover commits from reflog", body).width(740.0).cancel_label("Close"));
+                let body = Body::Pick { hint: tr!("commands-search-the-last-200-entries").into(), filter: String::new(), rows, button: tr!("commands-create-branch-here").into(), on_pick };
+                self.dialog = Some(Dialog::new(tr!("commands-recover-commits-from-reflog"), body).width(740.0).cancel_label(tr!("commands-close")));
             }
             Err(e) => self.toast(false, e),
         }
     }
 
     pub(crate) fn lfs_track_prompt(&mut self, tab: u64) {
-        self.dialog = Some(Dialog::prompt("Track with Git LFS", "Pattern (for example *.psd or assets/**)", "*.psd", "Track", move |app, v| app.act(tab, Action::LfsTrack { pattern: s(v, "value"), lockable: false })));
+        self.dialog = Some(Dialog::prompt(tr!("commands-track-with-git-lfs"), tr!("commands-pattern-for-example-psd-or-assets"), "*.psd", tr!("commands-track"), move |app, v| app.act(tab, Action::LfsTrack { pattern: s(v, "value"), lockable: false })));
     }
 
     pub(crate) fn review_lfs_cache(&mut self, tab: u64) {
         let Some(path) = self.repo(tab).map(|repo| repo.path.clone()) else { return };
-        let dialog = Dialog::new("Git LFS cache", Body::Text("Checking the local cache...".into()));
+        let dialog = Dialog::new(tr!("commands-git-lfs-cache"), Body::Text(tr!("commands-checking-the-local-cache").into()));
         let token = dialog.token;
         self.dialog = Some(dialog);
         self.spawn(move || {
@@ -1049,29 +1037,20 @@ impl App {
             Err(message) => return self.toast(false, message),
         };
         if preview.objects.is_empty() {
-            self.dialog = Some(Dialog::new("Git LFS cache", Body::Text("Git LFS found no cached objects eligible for cleanup.".into())).cancel_label("Close"));
+            self.dialog = Some(Dialog::new(tr!("commands-git-lfs-cache"), Body::Text(tr!("commands-git-lfs-found-no-cached-objects").into())).cancel_label(tr!("commands-close")));
             return;
         }
         let count = preview.objects.len();
-        let objects = if count == 1 { "object" } else { "objects" };
-        let size = if preview.bytes >= 1024 * 1024 * 1024 {
-            format!("{:.1} GiB", preview.bytes as f64 / (1024.0 * 1024.0 * 1024.0))
-        } else if preview.bytes >= 1024 * 1024 {
-            format!("{:.1} MiB", preview.bytes as f64 / (1024.0 * 1024.0))
-        } else if preview.bytes >= 1024 {
-            format!("{:.1} KiB", preview.bytes as f64 / 1024.0)
-        } else {
-            format!("{} bytes", preview.bytes)
-        };
-        let estimate = format!("{path}\n\nGit LFS found {count} cached {objects} totaling {size}. Older revisions may need to download these files again.");
+        let size = super::diff::format_file_size(preview.bytes);
+        let estimate = tr!("commands-git-lfs-found-cached-totaling-older", path = path, count = count, size = size);
         if !preview.supports_verification {
-            let message = format!("{estimate}\n\n{} has no Git LFS batch endpoint to verify these backups. The cache can be reviewed here.", preview.remote);
-            self.dialog = Some(Dialog::new("Git LFS cache", Body::Text(message)).cancel_label("Close"));
+            let message = tr!("commands-has-no-git-lfs-batch-endpoint", estimate = estimate, remote = preview.remote);
+            self.dialog = Some(Dialog::new(tr!("commands-git-lfs-cache"), Body::Text(message)).cancel_label(tr!("commands-close")));
             return;
         }
-        let message = format!("{estimate}\n\nBefore clearing the cache, Git LFS checks that every candidate is backed up on {}. If verification fails, the cleanup stops.", preview.remote);
-        self.dialog = Some(Dialog::new("Review Git LFS cache cleanup", Body::Text(message))
-            .choice("Verify and prune", Kind::Danger, move |app, _| app.act(tab, Action::LfsPrune { preview })));
+        let message = tr!("commands-before-clearing-the-cache-git-lfs", estimate = estimate, remote = preview.remote);
+        self.dialog = Some(Dialog::new(tr!("commands-review-git-lfs-cache-cleanup-2"), Body::Text(message))
+            .choice(tr!("commands-verify-and-prune"), Kind::Danger, move |app, _| app.act(tab, Action::LfsPrune { preview })));
     }
 
     /// After a worktree action succeeded: a new worktree opens in a tab of its own, and a removed

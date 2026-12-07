@@ -21,12 +21,12 @@ pub fn scan_repositories(root: &Path, mut progress: impl FnMut(usize) -> bool) -
     let mut visited = 0;
     while let Some(folder) = folders.pop() {
         if !progress(visited) {
-            return Err("Repository scan canceled.".into());
+            return Err(tr!("core-system-repository-scan-canceled").into());
         }
         visited += 1;
         let entries = match std::fs::read_dir(&folder) {
             Ok(entries) => entries,
-            Err(error) if folder == root => return Err(format!("Could not scan this folder: {error}")),
+            Err(error) if folder == root => return Err(tr!("core-system-could-not-scan-this-folder", error = error)),
             Err(_) => {
                 report.unreadable += 1;
                 continue;
@@ -193,7 +193,7 @@ pub fn gitflow_init(dir: &Path, cfg: &GitflowConfig, run: &dyn Fn(&[&str]) -> Gi
         }
     }
     if !exists(dir, &cfg.master) {
-        return err(format!("{} branch is required", cfg.master));
+        return err(tr!("core-system-branch-is-required", branch = cfg.master));
     }
     if !exists(dir, &cfg.develop) {
         return run(&["branch", &cfg.develop, &cfg.master]);
@@ -206,23 +206,18 @@ pub fn gitflow_start(dir: &Path, kind: &str, name: &str, run: &dyn Fn(&[&str]) -
     let cfg = gitflow_config(dir);
     let name = name.trim().replace(' ', "-");
     if name.is_empty() {
-        return err(format!("{} name is required", capital(kind)));
+        return err(tr!("core-system-gitflow-name-is-required", kind = kind));
     }
     let (prefix, from) = match kind {
         "feature" => (&cfg.feature, &cfg.develop),
         "release" => (&cfg.release, &cfg.develop),
         "hotfix" => (&cfg.hotfix, &cfg.master),
-        _ => return err("unknown Gitflow branch type"),
+        _ => return err(tr!("core-system-unknown-gitflow-branch-type")),
     };
     if !exists(dir, from) {
-        return err(format!("{from} branch is required to start {kind}"));
+        return err(tr!("core-system-gitflow-branch-required-to-start", branch = from, kind = kind));
     }
     run(&["checkout", "-q", "-b", &format!("{prefix}{name}"), from])
-}
-
-fn capital(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
 
 /// Finish: a feature merges into develop; a release or hotfix merges into main (tagged with the
@@ -246,7 +241,7 @@ fn gitflow_finish_prefix<'a>(config: &'a GitflowConfig, kind: &str) -> Result<&'
         "feature" => Ok(&config.feature),
         "release" => Ok(&config.release),
         "hotfix" => Ok(&config.hotfix),
-        _ => Err("Unknown Gitflow branch type.".into()),
+        _ => Err(tr!("core-system-unknown-gitflow-branch-type-2").into()),
     }
 }
 
@@ -263,14 +258,14 @@ fn gitflow_checkpoint_matches(checkpoint: &Path, branch: &str, source: &str, tag
 fn gitflow_tag_commit(dir: &Path, tag: &str) -> Result<Option<String>, String> {
     let reference = format!("refs/tags/{tag}");
     if !git::run(dir, &["check-ref-format", &reference]).ok {
-        return Err(format!("The tag {tag} is invalid."));
+        return Err(tr!("core-system-the-tag-is-invalid", tag = tag));
     }
     if !git::run(dir, &["show-ref", "--verify", "--quiet", &reference]).ok {
         return Ok(None);
     }
     let result = git::run(dir, &["rev-parse", "--verify", &format!("{reference}^{{commit}}")]);
     if !result.ok {
-        return Err(format!("Tag {tag} exists and does not point to a commit."));
+        return Err(tr!("core-system-tag-exists-and-does-not-point", tag = tag));
     }
     Ok(Some(result.stdout.trim().to_owned()))
 }
@@ -281,7 +276,7 @@ pub fn preview_gitflow_finish(dir: &Path, kind: &str, name: &str) -> Result<Gitf
     let tip = |branch: String| -> Result<GitflowTip, String> {
         let reference = format!("refs/heads/{branch}^{{commit}}");
         let oid = git::run(dir, &["rev-parse", "--verify", &reference]);
-        if !oid.ok { return Err(format!("The branch {branch} is required to finish this {kind}.")); }
+        if !oid.ok { return Err(tr!("core-system-gitflow-branch-required-to-finish-this", branch = branch, kind = kind)); }
         Ok(GitflowTip { branch, sha: oid.stdout.trim().to_owned() })
     };
     let source = tip(source_name)?;
@@ -292,14 +287,14 @@ pub fn preview_gitflow_finish(dir: &Path, kind: &str, name: &str) -> Result<Gitf
         if targets.iter().any(|target| worktree.has_branch(&target.branch))
             && Path::new(&worktree.path).canonicalize().ok().as_ref() != Some(&root)
         {
-            return Err(format!("The target branch {} is checked out in {}.", worktree.branch, worktree.path));
+            return Err(tr!("core-system-the-target-branch-is-checked-out", branch = worktree.branch, path = worktree.path));
         }
     }
     let tag = (kind != "feature").then(|| format!("{}{name}", config.versiontag));
     let existing_tag_commit = tag.as_ref().map(|tag| {
         let Some(commit) = gitflow_tag_commit(dir, tag)? else { return Ok(None); };
         if !gitflow_checkpoint_matches(&gitflow_checkpoint(dir), &source.branch, &source.sha, tag, &commit) {
-            return Err(format!("Tag {tag} already exists and does not match this unfinished operation."));
+            return Err(tr!("core-system-tag-already-exists-and-does-not", tag = tag));
         }
         Ok(Some(commit))
     }).transpose()?.flatten();
@@ -314,7 +309,7 @@ pub fn gitflow_finish(dir: &Path, kind: &str, name: &str, keep: bool, tag_messag
     };
     let branch = format!("{prefix}{name}");
     if !exists(dir, &branch) {
-        return err(format!("No {kind} to finish"));
+        return err(tr!("core-system-gitflow-nothing-to-finish", kind = kind));
     }
     let merge_into = |target: &str| -> GitOut {
         let o = run(&["checkout", "-q", target]);
@@ -326,7 +321,7 @@ pub fn gitflow_finish(dir: &Path, kind: &str, name: &str, keep: bool, tag_messag
     };
     if kind == "feature" {
         if !exists(dir, &cfg.develop) {
-            return err(format!("{} branch is required to finish feature", cfg.develop));
+            return err(tr!("core-system-branch-is-required-to-finish-feature", branch = cfg.develop));
         }
         let o = merge_into(&cfg.develop);
         if !o.ok {
@@ -335,7 +330,7 @@ pub fn gitflow_finish(dir: &Path, kind: &str, name: &str, keep: bool, tag_messag
     } else {
         for b in [&cfg.master, &cfg.develop] {
             if !exists(dir, b) {
-                return err(format!("{b} branch is required to finish {kind}"));
+                return err(tr!("core-system-gitflow-branch-required-to-finish", branch = b, kind = kind));
             }
         }
         let tag = format!("{}{name}", cfg.versiontag);
@@ -347,7 +342,7 @@ pub fn gitflow_finish(dir: &Path, kind: &str, name: &str, keep: bool, tag_messag
         if let Some(existing) = existing {
             let branch_sha = git::run(dir, &["rev-parse", &branch]).stdout.trim().to_owned();
             if !gitflow_checkpoint_matches(&checkpoint, &branch, &branch_sha, &tag, &existing) {
-                return err(format!("Tag {tag} already exists and does not match this unfinished operation."));
+                return err(tr!("core-system-tag-already-exists-and-does-not", tag = tag));
             }
         } else {
             let o = merge_into(&cfg.master);
@@ -429,7 +424,7 @@ pub enum CleanupExclusion {
 
 pub fn cleanup_review(dir: &Path, detect_patches: bool) -> Result<CleanupReview, String> {
     let (target, default) = default_branch(dir)
-        .ok_or("A default branch could not be determined. Branch cleanup needs a default branch to compare against.")?;
+        .ok_or(tr!("core-system-a-default-branch-could-not-be"))?;
     let merged = git::run(dir, &["for-each-ref", "--merged", &target, "--format=%(refname)", "refs/heads/"]);
     if !merged.ok { return Err(merged.message()); }
     let merged: std::collections::HashSet<_> = merged.stdout.lines().collect();
@@ -440,7 +435,7 @@ pub fn cleanup_review(dir: &Path, detect_patches: bool) -> Result<CleanupReview,
     } else { Default::default() };
     let mut review = CleanupReview::default();
     let mut fields = refs.stdout.split('\0');
-    let incomplete = "Git returned an incomplete branch record.";
+    let incomplete = tr!("core-system-git-returned-an-incomplete-branch-record");
     let mut first = true;
     while let Some(reference) = fields.next() {
         let reference = if first { reference } else { reference.strip_prefix('\n').ok_or(incomplete)? };
@@ -575,25 +570,25 @@ pub struct SubmoduleDetails {
 fn submodule_config_token(dir: &Path) -> Result<String, String> {
     use std::io::Read;
     let path = dir.join(".gitmodules");
-    let metadata = std::fs::symlink_metadata(&path).map_err(|error| format!("Could not inspect .gitmodules: {error}"))?;
+    let metadata = std::fs::symlink_metadata(&path).map_err(|error| tr!("core-system-could-not-inspect-gitmodules", error = error))?;
     if !metadata.is_file() {
-        return Err(".gitmodules must be a regular file.".into());
+        return Err(tr!("core-system-gitmodules-must-be-a-regular-file").into());
     }
     const LIMIT: u64 = 1024 * 1024;
     let mut bytes = Vec::new();
     std::fs::File::open(path).and_then(|file| file.take(LIMIT + 1).read_to_end(&mut bytes))
-        .map_err(|error| format!("Could not read .gitmodules: {error}"))?;
+        .map_err(|error| tr!("core-system-could-not-read-gitmodules", error = error))?;
     if bytes.len() as u64 > LIMIT {
-        return Err(".gitmodules exceeds the 1 MiB review limit.".into());
+        return Err(tr!("core-system-gitmodules-exceeds-the-1-mib-review").into());
     }
     Ok(crate::files::content_token(Some(&bytes)))
 }
 
 fn submodule_entry(dir: &Path, path: &str) -> Result<(String, String), String> {
     let mut matches = submodule_entries(dir).into_iter().filter(|(_, (file, _))| file == path);
-    let (name, (_, url)) = matches.next().ok_or("The path is no longer listed in .gitmodules.")?;
+    let (name, (_, url)) = matches.next().ok_or(tr!("core-system-the-path-is-no-longer-listed"))?;
     if matches.next().is_some() {
-        return Err("More than one submodule uses this path in .gitmodules.".into());
+        return Err(tr!("core-system-more-than-one-submodule-uses-this").into());
     }
     Ok((name, url))
 }
@@ -642,7 +637,7 @@ pub fn submodule_details(dir: &Path, path: &str) -> Result<SubmoduleDetails, Str
 
 pub fn validate_submodule_url(url: &str) -> Result<(), String> {
     if url.is_empty() || url.starts_with('-') || url.chars().any(char::is_control) {
-        Err("Enter a remote URL or path without control characters.".into())
+        Err(tr!("core-system-enter-a-remote-url-or-path").into())
     } else {
         Ok(())
     }
@@ -650,13 +645,13 @@ pub fn validate_submodule_url(url: &str) -> Result<(), String> {
 
 pub(crate) fn verify_submodule_url_review(dir: &Path, path: &str, token: &str, new_url: &str) -> Result<(), String> {
     validate_submodule_url(new_url)?;
-    let root = dir.canonicalize().map_err(|error| format!("Could not resolve repository folder: {error}"))?;
+    let root = dir.canonicalize().map_err(|error| tr!("core-system-could-not-resolve-repository-folder", error = error))?;
     let folder = crate::files::repo_file(&root, path)?;
     if folder.canonicalize().is_ok_and(|actual| actual != folder) {
-        return Err("Resolve the linked submodule folder before updating its URL.".into());
+        return Err(tr!("core-system-resolve-the-linked-submodule-folder-before").into());
     }
     if submodule_config_token(dir)? != token {
-        return Err(".gitmodules changed since this review. Open the submodule details again.".into());
+        return Err(tr!("core-system-gitmodules-changed-since-this-review-open").into());
     }
     submodule_entry(dir, path)?;
     Ok(())
@@ -681,11 +676,12 @@ pub struct LfsLock {
     pub ours: bool,
 }
 
-pub const LFS_REQUIRED: &str = "This revision uses Git LFS. Install Git LFS, run git lfs install, then retry checkout.";
+/// The message id for a checkout that needs Git LFS; show it with `gitcraft_l10n::text`.
+pub const LFS_REQUIRED: &str = msg!("core-system-this-revision-uses-git-lfs");
 
 pub fn git_lfs_available(dir: &Path) -> bool {
     crate::read_jobs::run_bounded(git::git_command(dir, &["lfs", "version"]), None,
-        std::time::Duration::from_secs(5), "Git LFS version check timed out.").ok
+        std::time::Duration::from_secs(5), tr!("core-system-git-lfs-version-check-timed-out")).ok
 }
 
 pub fn tree_uses_lfs(dir: &Path, revision: &str) -> Result<bool, String> {
@@ -694,7 +690,7 @@ pub fn tree_uses_lfs(dir: &Path, revision: &str) -> Result<bool, String> {
     if !resolved.ok { return Ok(false); } // An unborn branch or a target Git will diagnose itself.
     let tree = resolved.stdout.trim();
     let paths = crate::read_jobs::run_bytes(git::git_command(dir, &["ls-tree", "-r", "-z", "--name-only", tree]), 16 * 1024 * 1024, None);
-    if !paths.ok { return Err("Could not check the target tree for Git LFS attributes.".into()); }
+    if !paths.ok { return Err(tr!("core-system-could-not-check-the-target-tree").into()); }
     if paths.stdout.is_empty() { return Ok(false); }
     let temp = tempfile::tempdir().map_err(|error| error.to_string())?;
     let index = temp.path().join("index");
@@ -705,14 +701,14 @@ pub fn tree_uses_lfs(dir: &Path, revision: &str) -> Result<bool, String> {
     let mut command = git::git_command(dir, &["check-attr", "--cached", "--stdin", "-z", "filter"]);
     command.env("GIT_INDEX_FILE", &index);
     let attributes = crate::read_jobs::run_bytes(command, 32 * 1024 * 1024, Some(paths.stdout));
-    if !attributes.ok { return Err("Could not read the target tree's Git LFS attributes.".into()); }
+    if !attributes.ok { return Err(tr!("core-system-could-not-read-the-target-trees").into()); }
     let fields: Vec<_> = attributes.stdout.split(|byte| *byte == 0).collect();
     Ok(fields.chunks_exact(3).any(|row| row[2] == b"lfs"))
 }
 
 pub fn require_lfs_for_checkout(dir: &Path, revision: &str) -> Result<(), String> {
     if !git_lfs_available(dir) && tree_uses_lfs(dir, revision)? {
-        return Err(LFS_REQUIRED.into());
+        return Err(gitcraft_l10n::text(LFS_REQUIRED).into());
     }
     Ok(())
 }
@@ -753,10 +749,10 @@ pub(crate) const LFS_VERIFY_PRUNE_ARGS: &[&str] = &[
 
 pub fn preview_lfs_prune(dir: &Path) -> Result<LfsPrunePreview, String> {
     let env = crate::read_jobs::run_bounded(git::git_command(dir, &["lfs", "env"]), None,
-        std::time::Duration::from_secs(10), "Git LFS configuration check timed out.");
+        std::time::Duration::from_secs(10), tr!("core-system-git-lfs-configuration-check-timed-out"));
     if !env.ok { return Err(env.message()); }
     let media = env.stdout.lines().find_map(|line| line.strip_prefix("LocalMediaDir="))
-        .ok_or("Git LFS did not report its cache location.")?;
+        .ok_or(tr!("core-system-git-lfs-did-not-report-its"))?;
     let common = git::run(dir, &["rev-parse", "--path-format=absolute", "--git-common-dir"]);
     if !common.ok { return Err(common.message()); }
     let common_path = Path::new(common.stdout.trim());
@@ -768,7 +764,7 @@ pub fn preview_lfs_prune(dir: &Path) -> Result<LfsPrunePreview, String> {
         Err(error) => return Err(error.to_string()),
     };
     if !default_storage {
-        return Err("Cache cleanup is unavailable for a custom or shared Git LFS storage directory.".into());
+        return Err(tr!("core-system-cache-cleanup-is-unavailable-for-a").into());
     }
     let remote = git::run(dir, &["config", "--get", "lfs.pruneremotetocheck"]);
     let remote = if remote.ok && !remote.stdout.trim().is_empty() { remote.stdout.trim().to_owned() } else { "origin".into() };
@@ -788,12 +784,12 @@ pub fn preview_lfs_prune(dir: &Path) -> Result<LfsPrunePreview, String> {
     for line in result.stdout.split(['\r', '\n']).chain(result.stderr.split(['\r', '\n'])) {
         let Some(details) = line.trim().strip_prefix("* ") else { continue };
         let Some(oid) = details.split_whitespace().next().filter(|oid| oid.len() == 64 && oid.bytes().all(|byte| byte.is_ascii_hexdigit())) else {
-            return Err("Git LFS returned an unrecognized cache candidate. Update Git LFS and try again.".into());
+            return Err(tr!("core-system-git-lfs-returned-an-unrecognized-cache").into());
         };
         let object = expected.join(&oid[..2]).join(&oid[2..4]).join(oid);
         let resolved = object.canonicalize().map_err(|error| error.to_string())?;
         if resolved != object || !resolved.is_file() {
-            return Err("A Git LFS cache object points outside its expected location.".into());
+            return Err(tr!("core-system-a-git-lfs-cache-object-points").into());
         }
         bytes = bytes.saturating_add(resolved.metadata().map_err(|error| error.to_string())?.len());
         objects.push(oid.to_owned());
@@ -801,7 +797,7 @@ pub fn preview_lfs_prune(dir: &Path) -> Result<LfsPrunePreview, String> {
     objects.sort_unstable();
     if objects.windows(2).any(|pair| pair[0] == pair[1]) || (objects.is_empty() &&
         (result.stdout.contains("would be pruned") || result.stderr.contains("would be pruned"))) {
-        return Err("Git LFS returned incomplete cache details. Update Git LFS and try again.".into());
+        return Err(tr!("core-system-git-lfs-returned-incomplete-cache-details").into());
     }
     Ok(LfsPrunePreview { objects, bytes, remote, supports_verification })
 }
@@ -810,14 +806,14 @@ pub fn lfs_lockable(dir: &Path, path: &str) -> Result<bool, String> {
     let result = git::run_limited(dir, &["check-attr", "-z", "filter", "lockable", "--", path], 64 * 1024);
     if !result.ok { return Err(result.message()); }
     let fields: Vec<_> = result.stdout.split_terminator('\0').collect();
-    if fields.len() != 6 { return Err("Git returned incomplete lockable attributes.".into()); }
+    if fields.len() != 6 { return Err(tr!("core-system-git-returned-incomplete-lockable-attributes").into()); }
     Ok(fields[2] == "lfs" && fields[5] == "set")
 }
 
 pub fn lfs_locks(dir: &Path) -> Result<Vec<LfsLock>, String> {
     let mut command = git::git_command(dir, &["lfs", "locks", "--verify", "--json"]);
     command.env("GIT_TERMINAL_PROMPT", "0").env("GCM_INTERACTIVE", "never");
-    let locks = crate::read_jobs::run_bounded(command, None, std::time::Duration::from_secs(20), "The Git LFS lock server did not respond.");
+    let locks = crate::read_jobs::run_bounded(command, None, std::time::Duration::from_secs(20), tr!("core-system-the-git-lfs-lock-server-did"));
     if !locks.ok || !locks.stderr.trim().is_empty() { return Err(locks.message()); }
     parse_lfs_locks(&locks.stdout)
 }
@@ -827,11 +823,11 @@ pub(crate) fn parse_lfs_locks(json: &str) -> Result<Vec<LfsLock>, String> {
     let mut locks = Vec::new();
     for (key, ours) in [("ours", true), ("theirs", false)] {
         let rows = value.get(key).filter(|v| v.is_array() || v.is_null())
-            .ok_or("The Git LFS server did not return verified lock ownership.")?;
+            .ok_or(tr!("core-system-the-git-lfs-server-did-not"))?;
         for row in rows.as_array().into_iter().flatten() {
             locks.push(LfsLock {
-                id: row["id"].as_str().ok_or("Missing Git LFS lock ID.")?.to_owned(),
-                path: row["path"].as_str().ok_or("Missing Git LFS lock path.")?.to_owned(),
+                id: row["id"].as_str().ok_or(tr!("core-system-missing-git-lfs-lock-id"))?.to_owned(),
+                path: row["path"].as_str().ok_or(tr!("core-system-missing-git-lfs-lock-path"))?.to_owned(),
                 owner: row["owner"]["name"].as_str().unwrap_or_default().to_owned(),
                 ours,
             });
@@ -843,14 +839,14 @@ pub(crate) fn parse_lfs_locks(json: &str) -> Result<Vec<LfsLock>, String> {
 /// Add a pattern to .gitignore unless it's already there.
 pub fn ignore(dir: &Path, pattern: &str) -> Result<bool, String> {
     use std::io::Write;
-    if pattern.contains(['\r','\n','\0']) {return Err("An ignore rule must be a single text line.".into());}
+    if pattern.contains(['\r','\n','\0']) {return Err(tr!("core-system-an-ignore-rule-must-be-a").into());}
     let p=dir.join(".gitignore");
     let cur=match std::fs::read(&p) {
         Ok(bytes)=>bytes,
         Err(error) if error.kind()==std::io::ErrorKind::NotFound=>Vec::new(),
-        Err(error)=>return Err(format!("Could not read .gitignore; its contents were kept: {error}")),
+        Err(error)=>return Err(tr!("core-system-could-not-read-gitignore-its-contents", error = error)),
     };
-    if cur.contains(&0) {return Err("This .gitignore contains binary or unsupported encoded data. Its contents were kept.".into());}
+    if cur.contains(&0) {return Err(tr!("core-system-this-gitignore-contains-binary-or-unsupported").into());}
     if cur.split(|byte|*byte==b'\n').enumerate().any(|(index,line)| {
         let line=line.strip_suffix(b"\r").unwrap_or(line);
         let line=if index==0 {line.strip_prefix(&[0xef,0xbb,0xbf]).unwrap_or(line)} else {line};
@@ -914,7 +910,7 @@ pub struct InitOptions {
 /// Write the starting files and make the first commit if there are any.
 pub fn init_files(dir: &Path, name: &str, opts: &InitOptions, run: &dyn Fn(&[&str]) -> GitOut) -> GitOut {
     if git::run(dir, &["rev-parse", "--verify", "HEAD"]).ok || std::fs::read_dir(dir).map(|items| items.filter_map(Result::ok).any(|e| e.file_name() != ".git")).unwrap_or(true) {
-        return err("Choose an empty folder for a new repository. Existing files were not changed.");
+        return err(tr!("core-system-choose-an-empty-folder-for-a"));
     }
     let mut generated = Vec::new();
     let write_new = |name: &str, contents: String| -> Result<(), std::io::Error> {
@@ -970,7 +966,7 @@ pub struct InitOutcome { pub path: String, pub warning: Option<String> }
 pub fn initialize_lfs(dir: &Path, requested: bool, run: &dyn Fn(&[&str]) -> GitOut) -> InitOutcome {
     let warning = if requested {
         let result = run(&["lfs", "install", "--local"]);
-        (!result.ok).then(|| format!("Repository created, but Git LFS setup did not finish: {}. Check Git LFS installation and the existing pre-push hook, then retry Initialize LFS in repository preferences.", result.message()))
+        (!result.ok).then(|| tr!("core-system-repository-created-but-git-lfs-setup", message = result.message()))
     } else { None };
     InitOutcome { path: dir.to_string_lossy().into_owned(), warning }
 }

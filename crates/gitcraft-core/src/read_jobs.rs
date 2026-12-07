@@ -51,12 +51,12 @@ pub async fn wait_http<T>(operation: impl Future<Output = Result<T, String>>, co
     };
     tokio::select! {
         biased;
-        () = cancelled => Err("Request cancelled".into()),
-        result = tokio::time::timeout(expiry, operation) => result.map_err(|_| "The request timed out.".to_string())?,
+        () = cancelled => Err(tr!("core-system-request-cancelled").into()),
+        result = tokio::time::timeout(expiry, operation) => result.map_err(|_| tr!("core-system-the-request-timed-out").to_string())?,
     }
 }
 pub fn check() -> Result<(), String> {
-    if CONTEXT.with(|c| c.borrow().as_ref().is_some_and(stopped)) { Err("Read cancelled or timed out".into()) } else { Ok(()) }
+    if CONTEXT.with(|c| c.borrow().as_ref().is_some_and(stopped)) { Err(tr!("core-system-read-cancelled-or-timed-out").into()) } else { Ok(()) }
 }
 pub fn lock<T>(mutex: &Mutex<T>) -> Result<std::sync::MutexGuard<'_, T>, String> {
     loop {
@@ -88,7 +88,7 @@ pub fn run(command: Command, limit: usize, input: Option<Vec<u8>>) -> GitOut {
     GitOut { ok: output.ok, stdout: String::from_utf8_lossy(&output.stdout).into_owned(), stderr: String::from_utf8_lossy(&output.stderr).into_owned() }
 }
 pub fn run_mutation(command: Command, input: Option<Vec<u8>>) -> GitOut {
-    run_bounded(command, input, Duration::from_secs(300), "Git command timed out. Review the repository state before retrying.")
+    run_bounded(command, input, Duration::from_secs(300), tr!("core-system-git-command-timed-out-review-the"))
 }
 
 pub fn run_bounded(command: Command, input: Option<Vec<u8>>, timeout: Duration, timeout_message: &'static str) -> GitOut {
@@ -100,7 +100,7 @@ pub fn run_bounded(command: Command, input: Option<Vec<u8>>, timeout: Duration, 
 /// Use when Git produces a binary stream whose only useful effect is a local cache write.
 pub(crate) fn run_discarding_stdout(command: Command, input: Vec<u8>, timeout: Duration) -> GitOut {
     let context = Context { cancelled: tokio::sync::watch::channel(false).0, deadline: Instant::now() + timeout };
-    let output = execute(command, 0, Some(input), &context, "Git command timed out. Review the repository state before retrying.", true);
+    let output = execute(command, 0, Some(input), &context, tr!("core-system-git-command-timed-out-review-the"), true);
     GitOut { ok: output.ok, stdout: String::new(), stderr: String::from_utf8_lossy(&output.stderr).into_owned() }
 }
 
@@ -112,7 +112,7 @@ fn run_with_budget(command: Command, limit: usize, input: Option<Vec<u8>>, budge
     let context = CONTEXT.with(|c| c.borrow().clone()).unwrap_or_else(|| Context { cancelled: tokio::sync::watch::channel(false).0, deadline: Instant::now() + Duration::from_secs(120) });
     let mut count = budget.active.lock().unwrap_or_else(|error| error.into_inner());
     while *count >= 8 && !stopped(&context) { count = budget.changed.wait_timeout(count, Duration::from_millis(20)).unwrap_or_else(|error| error.into_inner()).0; }
-    if stopped(&context) { return ReadOutput::failed("Git read cancelled or timed out"); }
+    if stopped(&context) { return ReadOutput::failed(tr!("core-system-git-read-cancelled-or-timed-out")); }
     *count += 1; drop(count);
     struct Permit<'a>(&'a ReadBudget);
     impl Drop for Permit<'_> {
@@ -122,7 +122,7 @@ fn run_with_budget(command: Command, limit: usize, input: Option<Vec<u8>>, budge
         }
     }
     let _permit = Permit(budget);
-    execute(command, limit, input, &context, "Git read cancelled or timed out", false)
+    execute(command, limit, input, &context, tr!("core-system-git-read-cancelled-or-timed-out"), false)
 }
 
 fn execute(mut command: Command, limit: usize, input: Option<Vec<u8>>, context: &Context, timeout: &'static str, discard_stdout: bool) -> ReadOutput {
@@ -132,7 +132,7 @@ fn execute(mut command: Command, limit: usize, input: Option<Vec<u8>>, context: 
     let (mut child, tree) = match crate::process_tree::ProcessTree::spawn(&mut command) {
         Ok(process) => process,
         Err(crate::process_tree::StartError::Tree(error)) => return ReadOutput::failed(&error),
-        Err(error) => return ReadOutput::failed(&format!("Could not start git: {error}")),
+        Err(error) => return ReadOutput::failed(&tr!("core-system-could-not-start-git", error = error)),
     };
     let overflow = Arc::new(AtomicBool::new(false));
     fn reader(mut pipe: impl Read + Send + 'static, limit: usize, overflow: Arc<AtomicBool>) -> std::thread::JoinHandle<Vec<u8>> {
@@ -144,7 +144,7 @@ fn execute(mut command: Command, limit: usize, input: Option<Vec<u8>>, context: 
     let mut failure = None;
     let status = loop {
         if stopped(context) || overflow.load(Ordering::Acquire) {
-            failure = Some(if overflow.load(Ordering::Acquire) { "Git output exceeded the read budget" } else { timeout });
+            failure = Some(if overflow.load(Ordering::Acquire) { tr!("core-system-git-output-exceeded-the-read-budget") } else { timeout });
             tree.kill(); let _ = child.kill(); break child.wait().ok();
         }
         match child.try_wait() { Ok(Some(status)) => break Some(status), Ok(None) => std::thread::sleep(Duration::from_millis(10)), Err(_) => { tree.kill(); let _ = child.wait(); break None; } }
@@ -154,7 +154,7 @@ fn execute(mut command: Command, limit: usize, input: Option<Vec<u8>>, context: 
     let out = stdout.map(|pipe| pipe.join().unwrap_or_default()).unwrap_or_default();
     let err = stderr.join().unwrap_or_default();
     if let Some(writer) = writer { let _ = writer.join(); }
-    if overflow.load(Ordering::Acquire) { failure = Some("Git output exceeded the read budget"); }
+    if overflow.load(Ordering::Acquire) { failure = Some(tr!("core-system-git-output-exceeded-the-read-budget")); }
     if let Some(error) = failure { return ReadOutput::failed(error); }
     ReadOutput { ok: status.is_some_and(|s| s.success()), stdout: out, stderr: err }
 }

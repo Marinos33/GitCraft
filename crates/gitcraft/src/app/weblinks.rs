@@ -132,7 +132,7 @@ impl App {
         let r = gitcraft_core::manage::remotes(std::path::Path::new(&path)).into_iter().find(|r| r.name == remote);
         let link = r.and_then(|r| web_link(if r.fetch_url.is_empty() { &r.push_url } else { &r.fetch_url }, target));
         if link.is_none() {
-            self.toast(false, format!("{remote} isn't on a website GitCraft can link to."));
+            self.toast(false, tr!("app-isnt-on-a-website-gitcraft-can", remote = remote));
         }
         link
     }
@@ -159,7 +159,7 @@ impl App {
             0 => Vec::new(),
             1 => {
                 let r = remotes[0].clone();
-                vec![item(format!("{label} on remote: {r}"), move |app| app.copy_web_link(tab, &r, &target))]
+                vec![item(tr!("app-on-remote", link = label, remote = r), move |app| app.copy_web_link(tab, &r, &target))]
             }
             _ => vec![sub(
                 label,
@@ -167,7 +167,7 @@ impl App {
                     .into_iter()
                     .map(|r| {
                         let t = target.clone();
-                        item(format!("On remote: {r}"), move |app| app.copy_web_link(tab, &r, &t))
+                        item(tr!("app-on-remote-2", remote = r), move |app| app.copy_web_link(tab, &r, &t))
                     })
                     .collect(),
             )],

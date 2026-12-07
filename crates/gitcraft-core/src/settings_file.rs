@@ -8,7 +8,7 @@ fn parse(bytes: &[u8]) -> Option<Value> {
 }
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let parent = path.parent().ok_or_else(|| io::Error::other("Settings path has no parent"))?;
+    let parent = path.parent().ok_or_else(|| io::Error::other(tr!("core-system-settings-path-has-no-parent")))?;
     fs::create_dir_all(parent)?;
     let mut pending = tempfile::NamedTempFile::new_in(parent)?;
     pending.write_all(bytes)?;
@@ -22,33 +22,36 @@ pub fn load(path: &Path) -> Result<Value, String> {
     let warning = match fs::read(path) {
         Ok(bytes) => {
             if let Some(value) = parse(&bytes) { return Ok(value); }
-            let parent = path.parent().ok_or("Settings path has no parent")?;
+            let parent = path.parent().ok_or(tr!("core-system-settings-path-has-no-parent"))?;
             let mut quarantined = tempfile::Builder::new().prefix("settings.corrupt-").suffix(".json").tempfile_in(parent).map_err(|error| error.to_string())?;
             quarantined.write_all(&bytes).and_then(|_| quarantined.as_file().sync_all()).map_err(|error| error.to_string())?;
             let (_, saved) = quarantined.keep().map_err(|error| error.to_string())?;
             fs::remove_file(path).map_err(|error| error.to_string())?;
-            Some(format!("Invalid preferences were preserved in {}.", saved.display()))
+            Some(tr!("core-system-invalid-preferences-were-preserved-in", saved = saved.display()))
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => return Err(format!("Could not read {}: {error}. The existing preferences were kept.", path.display())),
+        Err(error) => return Err(tr!("core-system-could-not-read-the-existing-preferences", path = path.display(), error = error)),
     };
     let backup = path.with_extension("json.bak");
     if let Some(mut recovered) = fs::read(backup).ok().and_then(|data| parse(&data)) {
-        recovered["recoveryWarning"] = format!("{}Restored preferences from the last readable backup.", warning.map(|value| format!("{value} ")).unwrap_or_default()).into();
+        recovered["recoveryWarning"] = match &warning {
+            Some(warning) => format!("{warning} {}", tr!("core-system-restored-preferences-from-the-last-readable")),
+            None => tr!("core-system-restored-preferences-from-the-last-readable").to_owned(),
+        }.into();
         // Restore the primary immediately so the next launch sees clean preferences.
         let mut clean = recovered.clone(); clean.as_object_mut().expect("validated JSON object").remove("recoveryWarning");
         write_atomic(path, &serde_json::to_vec_pretty(&clean).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
         return Ok(recovered);
     }
-    Ok(warning.map(|warning| serde_json::json!({"recoveryWarning": format!("{warning} No readable backup was available.")})).unwrap_or(Value::Null))
+    Ok(warning.map(|warning| serde_json::json!({"recoveryWarning": tr!("core-system-no-readable-backup-was-available", warning = warning)})).unwrap_or(Value::Null))
 }
 
 pub fn save(path: &Path, settings: &Value) -> Result<(), String> {
     let _guard = ACCESS.lock().unwrap_or_else(|error| error.into_inner());
-    if !settings.is_object() { return Err("Preferences must be a JSON object.".into()); }
+    if !settings.is_object() { return Err(tr!("core-system-preferences-must-be-a-json-object").into()); }
     match fs::read(path) {
         Ok(bytes) if parse(&bytes).is_some() => write_atomic(&path.with_extension("json.bak"), &bytes).map_err(|error| error.to_string())?,
-        Ok(_) => return Err("Preferences on disk are invalid. Restart to recover them before saving.".into()),
+        Ok(_) => return Err(tr!("core-system-preferences-on-disk-are-invalid-restart").into()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {},
         Err(error) => return Err(error.to_string()),
     }
@@ -130,11 +133,11 @@ pub fn save_changes(path: &Path, changes: &Changes) -> Result<Value, String> {
 /// Gives [`LOCK_BUSY`] when the wait ran out.
 pub fn save_changes_within(path: &Path, changes: &Changes, wait: Option<std::time::Duration>) -> Result<Value, String> {
     let _guard = ACCESS.lock().unwrap_or_else(|error| error.into_inner());
-    let parent = path.parent().ok_or("Settings path has no parent")?;
+    let parent = path.parent().ok_or(tr!("core-system-settings-path-has-no-parent"))?;
     fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     let lock = fs::OpenOptions::new().create(true).truncate(false).write(true).open(path.with_extension("json.lock")).map_err(|error| error.to_string())?;
     match wait {
-        None => lock.lock().map_err(|error| format!("Could not lock the preferences: {error}"))?,
+        None => lock.lock().map_err(|error| tr!("core-system-could-not-lock-the-preferences", error = error))?,
         Some(wait) => {
             let until = std::time::Instant::now() + wait;
             loop {
@@ -142,7 +145,7 @@ pub fn save_changes_within(path: &Path, changes: &Changes, wait: Option<std::tim
                     Ok(()) => break,
                     Err(fs::TryLockError::WouldBlock) if std::time::Instant::now() < until => std::thread::sleep(std::time::Duration::from_millis(5)),
                     Err(fs::TryLockError::WouldBlock) => return Err(LOCK_BUSY.into()),
-                    Err(fs::TryLockError::Error(error)) => return Err(format!("Could not lock the preferences: {error}")),
+                    Err(fs::TryLockError::Error(error)) => return Err(tr!("core-system-could-not-lock-the-preferences", error = error)),
                 }
             }
         }
@@ -153,7 +156,7 @@ pub fn save_changes_within(path: &Path, changes: &Changes, wait: Option<std::tim
                 write_atomic(&path.with_extension("json.bak"), &bytes).map_err(|error| error.to_string())?;
                 doc
             }
-            None => return Err("Preferences on disk are invalid. Restart to recover them before saving.".into()),
+            None => return Err(tr!("core-system-preferences-on-disk-are-invalid-restart").into()),
         },
         Err(error) if error.kind() == io::ErrorKind::NotFound => Value::Object(serde_json::Map::new()),
         Err(error) => return Err(error.to_string()),

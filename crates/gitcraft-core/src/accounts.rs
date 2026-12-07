@@ -172,16 +172,16 @@ fn ssh_askpass(command: &mut Command, passphrase: &str) -> Result<(), String> {
 pub fn generate_ssh_key(email: &str, name: &str, passphrase: &str, add_to_agent: bool) -> Result<GeneratedSshKey, String> {
     let name = if name.trim().is_empty() { "id_ed25519" } else { name.trim() };
     if !name.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-')) {
-        return Err("Use letters, numbers, hyphens or underscores in the SSH key name.".into());
+        return Err(tr!("core-hosting-use-letters-numbers-hyphens-or-underscores").into());
     }
     if passphrase.contains(['\r', '\n', '\0']) {
-        return Err("An SSH passphrase cannot contain line breaks or NUL characters.".into());
+        return Err(tr!("core-hosting-an-ssh-passphrase-cannot-contain-line").into());
     }
     let dir = home().join(".ssh");
     std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
     let file = dir.join(name);
     let public_path = file.with_extension("pub");
-    if file.exists() || public_path.exists() { return Err(format!("{} already exists", file.display())); }
+    if file.exists() || public_path.exists() { return Err(tr!("core-hosting-already-exists", file = file.display())); }
     let temporary = tempfile::tempdir_in(&dir).map_err(|error| error.to_string())?;
     let staged = temporary.path().join("key");
     let staged_public = staged.with_extension("pub");
@@ -190,7 +190,7 @@ pub fn generate_ssh_key(email: &str, name: &str, passphrase: &str, add_to_agent:
     if passphrase.is_empty() { command.args(["-N", ""]); }
     else { ssh_askpass(&mut command, passphrase)?; }
     let output = crate::read_jobs::run(command, 64 * 1024, None);
-    if !output.ok { return Err(format!("Could not generate the SSH key. {}", output.message())); }
+    if !output.ok { return Err(tr!("core-hosting-could-not-generate-the-ssh-key", message = output.message())); }
     let public_key = std::fs::read_to_string(&staged_public).map_err(|error| error.to_string())?.trim().to_string();
     tempfile::TempPath::try_from_path(staged).and_then(|path| path.persist_noclobber(&file).map_err(std::io::Error::from)).map_err(|error| error.to_string())?;
     if let Err(error) = tempfile::TempPath::try_from_path(staged_public).and_then(|path| path.persist_noclobber(&public_path).map_err(std::io::Error::from)) {
@@ -208,7 +208,7 @@ pub fn generate_ssh_key(email: &str, name: &str, passphrase: &str, add_to_agent:
             let output = crate::read_jobs::run(command, 64 * 1024, None);
             if output.ok { Ok(()) } else { Err(output.message()) }
         });
-        agent_error = result.err().map(|error| format!("The SSH key was created. Start your SSH agent to add it. {error}"));
+        agent_error = result.err().map(|error| tr!("core-hosting-the-ssh-key-was-created-start", error = error));
     }
     Ok(GeneratedSshKey {
         public_key, private_path: file.to_string_lossy().into_owned(),
@@ -221,7 +221,7 @@ pub fn read_public_key(path: &str) -> Result<String, String> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let fields: Vec<_> = text.split_whitespace().collect();
     if fields.len() < 2 || !(fields[0].starts_with("ssh-") || fields[0].starts_with("ecdsa-") || fields[0].starts_with("sk-")) {
-        return Err("Choose an SSH public key file (.pub).".into());
+        return Err(tr!("core-hosting-choose-an-ssh-public-key-file").into());
     }
     Ok(text.trim().into())
 }

@@ -13,7 +13,7 @@ use egui::{Align2, CornerRadius, FontId, Rect, Sense, Stroke, Ui, Vec2, pos2, ve
 use gitcraft_core::actions::Action;
 use gitcraft_core::git::RefKind;
 
-const PULL_LABELS: [(&str, &str); 4] = [("fetch", "Fetch All"), ("ff", "Pull (fast-forward if possible)"), ("ffonly", "Pull (fast-forward only)"), ("rebase", "Pull (rebase)")];
+const PULL_LABELS: [(&str, &str); 4] = [("fetch", msg!("app-fetch-all")), ("ff", msg!("app-pull-fast-forward-if-possible")), ("ffonly", msg!("app-pull-fast-forward-only")), ("rebase", msg!("app-pull-rebase"))];
 
 #[cfg(test)]
 #[test]
@@ -126,7 +126,6 @@ fn tb(ui: &mut Ui, rect: Rect, icon: Icon, label: &str, labels: bool, tip: &str,
 impl App {
     pub(crate) fn toolbar(&self, ui: &mut Ui, tab: u64, r: Option<&RepoTab>, later: &mut Vec<Later>) {
         let c = p();
-        let locale = self.locale();
         let rect = ui.max_rect();
         ui.painter().rect_filled(rect, CornerRadius::ZERO, c.toolbar);
         ui.painter().line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(1.0, c.black(0.3)));
@@ -154,25 +153,25 @@ impl App {
         if resp.hovered() {
             ui.painter().rect_filled(repo_rect, CornerRadius::ZERO, c.white(0.05));
         }
-        ui.painter().text(pos2(repo_rect.left() + 17.0, rect.center().y - 9.0), Align2::LEFT_CENTER, "repository", FontId::proportional(11.0), c.white(0.6));
+        ui.painter().text(pos2(repo_rect.left() + 17.0, rect.center().y - 9.0), Align2::LEFT_CENTER, tr!("app-toolbar-repository"), FontId::proportional(11.0), c.white(0.6));
         let name = v.map_or_else(|| "—".to_owned(), |v| v.name.clone());
         let g = super::widgets::fit(ui, &name, super::fonts::bold(15.0), c.white(0.9), repo_rect.width() - 25.0);
         ui.painter().galley(pos2(repo_rect.left() + 17.0, rect.center().y + 1.0), g, c.white(0.9));
         egui::Popup::menu(&resp).show(|ui| {
-            let mut entries = vec![Entry::Heading("Open Repositories".into())];
+            let mut entries = vec![Entry::Heading(tr!("app-open-repositories").into())];
             for t in self.tabs.iter().filter(|t| t.path().is_some()) {
                 let id = t.id;
                 entries.push(item(t.title.clone(), move |app| app.activate(id)));
             }
             entries.push(Entry::Separator);
-            entries.push(Entry::Heading("Recent".into()));
+            entries.push(Entry::Heading(tr!("app-recent").into()));
             for rp in self.settings.recents().into_iter().take(8) {
                 entries.push(item(rp.clone(), move |app| app.open_repo(&rp)));
             }
             entries.push(Entry::Separator);
-            entries.push(item("Open Repo...", |app| app.open_repo_dialog()));
-            entries.push(item("Clone Repo...", |app| app.clone_dialog("")));
-            entries.push(item("Init Repo...", |app| app.init_dialog()));
+            entries.push(item(tr!("app-open-repo"), |app| app.open_repo_dialog()));
+            entries.push(item(tr!("app-clone-repo"), |app| app.clone_dialog("")));
+            entries.push(item(tr!("app-init-repo"), |app| app.init_dialog()));
             ctxmenu::show(ui, entries, later);
         });
         let chev = Rect::from_min_size(pos2(repo_rect.right() + 2.0, rect.center().y - 8.0), Vec2::splat(16.0));
@@ -182,8 +181,8 @@ impl App {
         if resp.hovered() {
             ui.painter().rect_filled(branch_rect, CornerRadius::ZERO, c.white(0.05));
         }
-        ui.painter().text(pos2(branch_rect.left() + 8.0, rect.center().y - 9.0), Align2::LEFT_CENTER, "branch", FontId::proportional(11.0), c.white(0.6));
-        let bname = v.map_or_else(|| "—".to_owned(), |v| v.data.head_branch.clone().unwrap_or_else(|| format!("{} (detached)", v.data.head_sha.chars().take(6).collect::<String>())));
+        ui.painter().text(pos2(branch_rect.left() + 8.0, rect.center().y - 9.0), Align2::LEFT_CENTER, tr!("app-toolbar-branch"), FontId::proportional(11.0), c.white(0.6));
+        let bname = v.map_or_else(|| "—".to_owned(), |v| v.data.head_branch.clone().unwrap_or_else(|| tr!("app-toolbar-detached", sha = v.data.head_sha.chars().take(6).collect::<String>())));
         let g = super::widgets::fit(ui, &bname, FontId::proportional(15.0), c.white(0.9), branch_rect.width() - 34.0);
         let gw = g.size().x;
         ui.painter().galley(pos2(branch_rect.left() + 8.0, rect.center().y + 1.0), g, c.white(0.9));
@@ -208,13 +207,13 @@ impl App {
             let opening = resp.clicked();
             egui::Popup::menu(&resp).show(|ui| {
                 let mut filter = if opening { String::new() } else { ui.data_mut(|data| data.get_temp::<String>(filter_id)).unwrap_or_default() };
-                let field = ui.add(egui::TextEdit::singleline(&mut filter).hint_text("Filter branches").desired_width(230.0));
+                let field = ui.add(egui::TextEdit::singleline(&mut filter).hint_text(tr!("app-filter-branches")).desired_width(230.0));
                 if opening {
                     field.request_focus();
                 }
                 let query = filter.trim().to_lowercase();
                 ui.data_mut(|data| data.insert_temp(filter_id, filter));
-                let mut entries = vec![Entry::Heading("Checkout a local branch".into())];
+                let mut entries = vec![Entry::Heading(tr!("app-checkout-a-local-branch").into())];
                 let mut matches = v.data.refs.iter().filter(|r| r.kind == RefKind::Local && (query.is_empty() || r.name.to_lowercase().contains(&query))).peekable();
                 if (field.has_focus() || field.lost_focus()) && ui.input(|input| input.key_pressed(egui::Key::Enter))
                     && let Some(branch) = matches.peek()
@@ -232,7 +231,7 @@ impl App {
                     let label = if is_head {
                         format!("✓ {name}")
                     } else if super::repo::other_worktree(v, &name).is_some() {
-                        format!("{name} (open worktree)")
+                        tr!("app-open-worktree", name = name)
                     } else {
                         name.clone()
                     };
@@ -243,10 +242,10 @@ impl App {
                     }));
                 }
                 if entries.len() == 1 {
-                    entries.push(Entry::Heading("No matching branches".into()));
+                    entries.push(Entry::Heading(tr!("app-no-matching-branches").into()));
                 }
                 entries.push(Entry::Separator);
-                entries.push(item(format!("Create branch...    {}+B", super::menu::MOD), move |app| app.prompt_branch(tab, None, true)));
+                entries.push(item(tr!("app-create-branch-b", menu = super::menu::MOD), move |app| app.prompt_branch(tab, None, true)));
                 ctxmenu::show(ui, entries, later);
             });
         }
@@ -266,19 +265,19 @@ impl App {
         ui.set_clip_rect(full_clip.intersect(Rect::from_min_max(full_clip.min, pos2(limit, full_clip.max.y))));
         let undo = v.and_then(|v| v.undo.undo.clone());
         let redo = v.and_then(|v| v.undo.redo.clone());
-        if tb(ui, slot(x, 52.0), Icon::Undo2, locale.text("Undo"), labels, &undo.as_ref().map_or("Nothing to undo".into(), |u| format!("Undo {u}")), undo.is_some(), 0, false).clicked() {
+        if tb(ui, slot(x, 52.0), Icon::Undo2, tr!("app-undo"), labels, &undo.as_ref().map_or(tr!("app-nothing-to-undo").into(), |u| tr!("app-undo-2", action = u)), undo.is_some(), 0, false).clicked() {
             later.push(Box::new(move |app| app.act(tab, Action::Undo)));
         }
         x += 52.0;
-        if tb(ui, slot(x, 52.0), Icon::Redo2, locale.text("Redo"), labels, &redo.as_ref().map_or("Nothing to redo".into(), |u| format!("Redo {u}")), redo.is_some(), 0, false).clicked() {
+        if tb(ui, slot(x, 52.0), Icon::Redo2, tr!("app-redo"), labels, &redo.as_ref().map_or(tr!("app-nothing-to-redo").into(), |u| tr!("app-redo-2", action = u)), redo.is_some(), 0, false).clicked() {
             later.push(Box::new(move |app| app.act(tab, Action::Redo)));
         }
         x += 52.0;
-        let pull_tip = locale.text(if detached && pull_mode != "fetch" { "Pull is not available when in a detached HEAD state" } else { PULL_LABELS.iter().find(|(m, _)| *m == pull_mode).map_or("Pull", |(_, l)| l) });
+        let pull_tip = if detached && pull_mode != "fetch" { tr!("app-pull-is-not-available-when-in") } else { PULL_LABELS.iter().find(|(m, _)| *m == pull_mode).map_or(tr!("app-pull"), |(_, l)| gitcraft_l10n::text(l)) };
         let pull_tip = r.filter(|r| r.view.as_ref().is_some_and(|v| !v.data.remotes.is_empty()))
             .map_or_else(|| pull_tip.to_owned(), |r| format!("{pull_tip}\n{}", r.fetch_history.describe(None)));
         let pulling = matches!(spin, Some("pull" | "fetch"));
-        let pull_label = locale.text(if spin == Some("fetch") { "Fetch" } else { "Pull" });
+        let pull_label = if spin == Some("fetch") { tr!("app-fetch") } else { tr!("app-pull") };
         if tb(ui, slot(x, 52.0), Icon::ArrowDownToLine, pull_label, labels, &pull_tip, !busy && v.is_some() && (!detached || pull_mode == "fetch"), head.map_or(0, |h| h.behind), pulling).clicked() {
             let mode = pull_mode.clone();
             later.push(Box::new(move |app| app.act(tab, if mode == "fetch" { Action::Fetch } else { Action::Pull { mode, autostash: None } })));
@@ -290,19 +289,19 @@ impl App {
             ui.painter().rect_filled(chev, CornerRadius::ZERO, c.white(0.05));
         }
         icons::paint(ui, Rect::from_min_size(pos2(chev.left() + 0.5, rect.top() + 13.0), Vec2::splat(13.0)), Icon::ChevronDown, 13.0, c.white(0.9).gamma_multiply(if busy { 0.35 } else { 1.0 }));
-        let cresp = cresp.tip(locale.text("Pull options"));
+        let cresp = cresp.tip(tr!("app-pull-options"));
         egui::Popup::menu(&cresp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
             let width = 240.0;
             ui.set_width(width);
-            ui.add(egui::Label::new(egui::RichText::new(locale.text("Select the default pull/fetch operation to execute when clicking this button")).size(13.0).color(c.white(0.6))).wrap());
+            ui.add(egui::Label::new(egui::RichText::new(tr!("app-select-the-default-pull-fetch-operation")).size(13.0).color(c.white(0.6))).wrap());
             ui.add_space(4.0);
             for &(m, label) in &PULL_LABELS {
-                let label = locale.text(label);
+                let label = gitcraft_l10n::text(label);
                 let selected = pull_mode == m;
                 egui::Frame::new().fill(if selected { GOOD.gamma_multiply(0.30) } else { egui::Color32::TRANSPARENT }).show(ui, |ui| {
                     ui.set_min_width(width);
                     ui.add_enabled_ui(!busy, |ui| ui.horizontal(|ui| {
-                        let radio = ui.radio(selected, "").on_hover_cursor(egui::CursorIcon::PointingHand).tip(format!("{}: {label}", locale.text("Set as default")));
+                        let radio = ui.radio(selected, "").on_hover_cursor(egui::CursorIcon::PointingHand).tip(format!("{}: {label}", tr!("app-set-as-default")));
                         if radio.clicked() {
                             let (m, path) = (m.to_owned(), path.clone());
                             later.push(Box::new(move |app| {
@@ -320,16 +319,16 @@ impl App {
         });
         x += 16.0;
         let pushing = spin == Some("push");
-        if tb(ui, slot(x, 52.0), Icon::ArrowUpFromLine, locale.text("Push"), labels, if detached { "Push is not available when in a detached HEAD state" } else { "Push" }, v.is_some() && !detached, head.map_or(0, |h| h.ahead), pushing).clicked() {
+        if tb(ui, slot(x, 52.0), Icon::ArrowUpFromLine, tr!("app-push"), labels, if detached { tr!("app-push-is-not-available-when-in") } else { tr!("app-push") }, v.is_some() && !detached, head.map_or(0, |h| h.ahead), pushing).clicked() {
             later.push(Box::new(move |app| app.act(tab, Action::Push { force: false, lease: None, review: None })));
         }
         x += 52.0;
-        if tb(ui, slot(x, 52.0), Icon::GitBranch, locale.text("Branch"), labels, &format!("Create branch ({}+B)", super::menu::MOD), v.is_some(), 0, false).clicked() {
+        if tb(ui, slot(x, 52.0), Icon::GitBranch, tr!("app-branch"), labels, &tr!("app-create-branch-b-2", menu = super::menu::MOD), v.is_some(), 0, false).clicked() {
             later.push(Box::new(move |app| app.prompt_branch(tab, None, true)));
         }
         x += 52.0;
         let stashing = spin == Some("stash");
-        if tb(ui, slot(x, 52.0), Icon::Download, locale.text("Stash"), labels, "Stash changes", has_changes || stashing, 0, stashing).clicked() {
+        if tb(ui, slot(x, 52.0), Icon::Download, tr!("app-stash"), labels, tr!("app-stash-changes"), has_changes || stashing, 0, stashing).clicked() {
             later.push(Box::new(move |app| app.act(tab, Action::Stash { message: String::new() })));
         }
         x += 52.0;
@@ -338,64 +337,64 @@ impl App {
             let sresp = ui.interact(chev, ui.scope_id().with("stash_options"), Sense::click());
             icons::paint(ui, chev, Icon::ChevronDown, 12.0, if sresp.hovered() { c.fg } else { c.fg3 });
             let untracked = v.is_some_and(|v| v.data.status.unstaged.iter().any(|f| f.status == '?'));
-            let sresp = sresp.tip(locale.text("Stash options"));
+            let sresp = sresp.tip(tr!("app-stash-options"));
             egui::Popup::menu(&sresp).show(|ui| {
                 let entries = vec![
-                    ctxmenu::off(item("Stash with a title", move |app| app.prompt_stash(tab, "stash")), has_changes),
-                    ctxmenu::off(item("Stash and keep staged changes", move |app| app.prompt_stash(tab, "keep")), has_changes),
-                    ctxmenu::off(item("Stash untracked files only", move |app| app.prompt_stash(tab, "untracked")), untracked),
+                    ctxmenu::off(item(tr!("app-stash-with-a-title"), move |app| app.prompt_stash(tab, "stash")), has_changes),
+                    ctxmenu::off(item(tr!("app-stash-and-keep-staged-changes"), move |app| app.prompt_stash(tab, "keep")), has_changes),
+                    ctxmenu::off(item(tr!("app-stash-untracked-files-only"), move |app| app.prompt_stash(tab, "untracked")), untracked),
                 ];
                 ctxmenu::show(ui, entries, later);
             });
             x += 14.0;
         }
         let popping = spin == Some("pop");
-        if tb(ui, slot(x, 52.0), Icon::Upload, locale.text("Pop"), labels, "Pop the latest stash", v.is_some_and(|v| !v.data.stashes.is_empty()) || popping, 0, popping).clicked() {
+        if tb(ui, slot(x, 52.0), Icon::Upload, tr!("app-pop"), labels, tr!("app-pop-the-latest-stash"), v.is_some_and(|v| !v.data.stashes.is_empty()) || popping, 0, popping).clicked() {
             later.push(Box::new(move |app| app.act(tab, Action::StashPop { index: 0, expected: None, without_index: false })));
         }
         x += 52.0 + 4.0;
         ui.painter().rect_filled(Rect::from_center_size(pos2(x, rect.center().y), vec2(1.0, 34.0)), CornerRadius::ZERO, c.white(0.2));
         x += 5.0;
-        if tb(ui, slot(x, 52.0), Icon::SquareTerminal, locale.text("Terminal"), labels, "Toggle the terminal panel (Ctrl+`)", v.is_some(), 0, false).clicked() {
+        if tb(ui, slot(x, 52.0), Icon::SquareTerminal, tr!("app-terminal"), labels, tr!("app-toggle-the-terminal-panel-ctrl"), v.is_some(), 0, false).clicked() {
             later.push(Box::new(|app| app.settings.toggle("showTerminal", false)));
         }
         ui.set_clip_rect(full_clip);
         // Right: Actions and Search, always at the right edge.
         let actions = slot(limit, 56.0);
         let search = slot(actions.right(), 52.0);
-        let aresp = tb(ui, actions, Icon::Zap, "Actions", labels, "", v.is_some(), 0, false);
+        let aresp = tb(ui, actions, Icon::Zap, tr!("app-actions"), labels, "", v.is_some(), 0, false);
         if v.is_some() {
             egui::Popup::menu(&aresp).show(|ui| ctxmenu::show(ui, self.actions_menu(tab), later));
         }
-        if tb(ui, search, Icon::Search, "Search", labels, &format!("Search commits ({}+F)", super::menu::MOD), v.is_some(), 0, false).clicked() {
+        if tb(ui, search, Icon::Search, tr!("app-search"), labels, &tr!("app-search-commits-f", menu = super::menu::MOD), v.is_some(), 0, false).clicked() {
             later.push(Box::new(move |app| app.open_search(tab)));
         }
     }
 
     fn actions_menu(&self, tab: u64) -> Vec<Entry> {
         vec![
-            item(format!("Fetch all remotes    {}+L", super::menu::MOD), ctxmenu::act(tab, Action::Fetch)),
-            item("Fetch more history…", move |app| app.fetch_more_history(tab)),
-            item("Open in File Manager", move |app| app.run(&app.ctx.clone(), "repo.file_manager")),
-            item("Open External Terminal", move |app| app.open_terminal(tab)),
+            item(tr!("app-fetch-all-remotes-l", menu = super::menu::MOD), ctxmenu::act(tab, Action::Fetch)),
+            item(tr!("app-fetch-more-history"), move |app| app.fetch_more_history(tab)),
+            item(tr!("app-open-in-file-manager"), move |app| app.run(&app.ctx.clone(), "repo.file_manager")),
+            item(tr!("app-open-external-terminal"), move |app| app.open_terminal(tab)),
             Entry::Separator,
-            item("Add remote...", move |app| app.add_remote(tab)),
-            item("Repository maintenance…", move |app| app.repository_maintenance(tab)),
-            item("Compare commit ranges…", move |app| app.compare_ranges(tab)),
-            item("Recover commits from reflog…", move |app| app.reflog_dialog(tab)),
-            item("Recover discarded changes…", move |app| app.recover_discarded(tab)),
-            item("Activity log", |app| app.log_dialog()),
+            item(tr!("app-add-remote"), move |app| app.add_remote(tab)),
+            item(tr!("app-repository-maintenance"), move |app| app.repository_maintenance(tab)),
+            item(tr!("app-compare-commit-ranges"), move |app| app.compare_ranges(tab)),
+            item(tr!("app-recover-commits-from-reflog"), move |app| app.reflog_dialog(tab)),
+            item(tr!("app-recover-discarded-changes"), move |app| app.recover_discarded(tab)),
+            item(tr!("app-activity-log"), |app| app.log_dialog()),
             Entry::Separator,
-            item("Initialize / edit Gitflow...", move |app| app.init_gitflow(tab)),
-            item("Add Submodule...", move |app| app.add_submodule(tab)),
-            item("Add a new worktree...", move |app| app.add_worktree(tab, None)),
-            item("Clean Up Local Branches...", move |app| app.cleanup_dialog(tab)),
-            item("Sparse Checkout...", move |app| app.sparse_dialog(tab)),
+            item(tr!("app-initialize-edit-gitflow"), move |app| app.init_gitflow(tab)),
+            item(tr!("app-add-submodule"), move |app| app.add_submodule(tab)),
+            item(tr!("app-add-a-new-worktree"), move |app| app.add_worktree(tab, None)),
+            item(tr!("app-clean-up-local-branches"), move |app| app.cleanup_dialog(tab)),
+            item(tr!("app-sparse-checkout"), move |app| app.sparse_dialog(tab)),
             Entry::Separator,
-            item("Git LFS: enable for this repository", ctxmenu::act(tab, Action::LfsInstall)),
-            item("Git LFS: track a pattern...", move |app| app.lfs_track_prompt(tab)),
-            item("Git LFS: pull LFS files", ctxmenu::act(tab, Action::LfsPull)),
-            item("Git LFS: review cache cleanup...", move |app| app.review_lfs_cache(tab)),
+            item(tr!("app-git-lfs-enable-for-this-repository"), ctxmenu::act(tab, Action::LfsInstall)),
+            item(tr!("app-git-lfs-track-a-pattern"), move |app| app.lfs_track_prompt(tab)),
+            item(tr!("app-git-lfs-pull-lfs-files"), ctxmenu::act(tab, Action::LfsPull)),
+            item(tr!("app-git-lfs-review-cache-cleanup"), move |app| app.review_lfs_cache(tab)),
         ]
     }
 
@@ -404,7 +403,7 @@ impl App {
     pub(crate) fn open_search(&mut self, tab: u64) {
         let Some(r) = self.repo_mut(tab) else { return };
         if r.diff_ui.editing && r.diff_ui.draft.is_some() {
-            return self.toast(false, "Save or cancel the changes to this file to search commits.");
+            return self.toast(false, tr!("app-save-or-cancel-the-changes-to"));
         }
         r.ui.diff = None;
         r.ui.history = None;

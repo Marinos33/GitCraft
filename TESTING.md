@@ -63,7 +63,7 @@ The `headless_` filter runs the native UI regressions used by the required GitHu
 Linux suite skips them. Windows and macOS CI use `cargo nextest run --locked --workspace --test-threads 4`
 to give each test its own process, then run Rust documentation tests separately.
 
-The app is in [crates/gitcraft](crates/gitcraft) and its back end in [crates/gitcraft-core](crates/gitcraft-core). Take a picture of the window without touching your preferences with `cargo run --locked -- --screenshot shot.png --theme light`; `--shot-view` shows a particular view first (see `--help`).
+The app is in [crates/gitcraft](crates/gitcraft), its back end in [crates/gitcraft-core](crates/gitcraft-core) and its interface text in [crates/gitcraft-l10n](crates/gitcraft-l10n). Take a picture of the window without touching your preferences with `cargo run --locked -- --screenshot shot.png --theme light`; `--shot-view` shows a particular view first and `--language` shows another interface language (see `--help`).
 
 The Rust suite uses disposable repositories. Run it serially because some tests change process-wide runtime preferences. Live AI tests are ignored by default and require explicit local setup. Fixtures must not depend on your Git configuration: to check, run the suite with `GIT_CONFIG_GLOBAL` pointing at a file that sets `core.autocrlf = true`, as many Windows machines do.
 
@@ -102,7 +102,8 @@ To compare with another build, give the runner that build's command; it needs th
 | Git reads or writes | An existing Rust fixture near the operation or in [crates/gitcraft-core/src/regressions.rs](crates/gitcraft-core/src/regressions.rs) | The starting repo state, the action, and the resulting refs, staged changes, or working files that matter to the fix |
 | Interface logic or layout | The nearest test in [crates/gitcraft](crates/gitcraft), and a `--screenshot` picture in the dark and light themes | The test and outcome, with before and after screenshots for visible changes |
 | Native windows, file dialogs, launchers, credential storage, or updater behavior | A [desktop smoke test](#desktop-smoke-test) on the affected platform | The OS, architecture, package or build tested, and repeatable steps |
-| Documentation or translations | Follow the steps or open the changed screen in the affected language | The command, screen, or links you checked |
+| Interface text | `cargo test --locked -p gitcraft-l10n -- --test-threads=1`, then the changed screen with `--language pseudo` to see text that didn't come from a catalog | The test outcome and the screen you checked |
+| Documentation or translations | Follow the steps, or run `cargo run --locked -- --language <code>` and open the changed screens. See [docs/TRANSLATING.md](docs/TRANSLATING.md#translate) | The command, screens, or links you checked |
 
 For a bug fix, reproduce the original failure when practical and keep the fixture as small as possible. Prefer a disposable repository with synthetic files and a local remote. For example, the [stash regression](crates/gitcraft-core/src/regressions.rs) checks the live index and unselected work after a stash. If you cannot reproduce a platform-specific report, state the gap in the PR so a reviewer can verify it.
 

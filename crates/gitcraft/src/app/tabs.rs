@@ -206,30 +206,30 @@ impl App {
                 ui.spacing_mut().item_spacing = Vec2::ZERO;
                 let memberships = self.workspace_memberships();
                 let rects = ui.horizontal(|ui| {
-                    if icon_tab(ui, Icon::Folder, "Repositories (start screen)", false).clicked() {
+                    if icon_tab(ui, Icon::Folder, tr!("app-repositories-start-screen"), false).clicked() {
                         self.new_tab();
                     }
                     let on_launchpad = self.active_tab().is_some_and(|t| t.kind == TabKind::Launchpad);
-                    if icon_tab(ui, Icon::Rocket, "Launchpad", on_launchpad).clicked() {
+                    if icon_tab(ui, Icon::Rocket, tr!("app-launchpad"), on_launchpad).clicked() {
                         self.open_launchpad();
                     }
                     let on_workspaces = self.active_tab().is_some_and(|t| t.kind == TabKind::Workspaces);
-                    if icon_tab(ui, Icon::Layers, "Workspaces", on_workspaces).clicked() {
+                    if icon_tab(ui, Icon::Layers, tr!("app-workspaces"), on_workspaces).clicked() {
                         self.open_workspaces_tab();
                     }
                     let rects = self.tab_strip(ui, &memberships);
-                    let new_tip = format!("New tab ({})", self.keys_of("nav:newTab").map(|k| super::keys::label(&k)).unwrap_or_default());
+                    let new_tip = tr!("app-new-tab-2", shortcut = self.keys_of("nav:newTab").map(|k| super::keys::label(&k)).unwrap_or_default());
                     if icon_tab(ui, Icon::Plus, &new_tip, false).clicked() {
                         self.new_tab();
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         self.profile_button(ui);
-                        if icon_tab(ui, Icon::Settings, "Preferences", false).clicked() {
+                        if icon_tab(ui, Icon::Settings, tr!("app-preferences-2"), false).clicked() {
                             self.open_prefs(None);
                         }
                         let unread = self.notices.iter().filter(|n| !n.read && self.notice_enabled(n.category)).count() + usize::from(self.update_row());
                         let badge = if unread >= 50 { "50+".to_owned() } else { unread.to_string() };
-                        let label = if unread > 0 { format!("Notifications ({badge} unread)") } else { "Notifications".to_owned() };
+                        let label = if unread > 0 { tr!("app-notifications-unread", badge = badge) } else { tr!("app-notifications").to_owned() };
                         let bell = icons::slot(ui, SLOT_WIDTH, Icon::Bell, 15.0, c.white(0.8), c.white(1.0));
                         bell.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
                         let bell = bell.tip(label);
@@ -242,7 +242,7 @@ impl App {
                         }
                         self.notifications(ui, &bell);
                         let list = icons::slot(ui, SLOT_WIDTH, Icon::ChevronDown, 16.0, c.white(0.8), c.white(1.0));
-                        let list_tip = self.keys_of("nav:tabsList").map_or_else(|| "Tabs list".to_owned(), |key| format!("Tabs list ({})", super::keys::label(&key)));
+                        let list_tip = self.keys_of("nav:tabsList").map_or_else(|| tr!("app-tabs-list").to_owned(), |key| tr!("app-tabs-list-2", shortcut = super::keys::label(&key)));
                         list.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &list_tip));
                         let list = list.tip(list_tip);
                         egui::Popup::menu(&list).id(tabs_list_id()).align(egui::RectAlign::BOTTOM_END).show(|ui| self.tabs_list(ui));
@@ -370,7 +370,7 @@ impl App {
 
         let close = tab_close_rect(rect);
         let close_response = ui.interact(close, Id::NULL.with(("tab_close", id)), Sense::click());
-        close_response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Close {}", tab.title)));
+        close_response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("app-close-2", title = tab.title)));
         if active || hovered || close_response.hovered() {
             if close_response.hovered() {
                 ui.painter().rect_filled(close, CornerRadius::same(4), c.white(0.15));
@@ -391,8 +391,9 @@ impl App {
         }
         let mut tip = tab.path().unwrap_or(&tab.title).to_owned();
         if !markers.is_empty() {
-            tip.push_str("\nWorkspace: ");
-            tip.push_str(&markers.iter().map(|(name, _)| *name).collect::<Vec<_>>().join(", "));
+            let names = markers.iter().map(|(name, _)| *name).collect::<Vec<_>>().join(", ");
+            tip.push('\n');
+            tip.push_str(&tr!("app-tab-workspaces", count = markers.len(), names = names));
         }
         let response = response.tip(tip);
 
@@ -413,34 +414,34 @@ impl App {
             self.resize_handle(ui, rect, path.to_owned(), &tab.title);
         }
         response.context_menu(|ui| {
-            if ui.button("Close tab").clicked() {
+            if ui.button(tr!("app-close-tab-2")).clicked() {
                 self.close_tab(id);
             }
-            if ui.button("Close other tabs").clicked() {
+            if ui.button(tr!("app-close-other-tabs")).clicked() {
                 let others: Vec<u64> = self.tabs.iter().filter(|t| t.id != id).map(|t| t.id).collect();
                 self.close_tabs(others);
             }
-            if ui.button("Close tabs to the right").clicked() {
+            if ui.button(tr!("app-close-tabs-to-the-right")).clicked() {
                 let at = self.tabs.iter().position(|t| t.id == id).unwrap_or(0);
                 let right: Vec<u64> = self.tabs[at + 1..].iter().map(|t| t.id).collect();
                 self.close_tabs(right);
             }
             ui.separator();
-            if ui.button("Rename tab").clicked() {
+            if ui.button(tr!("app-rename-tab")).clicked() {
                 ui.close();
                 self.rename_tab_dialog(id);
             }
-            if ui.add_enabled(!self.closed.is_empty(), egui::Button::new("Reopen Closed Tab")).clicked() {
+            if ui.add_enabled(!self.closed.is_empty(), egui::Button::new(tr!("app-reopen-closed-tab"))).clicked() {
                 self.reopen_tab();
             }
             ui.separator();
             let shortcut = |command| self.keys_of(command).map_or_else(String::new, |key| super::keys::label(&key));
             let left_key = shortcut("nav:moveTabLeft");
             let right_key = shortcut("nav:moveTabRight");
-            if ui.add_enabled(!first, egui::Button::new("Move Tab Left").shortcut_text(left_key)).clicked() {
+            if ui.add_enabled(!first, egui::Button::new(tr!("app-move-tab-left")).shortcut_text(left_key)).clicked() {
                 self.shift_tab(id, -1);
             }
-            if ui.add_enabled(!last, egui::Button::new("Move Tab Right").shortcut_text(right_key)).clicked() {
+            if ui.add_enabled(!last, egui::Button::new(tr!("app-move-tab-right")).shortcut_text(right_key)).clicked() {
                 self.shift_tab(id, 1);
             }
         });
@@ -469,7 +470,7 @@ impl App {
     fn resize_handle(&mut self, ui: &mut Ui, rect: Rect, path: String, title: &str) {
         let handle = Rect::from_min_max(pos2(rect.right() - 5.0, rect.top()), rect.right_bottom());
         let id = Id::NULL.with(("tab_resize", &path));
-        let response = ui.interact(handle, id, Sense::click_and_drag()).tip(format!("Drag to resize the {title} tab. Escape cancels. Double-click to fit the title."));
+        let response = ui.interact(handle, id, Sense::click_and_drag()).tip(tr!("app-drag-to-resize-the-tab-escape", title = title));
         let memory: Option<Resize> = ui.data(|d| d.get_temp(id));
         if response.hovered() || response.dragged() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeColumn);
@@ -547,8 +548,8 @@ impl App {
     fn rename_tab_dialog(&mut self, id: u64) {
         use super::dialogs::{Dialog, Field, FieldKind};
         let Some(tab) = self.tabs.iter().find(|t| t.id == id) else { return };
-        let field = Field::new("name", "Tab name", FieldKind::Text);
-        self.dialog = Some(Dialog::form("Rename tab", vec![field], "Rename", move |app, values| {
+        let field = Field::new("name", tr!("app-tab-name"), FieldKind::Text);
+        self.dialog = Some(Dialog::form(tr!("app-rename-tab"), vec![field], tr!("app-rename"), move |app, values| {
             let Some(tab) = app.tabs.iter_mut().find(|t| t.id == id) else { return };
             let name = values.text("name");
             let name = name.trim();
@@ -563,7 +564,7 @@ impl App {
 
     fn tabs_list(&mut self, ui: &mut Ui) {
         egui::ScrollArea::vertical().max_height((ui.ctx().content_rect().height() - 108.0).max(100.0)).show(ui, |ui| {
-            ui.label("Open Tabs");
+            ui.label(tr!("app-open-tabs"));
             let mut activate = None;
             for tab in &self.tabs {
                 if ui.selectable_label(self.active == tab.id, &tab.title).clicked() {
@@ -577,7 +578,7 @@ impl App {
             let mut closed = self.closed.iter().rev().filter(|tab| tab.path().is_some()).peekable();
             if closed.peek().is_some() {
                 ui.separator();
-                ui.label("Closed Recently");
+                ui.label(tr!("app-closed-recently"));
                 let reopen = closed.find_map(|tab| ui.button(&tab.title).clicked().then_some(tab.id));
                 if let Some(id) = reopen {
                     self.reopen_closed_tab(id);
@@ -608,7 +609,7 @@ impl App {
         let chevron = pos2(x, rect.center().y - PROFILE_CHEVRON / 2.0);
         icons::paint(ui, Rect::from_min_size(chevron, Vec2::splat(PROFILE_CHEVRON)), Icon::ChevronDown, PROFILE_CHEVRON, c.white(0.9));
         egui::Popup::menu(&response).align(egui::RectAlign::BOTTOM_END).show(|ui| {
-            ui.label(egui::RichText::new("PROFILES").size(11.0).color(c.fg2));
+            ui.label(egui::RichText::new(tr!("app-profiles-heading")).size(11.0).color(c.fg2));
             let active = self.settings.active_profile_index();
             for (i, profile) in self.settings.profile_names().into_iter().enumerate() {
                 let mark = if i == active { "✓ " } else { "   " };
@@ -617,13 +618,13 @@ impl App {
                 }
             }
             ui.separator();
-            if ui.button("Manage profiles...").clicked() {
+            if ui.button(tr!("app-manage-profiles")).clicked() {
                 self.open_prefs(Some("profiles"));
             }
-            if ui.button("Accounts...").clicked() {
+            if ui.button(tr!("app-accounts")).clicked() {
                 self.open_prefs(Some("integrations"));
             }
-            if ui.button("Preferences...").clicked() {
+            if ui.button(tr!("app-preferences")).clicked() {
                 self.open_prefs(None);
             }
         });

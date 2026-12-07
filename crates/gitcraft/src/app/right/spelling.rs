@@ -162,13 +162,13 @@ pub(super) fn edit(
     let mut out = match field {
         Field::Summary(width) => TextEdit::singleline(text)
             .frame(egui::Frame::NONE)
-            .hint_text(egui::RichText::new("Commit summary").color(p().white(0.7)))
+            .hint_text(egui::RichText::new(tr!("panels-commit-summary")).color(p().white(0.7)))
             .align(Align2::LEFT_CENTER)
             .min_size(vec2(width, 30.0))
             .desired_width(width),
         Field::Description(rows) => TextEdit::multiline(text)
             .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(10, 6)))
-            .hint_text(egui::RichText::new("Description").color(p().white(0.7)))
+            .hint_text(egui::RichText::new(tr!("panels-description")).color(p().white(0.7)))
             .desired_rows(rows)
             .desired_width(f32::INFINITY),
     }
@@ -211,7 +211,7 @@ pub(super) fn edit(
         let mut replacement = None;
         out.response.context_menu(|ui| {
             if correction.suggestions.is_empty() {
-                ui.label("No spelling suggestions");
+                ui.label(tr!("panels-no-spelling-suggestions"));
             }
             for suggestion in &correction.suggestions {
                 if ui.button(suggestion).clicked() {

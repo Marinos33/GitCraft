@@ -2,7 +2,7 @@
 
 See the [architecture and dependency policy](ARCHITECTURE_POLICY.md) for how GitCraft evaluates changes to this architecture.
 
-GitCraft is a native Rust desktop app. [crates/gitcraft](../crates/gitcraft) draws the interface with egui and handles windows, launches, updates and packaging. [crates/gitcraft-core](../crates/gitcraft-core) is the back end: it runs the configured Git executable, reads repositories, talks to hosting services and AI providers, and runs terminals, independent of the interface. Shared Craft libraries (craft-window, craft-menu, craft-keymap, craft-dialogs, craft-ipc and others) provide the window frame, menus, key bindings, file dialogs and the single-instance hand-off.
+GitCraft is a native Rust desktop app. [crates/gitcraft](../crates/gitcraft) draws the interface with egui and handles windows, launches, updates and packaging. [crates/gitcraft-core](../crates/gitcraft-core) is the back end: it runs the configured Git executable, reads repositories, talks to hosting services and AI providers, and runs terminals, independent of the interface. [crates/gitcraft-l10n](../crates/gitcraft-l10n) holds the interface text of both in Fluent catalogs and shows it in the chosen language. Shared Craft libraries (craft-window, craft-menu, craft-keymap, craft-dialogs, craft-ipc and others) provide the window frame, menus, key bindings, file dialogs and the single-instance hand-off.
 
 | Area | Start here | Where to verify it |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ GitCraft is a native Rust desktop app. [crates/gitcraft](../crates/gitcraft) dra
 | Preferences and saved state | [settings.rs](../crates/gitcraft/src/settings.rs), [app/prefs_ui.rs](../crates/gitcraft/src/app/prefs_ui.rs), [settings_file.rs](../crates/gitcraft-core/src/settings_file.rs) | `--screenshot shot.png --shot-view prefs` |
 | Watching, terminals and launchers | [watch.rs](../crates/gitcraft-core/src/watch.rs), [terminal.rs](../crates/gitcraft-core/src/terminal.rs), [app/terminal.rs](../crates/gitcraft/src/app/terminal.rs), [external.rs](../crates/gitcraft-core/src/external.rs) | [Testing guide](../TESTING.md#build-and-run-the-checks) |
 | Hosting and review | [hosting.rs](../crates/gitcraft-core/src/hosting.rs), [hosting_api.rs](../crates/gitcraft-core/src/hosting_api.rs), [app/hosting.rs](../crates/gitcraft/src/app/hosting.rs), [app/markdown.rs](../crates/gitcraft/src/app/markdown.rs) | [Hosting tests](../crates/gitcraft-core/src/hosting.rs), [content policy](hosted-content-policy.md) |
+| Interface text and languages | [gitcraft-l10n](../crates/gitcraft-l10n/src/lib.rs), its [catalogs](../crates/gitcraft-l10n/locales), the language setting in [app/mod.rs](../crates/gitcraft/src/app/mod.rs) | [Catalog tests](../crates/gitcraft-l10n/src/tests.rs), `--language pseudo`, the [translation guide](TRANSLATING.md) |
 | Updates, packaging and releases | [updates.rs](../crates/gitcraft-core/src/updates.rs), [app/updater.rs](../crates/gitcraft/src/app/updater.rs), the packager settings in [Cargo.toml](../crates/gitcraft/Cargo.toml), [release.yml](../.github/workflows/release.yml), [release-assets.mjs](../scripts/release-assets.mjs) | [Update tests](../crates/gitcraft-core/src/updates.rs), [release guide](../RELEASING.md) |
 
 ## Trace a Git action

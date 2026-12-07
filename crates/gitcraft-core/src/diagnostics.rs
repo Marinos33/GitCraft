@@ -44,15 +44,20 @@ fn write(event: &str) {
 }
 
 pub fn record_failure(command: &str, output: &str) {
+    // GitCraft's own timeout and start-up errors are in the interface language.
+    let timed_out = gitcraft_l10n::mentions!(output, "core-system-git-command-timed-out-review-the");
+    let not_started = gitcraft_l10n::mentions!(output, "core-system-could-not-start-git", error);
+    let cancelled = gitcraft_l10n::mentions!(output, "core-git-cancelled") || gitcraft_l10n::mentions!(output, "core-system-request-cancelled")
+        || gitcraft_l10n::mentions!(output, "core-system-read-cancelled-or-timed-out") || gitcraft_l10n::mentions!(output, "core-system-git-read-cancelled-or-timed-out");
     let verb = command.strip_prefix("git ").and_then(|command| command.split_whitespace().next())
         .filter(|verb| matches!(*verb, "clone" | "fetch" | "pull" | "push" | "rebase" | "merge" | "commit" | "checkout" | "stash" | "bisect"))
         .unwrap_or("operation");
     let output = output.to_ascii_lowercase();
-    let cause = if output.contains("timed out") { "timeout" }
-        else if output.contains("cancelled") { "cancelled" }
+    let cause = if timed_out || output.contains("timed out") { "timeout" }
+        else if cancelled || output.contains("cancelled") { "cancelled" }
         else if output.contains("authentication") || output.contains("permission denied") { "authentication or permissions" }
         else if output.contains("conflict") { "conflict" }
-        else if output.contains("could not start") { "could not start Git" }
+        else if not_started || output.contains("could not start") { "could not start Git" }
         else { "Git returned an error" };
     // Command arguments and raw Git output may contain repository text or credentials.
     write(&format!("Git {verb}: {cause}"));

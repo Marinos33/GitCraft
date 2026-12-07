@@ -1,0 +1,367 @@
+# Text in the code that reads as English but must stay English, checked by
+# `interface_text_is_in_the_catalogs` in src/tests.rs. Interface text goes in a catalog
+# instead (see docs/TRANSLATING.md); list here only what GitCraft must not translate: Git's own
+# wording and repository data, AI prompts, product names, date format patterns, terminal
+# output and the like.
+#
+# Each entry is `file: start of the text`, the text as written in the source.
+
+# Git's wording: stash messages GitCraft writes, Git output it reads, and Git commands in the activity log.
+gitcraft-core/src/actions.rs: No local changes to save
+gitcraft-core/src/actions.rs: WIP on {}
+gitcraft-core/src/actions.rs: Auto stash before discard
+gitcraft-core/src/actions.rs: Created autostash:
+gitcraft-core/src/actions.rs: Applied autostash.
+gitcraft-core/src/actions.rs: Auto stash before redo discard
+gitcraft-core/src/actions.rs: update {}{oid} {oid}\n
+gitcraft-core/src/actions.rs: delete {reference}\n
+gitcraft-core/src/actions.rs: git {}
+gitcraft-core/src/actions.rs: git push --force-with-lease {} {}
+gitcraft-core/src/actions.rs: git push --force-with-lease {} {}:{}
+gitcraft-core/src/actions.rs: git apply --reverse (revert hunk of {file} from {}
+gitcraft-core/src/actions.rs: git rebase -i {base} ({} steps)
+gitcraft-core/src/actions.rs: git apply ({verb} {what} of {file})
+
+# Replies to the coding agent, which reads English, and its configuration.
+gitcraft-core/src/agent_status.rs: Denied in GitCraft.
+gitcraft-core/src/agent_status.rs: \"{}\" {MARKER} {agent}
+gitcraft-core/src/agent_status.rs: notify = [{}, {}, {}]
+
+# Product names, and AI prompts and commit messages: the model works in English and commits are repository data.
+gitcraft-core/src/ai.rs: ChatGPT via Codex
+gitcraft-core/src/ai.rs: Claude Code
+gitcraft-core/src/ai.rs: GitHub Copilot
+gitcraft-core/src/ai.rs: \n\nFollow these instructions from the user as wel
+gitcraft-core/src/ai.rs: Answer with {\"ok\": true}.
+gitcraft-core/src/ai.rs: Reply ok.
+gitcraft-core/src/ai.rs: You write git commit messages. Read the diff and d
+gitcraft-core/src/ai.rs: Recent commit summaries in this repository:\n
+gitcraft-core/src/ai.rs: \n\nExisting message (context only; describe the d
+gitcraft-core/src/ai.rs: {}\n\nDiff to describe:\n{}
+gitcraft-core/src/ai.rs: Summarize the main themes of this change set. This
+gitcraft-core/src/ai.rs: Write a short commit message based on this file su
+gitcraft-core/src/ai.rs: Update {count} {files}
+gitcraft-core/src/ai.rs: file
+gitcraft-core/src/ai.rs: You name git stashes. Give a short title (under 60
+gitcraft-core/src/ai.rs: Changes being stashed:\n{diff}
+gitcraft-core/src/ai.rs: You explain code changes to someone who may not be
+gitcraft-core/src/ai.rs: Explain this commit:\n{}\n{diff}
+gitcraft-core/src/ai.rs: Explain these uncommitted changes in the working f
+gitcraft-core/src/ai.rs: Explain what branch '{branch}' changes compared wi
+gitcraft-core/src/ai.rs: Preserve local files
+gitcraft-core/src/ai.rs: Changed files (every one must appear in exactly on
+gitcraft-core/src/ai.rs: You organise uncommitted work into a small number
+gitcraft-core/src/ai.rs: Remaining changes
+gitcraft-core/src/ai.rs: Write a pull request for merging '{source}' into '
+gitcraft-core/src/ai.rs: You write pull request titles and descriptions. Th
+gitcraft-core/src/ai.rs: File: {file}\n\n=== BASE (common ancestor) ===\n{b
+gitcraft-core/src/ai.rs: You resolve git merge conflicts. Combine the curre
+gitcraft-core/src/ai.rs: {system}\n\nReturn only one JSON object matching t
+
+# Product names, the CLI protocol and the AI prompt.
+gitcraft-core/src/ai_cli.rs: Codex CLI
+gitcraft-core/src/ai_cli.rs: Claude Code
+gitcraft-core/src/ai_cli.rs: GitHub Copilot CLI
+gitcraft-core/src/ai_cli.rs: Content-Length: {}\r\n\r\n{body}
+gitcraft-core/src/ai_cli.rs: You are a text generator inside GitCraft. Answer u
+
+# Context sent to the AI model.
+gitcraft-core/src/ai_context.rs: \n[Detailed patch excerpt ends here.]\n
+gitcraft-core/src/ai_context.rs: \nVendored dependency summary (bulk source omitted
+gitcraft-core/src/ai_context.rs: \n[AI context budget reached across {retained_coun
+gitcraft-core/src/ai_context.rs: \nRepresentative paths:\n
+gitcraft-core/src/ai_context.rs: \nNew (untracked) file {} ({} bytes):\n
+gitcraft-core/src/ai_context.rs: \n[File excerpt only; remaining contents omitted.]
+gitcraft-core/src/ai_context.rs: \n[AI context budget: {summarized} new files have
+gitcraft-core/src/ai_context.rs: - {}: {status}, +{add}/-{remove} lines\n
+gitcraft-core/src/ai_context.rs: {} changed files ({counts}).\n
+gitcraft-core/src/ai_context.rs: - {}: {count} files\n
+gitcraft-core/src/ai_context.rs: - {} additional directories\n
+
+# The diagnostics report, read by maintainers.
+gitcraft-core/src/diagnostics.rs: Panic in {file}:{}
+gitcraft-core/src/diagnostics.rs: Panic with no source location
+gitcraft-core/src/diagnostics.rs: Git returned an error
+gitcraft-core/src/diagnostics.rs: Git {verb}: {cause}
+gitcraft-core/src/diagnostics.rs: Git version check timed out.
+gitcraft-core/src/diagnostics.rs: System PATH
+gitcraft-core/src/diagnostics.rs: Configured executable in Preferences
+gitcraft-core/src/diagnostics.rs: No recent entries.
+gitcraft-core/src/diagnostics.rs: GitCraft {version}\nPlatform: {} ({})\nGit: {versi
+
+# A stash message written into the repository.
+gitcraft-core/src/discard_backups.rs: Auto stash before restore files
+
+# Product names and the sample file written for the editor test.
+gitcraft-core/src/external.rs: GitCraft editor sample.txt
+gitcraft-core/src/external.rs: GitCraft external editor test.\n\nThis temporary f
+gitcraft-core/src/external.rs: Visual Studio Code
+gitcraft-core/src/external.rs: Sublime Text
+gitcraft-core/src/external.rs: IntelliJ IDEA
+
+# Patch e-mail headers.
+gitcraft-core/src/extras.rs: Subject: [{PATCH_SUBJECT_PREFIX}]
+gitcraft-core/src/extras.rs: Subject: [{PATCH_SUBJECT_PREFIX} {n}/{total}]
+
+# Stash and index messages written into the repository.
+gitcraft-core/src/files.rs: GitCraft snapshot of selected rename
+gitcraft-core/src/files.rs: Staged rename before discard
+gitcraft-core/src/files.rs: Index before selected rename operation
+gitcraft-core/src/files.rs: Selected changes
+gitcraft-core/src/files.rs: Selected changes in {file}
+
+# Git's own wording, which GitCraft reads, an internal signal, and the credential helper script.
+gitcraft-core/src/git.rs: WIP on
+gitcraft-core/src/git.rs: Binary files
+gitcraft-core/src/git.rs: The history is read again in date order.
+gitcraft-core/src/git.rs: !f() {{ test \"$1\" = get || exit 0; printf 'usern
+
+# Product names, HTTP headers and input to Git's credential protocol.
+gitcraft-core/src/hosting.rs: GitHub Enterprise Server
+gitcraft-core/src/hosting.rs: GitLab Self-Managed
+gitcraft-core/src/hosting.rs: Bitbucket Data Center
+gitcraft-core/src/hosting.rs: Azure DevOps
+gitcraft-core/src/hosting.rs: Azure DevOps Server
+gitcraft-core/src/hosting.rs: Jira Cloud
+gitcraft-core/src/hosting.rs: Jira Data Center
+gitcraft-core/src/hosting.rs: OAuth oauth_consumer_key=\"{key}\", oauth_token=\"
+gitcraft-core/src/hosting.rs: token {token}
+gitcraft-core/src/hosting.rs: protocol=https\nhost={host}\n\n
+gitcraft-core/src/hosting.rs: protocol=https\nhost={host}\nusername={username}\n
+
+# Service queries, title prefixes the services recognize, product names, and the commit message of a shared patch.
+gitcraft-core/src/hosting_api.rs: Select [System.Id] From WorkItems Where {scope} An
+gitcraft-core/src/hosting_api.rs: [System.AssignedTo] = @Me
+gitcraft-core/src/hosting_api.rs: WIP: {title}
+gitcraft-core/src/hosting_api.rs: Draft: {title}
+gitcraft-core/src/hosting_api.rs: Bitbucket Data Center: {e}
+gitcraft-core/src/hosting_api.rs: Azure DevOps: {e}
+gitcraft-core/src/hosting_api.rs: Share {}
+gitcraft-core/src/hosting_api.rs: project = \"{}\" AND resolution = Unresolved ORDER
+gitcraft-core/src/hosting_api.rs: Bitbucket: {e}
+
+# Git LFS output GitCraft reads, .gitignore templates, the MIT license and the first commit's message.
+gitcraft-core/src/manage.rs: Listing tracked patterns
+gitcraft-core/src/manage.rs: Listing excluded patterns
+gitcraft-core/src/manage.rs: Endpoint ({remote})=
+gitcraft-core/src/manage.rs: /[Ll]ibrary/\n/[Tt]emp/\n/[Oo]bj/\n/[Bb]uild/\n/[B
+gitcraft-core/src/manage.rs: .DS_Store\nThumbs.db\nDesktop.ini\n
+gitcraft-core/src/manage.rs: MIT License\n\nCopyright (c) {year} {name}\n\nPerm
+gitcraft-core/src/manage.rs: Initial commit
+
+# The SSH command and input to Git's credential protocol.
+gitcraft-core/src/prefs.rs: ssh -i '{}' -o IdentitiesOnly=yes
+gitcraft-core/src/prefs.rs: protocol=https\nhost={h}\n\n
+
+# Test code.
+gitcraft-core/src/regressions.rs: remote {number}\n
+
+# Git's conflict marker label and the interactive rebase todo list.
+gitcraft-core/src/rewrite.rs: Stashed changes
+gitcraft-core/src/rewrite.rs: drop {}\n
+gitcraft-core/src/rewrite.rs: squash {}\n
+gitcraft-core/src/rewrite.rs: fixup {}\n
+gitcraft-core/src/rewrite.rs: edit {}\n
+gitcraft-core/src/rewrite.rs: exec {command}\n
+gitcraft-core/src/rewrite.rs: pick {}\n
+gitcraft-core/src/rewrite.rs: exec {git} commit --amend --only --allow-empty{fla
+
+# The sample repository: its files, commits and folder names.
+gitcraft-core/src/sample.rs: Sam Rivera
+gitcraft-core/src/sample.rs: Add settings
+gitcraft-core/src/sample.rs: Use a green theme
+gitcraft-core/src/sample.rs: Switch to red and French
+gitcraft-core/src/sample.rs: Merge conflict demo
+gitcraft-core/src/sample.rs: Stash recovery demo
+gitcraft-core/src/sample.rs: Commit review demo
+gitcraft-core/src/sample.rs: Review status: pending\n
+gitcraft-core/src/sample.rs: Add release notes
+gitcraft-core/src/sample.rs: Review status: needs examples\n
+gitcraft-core/src/sample.rs: Draft release note edits
+gitcraft-core/src/sample.rs: Review status: ready\n
+gitcraft-core/src/sample.rs: Mark release notes ready
+gitcraft-core/src/sample.rs: # Release guide\n\nBuild the project.\n
+gitcraft-core/src/sample.rs: # Checklist\n\nReview the changes before publishin
+gitcraft-core/src/sample.rs: Add a release guide and checklist
+gitcraft-core/src/sample.rs: # Release guide\n\nBuild the project and run the c
+gitcraft-core/src/sample.rs: Document the release checks
+gitcraft-core/src/sample.rs: Alex Chen
+gitcraft-core/src/sample.rs: Jo Park
+gitcraft-core/src/sample.rs: # Sample Project\n\nA small project to try GitCraf
+gitcraft-core/src/sample.rs: # Guide\n\nHow to use the sample.
+gitcraft-core/src/sample.rs: Merge branch 'feature/storage'
+gitcraft-core/src/sample.rs: Ideas for the next release\n
+
+# An internal signal between GitCraft windows; never shown.
+gitcraft-core/src/settings_file.rs: The preferences are being saved by another GitCraf
+
+# Git's stash log wording.
+gitcraft-core/src/stash_log.rs: Created via git stash store
+
+# The installer script.
+gitcraft-core/src/updates.rs: $ErrorActionPreference = 'Stop'
+gitcraft-core/src/updates.rs: $app = Get-Process -Id {pid} -ErrorAction Silently
+
+# Product names, a date format pattern, and the command that starts an agent.
+gitcraft/src/app/agents.rs: Claude Code
+gitcraft/src/app/agents.rs: Codex CLI
+gitcraft/src/app/agents.rs: Copilot CLI
+gitcraft/src/app/agents.rs: Gemini CLI
+gitcraft/src/app/agents.rs: Cursor CLI
+gitcraft/src/app/agents.rs: MM/DD/YYYY @ h:mm A
+gitcraft/src/app/agents.rs: node {}
+
+# Benchmark results written to the terminal.
+gitcraft/src/app/bench.rs: ready {ms}
+gitcraft/src/app/bench.rs: scroll frames={} mean={:.3} p50={:.3} p95={:.3} ma
+gitcraft/src/app/bench.rs: ui mean={:.3} p95={:.3}
+gitcraft/src/app/bench.rs: interval mean={:.3}
+
+# A date format pattern, and example values in placeholders: dates, paths, URLs, branch names and Git syntax.
+gitcraft/src/app/commands.rs: MM/DD/YYYY h:mm:ss A
+gitcraft/src/app/commands.rs: YYYY-MM-DD
+gitcraft/src/app/commands.rs: src/components
+gitcraft/src/app/commands.rs: https://github.com/owner/library.git
+gitcraft/src/app/commands.rs: libs/library
+gitcraft/src/app/commands.rs: base..old-tip
+gitcraft/src/app/commands.rs: base..new-tip
+gitcraft/src/app/commands.rs: *.psd
+
+# Product names, and example values in placeholders: dates, paths, URLs, branch names and Git syntax.
+gitcraft/src/app/dialogs.rs: GitHub Enterprise Server
+gitcraft/src/app/dialogs.rs: GitLab (Self-Managed)
+gitcraft/src/app/dialogs.rs: Bitbucket Data Center
+gitcraft/src/app/dialogs.rs: Azure DevOps
+gitcraft/src/app/dialogs.rs: Azure DevOps Server
+gitcraft/src/app/dialogs.rs: Forgejo (Self-Hosted)
+gitcraft/src/app/dialogs.rs: https://github.com/owner/project.git
+gitcraft/src/app/dialogs.rs: YYYY-MM-DD
+gitcraft/src/app/dialogs.rs: my-project
+gitcraft/src/app/dialogs.rs: main
+gitcraft/src/app/dialogs.rs: https://service.example/owner/project.git
+
+# Markers in the bundled Unicode data file.
+gitcraft/src/app/diff/unicode_highlight.rs: BEGIN CHARACTER TABLE
+
+# Product names.
+gitcraft/src/app/external_tools.rs: Visual Studio Code
+gitcraft/src/app/external_tools.rs: Sublime Text
+gitcraft/src/app/external_tools.rs: IntelliJ IDEA
+gitcraft/src/app/external_tools.rs: Visual Studio
+
+# Font family names.
+gitcraft/src/app/fonts.rs: GitCraft Windows Emoji
+gitcraft/src/app/fonts.rs: Noto Sans CJK JP
+gitcraft/src/app/fonts.rs: Yu Gothic
+gitcraft/src/app/fonts.rs: Hiragino Sans
+gitcraft/src/app/fonts.rs: Noto Sans CJK SC
+gitcraft/src/app/fonts.rs: Microsoft YaHei
+gitcraft/src/app/fonts.rs: PingFang SC
+gitcraft/src/app/fonts.rs: Noto Sans CJK TC
+gitcraft/src/app/fonts.rs: Microsoft JhengHei
+gitcraft/src/app/fonts.rs: PingFang TC
+gitcraft/src/app/fonts.rs: Heiti TC
+gitcraft/src/app/fonts.rs: Noto Sans CJK KR
+gitcraft/src/app/fonts.rs: Malgun Gothic
+gitcraft/src/app/fonts.rs: Apple SD Gothic Neo
+
+# A date format pattern.
+gitcraft/src/app/graph.rs: MM/DD/YYYY @ h:mm A
+
+# The syntax highlighter's name for plain text.
+gitcraft/src/app/highlight.rs: Plain Text
+
+# A date format pattern.
+gitcraft/src/app/history.rs: MM/DD/YYYY @ h:mm A
+
+# Product names.
+gitcraft/src/app/hosting.rs: Azure DevOps
+
+# Product names and a date format pattern.
+gitcraft/src/app/left.rs: MM/DD/YYYY @ h:mm A
+gitcraft/src/app/left.rs: GITFLOW
+gitcraft/src/app/left.rs: LFS
+
+# The product name.
+gitcraft/src/app/menu.rs: GitCraft
+
+# Example values in placeholders: dates, paths, URLs, branch names and Git syntax.
+gitcraft/src/app/patches.rs: owner/repository
+
+# A macOS folder name.
+gitcraft/src/app/placement.rs: Application Support
+
+# The notification scripts for Windows and macOS.
+gitcraft/src/app/platform.rs: [Windows.UI.Notifications.ToastNotificationManager
+gitcraft/src/app/platform.rs: display notification \"{}\" with title \"{}\"
+
+# A date format pattern.
+gitcraft/src/app/prefs.rs: MM/DD/YYYY h:mm A
+
+# Product, font and encoding names, date format patterns, and the title of the SSH key GitCraft adds to a hosting service.
+gitcraft/src/app/prefs_ui.rs: Claude Code
+gitcraft/src/app/prefs_ui.rs: Copilot CLI
+gitcraft/src/app/prefs_ui.rs: Gemini CLI
+gitcraft/src/app/prefs_ui.rs: Cursor CLI
+gitcraft/src/app/prefs_ui.rs: Cascadia Code
+gitcraft/src/app/prefs_ui.rs: Cascadia Mono
+gitcraft/src/app/prefs_ui.rs: Courier New
+gitcraft/src/app/prefs_ui.rs: Fira Code
+gitcraft/src/app/prefs_ui.rs: JetBrains Mono
+gitcraft/src/app/prefs_ui.rs: Lucida Console
+gitcraft/src/app/prefs_ui.rs: Source Code Pro
+gitcraft/src/app/prefs_ui.rs: Ubuntu Mono
+gitcraft/src/app/prefs_ui.rs: Open Sans
+gitcraft/src/app/prefs_ui.rs: Segoe UI
+gitcraft/src/app/prefs_ui.rs: UTF-16 LE
+gitcraft/src/app/prefs_ui.rs: UTF-16 BE
+gitcraft/src/app/prefs_ui.rs: GitHub Enterprise Server
+gitcraft/src/app/prefs_ui.rs: GitLab Self-Managed
+gitcraft/src/app/prefs_ui.rs: Bitbucket Data Center
+gitcraft/src/app/prefs_ui.rs: Azure DevOps
+gitcraft/src/app/prefs_ui.rs: Azure DevOps Server 2022
+gitcraft/src/app/prefs_ui.rs: Forgejo (Self-Hosted)
+gitcraft/src/app/prefs_ui.rs: Jira Cloud
+gitcraft/src/app/prefs_ui.rs: Jira Data Center
+gitcraft/src/app/prefs_ui.rs: MM/DD/YYYY @ h:mm A
+gitcraft/src/app/prefs_ui.rs: MMMM D, YYYY h:mm A
+gitcraft/src/app/prefs_ui.rs: Windows PowerShell
+gitcraft/src/app/prefs_ui.rs: Git Bash
+gitcraft/src/app/prefs_ui.rs: Windows Terminal
+gitcraft/src/app/prefs_ui.rs: Codex CLI
+gitcraft/src/app/prefs_ui.rs: GitHub Copilot CLI
+gitcraft/src/app/prefs_ui.rs: GitHub Copilot
+gitcraft/src/app/prefs_ui.rs: OpenAI API
+gitcraft/src/app/prefs_ui.rs: LM Studio
+gitcraft/src/app/prefs_ui.rs: OPENPGP
+gitcraft/src/app/prefs_ui.rs: SSH
+gitcraft/src/app/prefs_ui.rs: GitCraft ({})
+
+# A date format pattern.
+gitcraft/src/app/repo.rs: %Y-%m-%d %H:%M:%S
+
+# A date format pattern.
+gitcraft/src/app/right.rs: MM/DD/YYYY @ h:mm A
+
+# Internal cache keys; never shown.
+gitcraft/src/app/textdiff.rs: {key}\0no newline
+
+# Example values in placeholders: dates, paths, URLs, branch names and Git syntax.
+gitcraft/src/app/workspace.rs: https://github.com/team/project.git
+
+# Messages between GitCraft windows; never shown.
+gitcraft/src/instance.rs: GitCraft shares no pictures
+gitcraft/src/instance.rs: no runtime folder: {e}
+gitcraft/src/instance.rs: {} folders are more than a launch hands over
+gitcraft/src/instance.rs: could not open {}: {e}
+gitcraft/src/instance.rs: could not lock {}: {e}
+
+# Command-line help and errors in the terminal.
+gitcraft/src/main.rs: GitCraft: a graphical Git client
+gitcraft/src/main.rs: Unknown language {code}. Try --help.
+gitcraft/src/main.rs: Unknown option {other}. Try --help.
+gitcraft/src/main.rs: GitCraft already started
+
+# Unit symbols shown with numbers, the same in every language: pixels and milliseconds.
+gitcraft/src/app/diff.rs: {width} × {height} px
+gitcraft/src/app/manage.rs: {ms} ms

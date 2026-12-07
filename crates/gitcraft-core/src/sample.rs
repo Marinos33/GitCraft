@@ -57,7 +57,7 @@ fn create_conflict(repo: &Path) -> Result<(), String> {
     sample_git(repo, &["commit", "-qam", "Switch to red and French"])?;
     let merge = run(repo, &["merge", "feature/theme"]);
     if merge.ok || !repo.join(".git/MERGE_HEAD").is_file() {
-        return Err(format!("Could not prepare a merge conflict. {}", merge.message()));
+        return Err(tr!("core-system-could-not-prepare-a-merge-conflict", error = merge.message()));
     }
     Ok(())
 }

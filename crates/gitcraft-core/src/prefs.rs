@@ -60,7 +60,7 @@ pub fn encode(text: &str, enc: &'static encoding_rs::Encoding, had_bom: bool) ->
         return Ok(out);
     }
     let (bytes, _, errors) = enc.encode(text);
-    if errors { return Err(format!("ENCODING_UNREPRESENTABLE: This text cannot be saved as {}. Save as UTF-8 to preserve all characters.", enc.name())); }
+    if errors { return Err(format!("ENCODING_UNREPRESENTABLE: {}", tr!("core-system-text-cannot-be-saved-as", encoding = enc.name()))); }
     Ok(bytes.into_owned())
 }
 
@@ -208,7 +208,7 @@ fn spawn_gpg(command: &mut std::process::Command) -> std::io::Result<std::proces
 /// Generate a signing key and return its fingerprint.
 pub fn gpg_generate(program: &str, name: &str, email: &str, passphrase: &str) -> Result<String, String> {
     if name.trim().is_empty() || email.trim().is_empty() {
-        return Err("Set your name and email (Profiles or Accounts) first.".into());
+        return Err(tr!("core-system-set-your-name-and-email-profiles").into());
     }
     let program = if program.trim().is_empty() { "gpg" } else { program.trim() };
     let uid = format!("{} <{}>", name.trim(), email.trim());
@@ -219,10 +219,10 @@ pub fn gpg_generate(program: &str, name: &str, email: &str, passphrase: &str) ->
         use std::os::windows::process::CommandExt;
         c.creation_flags(0x0800_0000);
     }
-    if passphrase.contains(['\r', '\n']) { return Err("A GPG passphrase cannot contain line breaks.".into()); }
+    if passphrase.contains(['\r', '\n']) { return Err(tr!("core-system-a-gpg-passphrase-cannot-contain-line").into()); }
     use std::io::Write;
     c.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
-    let mut child = spawn_gpg(&mut c).map_err(|e| format!("Could not start {program}: {e}"))?;
+    let mut child = spawn_gpg(&mut c).map_err(|e| tr!("core-system-could-not-start", program = program, error = e))?;
     if let Some(mut input) = child.stdin.take() { input.write_all(format!("{passphrase}\n").as_bytes()).map_err(|e| e.to_string())?; }
     let o = child.wait_with_output().map_err(|e| e.to_string())?;
     if !o.status.success() {
@@ -239,7 +239,7 @@ pub fn gpg_generate(program: &str, name: &str, email: &str, passphrase: &str) ->
     let out = spawn_gpg(&mut l).and_then(|child| child.wait_with_output()).map_err(|e| e.to_string())?;
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
     let fpr = text.lines().filter_map(|x| x.strip_prefix("fpr:::::::::")).next_back().map(|f| f.trim_end_matches(':').to_string());
-    fpr.ok_or_else(|| "The key was created but could not be found afterwards.".into())
+    fpr.ok_or_else(|| tr!("core-system-the-key-was-created-but-could").into())
 }
 
 pub fn gpg_export(program: &str, key: &str) -> Result<String, String> {
@@ -254,7 +254,7 @@ pub fn gpg_export(program: &str, key: &str) -> Result<String, String> {
     let o = c.output().map_err(|e| e.to_string())?;
     let s = String::from_utf8_lossy(&o.stdout).trim().to_string();
     if s.is_empty() {
-        Err(format!("No public key found for {key}"))
+        Err(tr!("core-system-no-public-key-found-for", key = key))
     } else {
         Ok(s)
     }
@@ -308,7 +308,7 @@ pub fn orig_cleanup_candidates(dir: &Path) -> Vec<OrigCandidate> {
 pub fn delete_orig_selected(dir: &Path, selected: &[OrigCandidate]) -> Result<Vec<String>, String> {
     let current = orig_cleanup_candidates(dir);
     if selected.iter().any(|chosen| !current.iter().any(|candidate| candidate.path == chosen.path && candidate.expected == chosen.expected)) {
-        return Err("The backup files or Git operation changed. Review the candidates again before deleting them.".into());
+        return Err(tr!("core-system-the-backup-files-or-git-operation").into());
     }
     let mut removed = Vec::new();
     for candidate in selected { std::fs::remove_file(dir.join(&candidate.path)).map_err(|e| e.to_string())?; removed.push(candidate.path.clone()); }

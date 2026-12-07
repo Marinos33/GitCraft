@@ -30,11 +30,11 @@ impl Theme {
 
     pub fn label(self) -> &'static str {
         match self {
-            Theme::System => "Follow system",
-            Theme::Dark => "Dark",
-            Theme::Light => "Light",
-            Theme::DarkHc => "Dark (High Contrast)",
-            Theme::LightHc => "Light (High Contrast)",
+            Theme::System => tr!("app-follow-system"),
+            Theme::Dark => tr!("app-dark"),
+            Theme::Light => tr!("app-light"),
+            Theme::DarkHc => tr!("app-dark-high-contrast"),
+            Theme::LightHc => tr!("app-light-high-contrast"),
         }
     }
 

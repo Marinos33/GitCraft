@@ -13,7 +13,7 @@ pub struct Target {
 pub fn targets(service: &str) -> Result<Vec<Target>, String> {
     let base = hosting::api_base(service);
     if hosting::host_of(service).is_empty() || base.is_empty() || (service == "azure" && base.ends_with('/')) {
-        return Err("Configure the server or organization in Preferences > Integrations.".into());
+        return Err(tr!("core-hosting-configure-the-server-or-organization-in").into());
     }
     let get = |path: &str| {
         hosting::http(
@@ -30,8 +30,8 @@ pub fn targets(service: &str) -> Result<Vec<Target>, String> {
     let pairs: Vec<(String, String)> = match service {
         "gitea" | "forgejo" | "codeberg" => {
             let profile = get("/user")?;
-            let name = profile["login"].as_str().ok_or("Missing hosting account")?.to_owned();
-            let mut destinations = vec![(name.clone(), format!("{name} (personal)"))];
+            let name = profile["login"].as_str().ok_or(tr!("core-hosting-missing-hosting-account"))?.to_owned();
+            let mut destinations = vec![(name.clone(), tr!("core-hosting-personal-account", name = name))];
             let groups = collect("/user/orgs?limit=50")?;
             destinations.extend(groups.as_array().into_iter().flatten().filter_map(|group| {
                 let name = group["username"].as_str().or(group["name"].as_str())?;
@@ -43,9 +43,9 @@ pub fn targets(service: &str) -> Result<Vec<Target>, String> {
             let v = get("/user")?;
             let name = v["login"]
                 .as_str()
-                .ok_or("Missing GitHub account")?
+                .ok_or(tr!("core-hosting-missing-github-account"))?
                 .to_string();
-            let mut destinations = vec![(name.clone(), format!("{name} (personal)"))];
+            let mut destinations = vec![(name.clone(), tr!("core-hosting-personal-account", name = name))];
             let organizations = collect("/user/orgs?per_page=100")?;
             destinations.extend(organizations.as_array().into_iter().flatten().filter_map(|org| {
                 let login = org["login"].as_str()?;
@@ -57,9 +57,9 @@ pub fn targets(service: &str) -> Result<Vec<Target>, String> {
             let v = get("/user")?;
             let name = v["username"]
                 .as_str()
-                .ok_or("Missing GitLab account")?
+                .ok_or(tr!("core-hosting-missing-gitlab-account"))?
                 .to_string();
-            let mut destinations = vec![(name.clone(), format!("{name} (personal)"))];
+            let mut destinations = vec![(name.clone(), tr!("core-hosting-personal-account", name = name))];
             let groups = collect("/groups?min_access_level=30&per_page=100")?;
             destinations.extend(groups.as_array().into_iter().flatten().filter_map(|group| {
                 Some((format!("group:{}", group["id"].as_u64()?), group["full_path"].as_str()?.to_owned()))
@@ -95,7 +95,7 @@ pub fn targets(service: &str) -> Result<Vec<Target>, String> {
                 .filter_map(|v| Some((v["id"].as_str()?.into(), v["name"].as_str()?.into())))
                 .collect()
         }
-        _ => return Err("Choose a supported hosting service.".into()),
+        _ => return Err(tr!("core-hosting-choose-a-supported-hosting-service").into()),
     };
     Ok(pairs
         .into_iter()
@@ -123,15 +123,17 @@ pub struct PublishResult {
     pub error: Option<String>,
 }
 
+/// The visibilities a destination offers, as (id, message id) pairs; show the label with
+/// `gitcraft_l10n::text`.
 pub fn visibility_options(service: &str, target: &str) -> &'static [(&'static str, &'static str)] {
     match service {
-        "azure" | "azure-server" => &[("private", "Inherited from the project")],
-        "bitbucket-server" => &[("private", "Private")],
-        "gitlab-self" => &[("private", "Private"), ("public", "Public"), ("internal", "Internal")],
+        "azure" | "azure-server" => &[("private", msg!("core-hosting-inherited-from-the-project"))],
+        "bitbucket-server" => &[("private", msg!("core-hosting-private"))],
+        "gitlab-self" => &[("private", msg!("core-hosting-private")), ("public", msg!("core-hosting-public")), ("internal", msg!("core-hosting-internal"))],
         "github" | "github-enterprise" if target.starts_with("org:") => {
-            &[("private", "Private"), ("public", "Public"), ("internal", "Internal")]
+            &[("private", msg!("core-hosting-private")), ("public", msg!("core-hosting-public")), ("internal", msg!("core-hosting-internal"))]
         }
-        _ => &[("private", "Private"), ("public", "Public")],
+        _ => &[("private", msg!("core-hosting-private")), ("public", msg!("core-hosting-public"))],
     }
 }
 
@@ -148,22 +150,22 @@ fn create_request(r: &PublishRequest) -> Result<(String, Value), String> {
             .all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))
     {
         return Err(
-            "Repository names may contain letters, numbers, hyphens, underscores and periods."
+            tr!("core-hosting-repository-names-may-contain-letters-numbers")
                 .into(),
         );
     }
     if !visibility_options(&r.service, &r.target).iter().any(|(id, _)| *id == r.visibility) {
-        return Err("This destination does not support the selected repository visibility.".into());
+        return Err(tr!("core-hosting-this-destination-does-not-support-the").into());
     }
     if !r.description.is_empty() && !supports_description(&r.service) {
-        return Err("This destination does not support repository descriptions.".into());
+        return Err(tr!("core-hosting-this-destination-does-not-support-repository").into());
     }
     let private = r.visibility == "private";
     Ok(match r.service.as_str() {
         "github" | "github-enterprise" => {
             let endpoint = if let Some(org) = r.target.strip_prefix("org:") {
                 if org.is_empty() || !org.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-') {
-                    return Err("Choose a valid organization.".into());
+                    return Err(tr!("core-hosting-choose-a-valid-organization").into());
                 }
                 format!("/orgs/{}/repos", q(org))
             } else { "/user/repos".into() };
@@ -180,7 +182,7 @@ fn create_request(r: &PublishRequest) -> Result<(String, Value), String> {
         "gitlab" | "gitlab-self" => {
             let mut body = json!({"name":r.name,"path":r.name,"description":r.description,"visibility":r.visibility,"initialize_with_readme":false});
             if let Some(group) = r.target.strip_prefix("group:") {
-                body["namespace_id"] = json!(group.parse::<u64>().ok().filter(|id| *id > 0).ok_or("Choose a valid GitLab group.")?);
+                body["namespace_id"] = json!(group.parse::<u64>().ok().filter(|id| *id > 0).ok_or(tr!("core-hosting-choose-a-valid-gitlab-group"))?);
             }
             ("/projects".into(), body)
         }
@@ -193,7 +195,7 @@ fn create_request(r: &PublishRequest) -> Result<(String, Value), String> {
             let version = if r.service == "azure" { "7.1" } else { "7.0" };
             (format!("/{}/_apis/git/repositories?api-version={version}", q(&r.target)),json!({"name":r.name,"project":{"id":r.target}}))
         }
-        _ => return Err("Choose a supported hosting service.".into()),
+        _ => return Err(tr!("core-hosting-choose-a-supported-hosting-service").into()),
     })
 }
 
@@ -205,21 +207,21 @@ fn created_url(service: &str, v: &Value) -> Result<String, String> {
             .filter_map(|link| link["href"].as_str()).find(|href| href.starts_with("https://")),
         "azure" | "azure-server" => v["remoteUrl"].as_str(),
         _ => None,
-    }.ok_or("The service created the repository but returned no clone URL. Check your account before trying again.")?;
+    }.ok_or(tr!("core-hosting-the-service-created-the-repository-but"))?;
     let mut parsed = url::Url::parse(url).map_err(|_| {
-        "The created repository returned an invalid URL. Check your account before trying again."
+        tr!("core-hosting-the-created-repository-returned-an-invalid")
     })?;
     let authority = url::Url::parse(&format!("https://{}", hosting::host_of(service))).ok();
     if parsed.scheme() != "https" || parsed.password().is_some() || parsed.query().is_some() || parsed.fragment().is_some() ||
         authority.is_none_or(|expected| expected.origin() != parsed.origin()) {
-        return Err("The created repository returned an unexpected URL. Check your account before trying again.".into());
+        return Err(tr!("core-hosting-the-created-repository-returned-an-unexpected").into());
     }
     let _ = parsed.set_username("");
     if service == "azure-server" && hosting::azure_server_base().is_none_or(|base| !parsed.as_str().strip_prefix(&base).is_some_and(|path| path.starts_with('/'))) {
-        return Err("The created repository belongs to a different Azure collection.".into());
+        return Err(tr!("core-hosting-the-created-repository-belongs-to-a").into());
     }
     if service == "forgejo" && hosting::forgejo_remote(&hosting::config().forgejo_host, parsed.as_str()).is_none() {
-        return Err("The created repository URL is outside the configured Forgejo instance. Check Forgejo's public URL setting.".into());
+        return Err(tr!("core-hosting-the-created-repository-url-is-outside").into());
     }
     Ok(parsed.into())
 }
@@ -231,7 +233,7 @@ fn preflight(dir: &Path, r: &PublishRequest) -> Result<(), String> {
         || r.remote.contains('/')
         || !git::run(dir, &["check-ref-format", &remote_ref]).ok
     {
-        return Err("Enter a valid remote name.".into());
+        return Err(tr!("core-hosting-enter-a-valid-remote-name").into());
     }
     let branch = git::run(dir, &["symbolic-ref", "-q", "HEAD"]);
     let head = git::run(dir, &["rev-parse", "--verify", "HEAD"]);
@@ -239,7 +241,7 @@ fn preflight(dir: &Path, r: &PublishRequest) -> Result<(), String> {
         || branch.stdout.trim() != format!("refs/heads/{}", r.branch)
         || (if r.head.is_empty() { head.ok } else { !head.ok || head.stdout.trim() != r.head })
     {
-        return Err("The checked-out branch or commit changed. Close this panel and review the branch before publishing.".into());
+        return Err(tr!("core-hosting-the-checked-out-branch-or-commit").into());
     }
     Ok(())
 }
@@ -253,14 +255,14 @@ pub fn publish(
         let (path, body) = create_request(r)?;
         if !targets(&r.service)?.iter().any(|t| t.id == r.target) {
             return Err(
-                "The selected account, workspace or project is no longer available.".into(),
+                tr!("core-hosting-the-selected-account-workspace-or-project").into(),
             );
         }
         let response=hosting::http("POST",&format!("{}{path}",hosting::api_base(&r.service)),&hosting::auth(&r.service)?,Some(body))
-            .map_err(|error|format!("{error}\nCheck your account for the repository before retrying; a lost response can occur after creation."))?;
+            .map_err(|error|tr!("core-hosting-check-your-account-for-the-repository", error = error))?;
         let url = created_url(&r.service, &response)?;
         if !visibility_matches(r, &response) {
-            return Err(format!("The service created {url} but did not confirm the requested {} visibility. Verify the repository's access before connecting or pushing.", r.visibility));
+            return Err(tr!("core-hosting-the-service-created-but-did-not", url = url, visibility = r.visibility));
         }
         Ok(url)
     })
@@ -295,7 +297,7 @@ fn publish_with(
         return Err(remotes.message());
     }
     if remotes.stdout.lines().any(|name| name == r.remote) {
-        return Err("That remote already exists. Choose another name or use the URL tab.".into());
+        return Err(tr!("core-hosting-that-remote-already-exists-choose-another").into());
     }
     let url = create()?;
     Ok(finish(dir, r, &url, jobs))
@@ -334,7 +336,7 @@ fn finish(dir: &Path, r: &PublishRequest, url: &str, jobs: &crate::jobs::Jobs) -
                 || current.stdout.trim() != url
                 || fetch.stdout.trim() != url
             {
-                return Err("The remote URL changed. Review it before pushing.".into());
+                return Err(tr!("core-hosting-the-remote-url-changed-review-it").into());
             }
         } else {
             let out = git::run(dir, &["remote", "add", "--", &r.remote, url]);
@@ -384,10 +386,7 @@ fn finish(dir: &Path, r: &PublishRequest, url: &str, jobs: &crate::jobs::Jobs) -
     ] {
         let out = git::run(dir, &args.iter().map(String::as_str).collect::<Vec<_>>());
         if !out.ok {
-            result.error = Some(format!(
-                "The branch was pushed, but its upstream could not be saved: {}",
-                out.message()
-            ));
+            result.error = Some(tr!("core-hosting-the-branch-was-pushed-but-its", message = out.message()));
             break;
         }
     }
@@ -420,8 +419,8 @@ fn initialize_with(
     request.branch = branch.stdout.trim().strip_prefix("refs/heads/").unwrap_or_default().to_owned();
     request.head = git::run(dir, &["rev-parse", "--verify", "HEAD"]).stdout.trim().to_owned();
     let warning = match publish(dir, &request) {
-        Ok(result) => result.error.map(|error| format!("The hosted repository was created at {}, but setup did not finish. {error}", result.url)),
-        Err(error) => Some(format!("The local repository was created. Publishing did not finish. {error}")),
+        Ok(result) => result.error.map(|error| tr!("core-hosting-the-hosted-repository-was-created-at", url = result.url, error = error)),
+        Err(error) => Some(tr!("core-hosting-the-local-repository-was-created-publishing", error = error)),
     };
     if let Some(warning) = warning {
         local.warning = Some(match local.warning {

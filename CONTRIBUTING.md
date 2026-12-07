@@ -27,6 +27,8 @@ cargo test --locked --workspace -- --test-threads=1
 node --test scripts/changelog-release.test.mjs
 ```
 
+Put text that people read in the window in the translation catalogs rather than in the code. See [docs/TRANSLATING.md](docs/TRANSLATING.md) for adding a message, translating GitCraft, or adding a language.
+
 Run the app with `cargo run --locked` and exercise the affected behavior in a disposable repository. For Git operations, check the resulting branch, index, and working tree as well as the visible result.
 
 See [TESTING.md](TESTING.md) for Ubuntu/WSL and macOS setup and the desktop smoke-test checklist. Pull requests run the test workflow on Windows, Ubuntu, and macOS.

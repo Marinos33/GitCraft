@@ -9,7 +9,7 @@ fn spawn(mut c: Command) -> Result<(), String> {
         use std::os::windows::process::CommandExt;
         c.creation_flags(0x0800_0000);
     }
-    c.spawn().map(|_| ()).map_err(|e| format!("Could not start {:?}: {e}", c.get_program()))
+    c.spawn().map(|_| ()).map_err(|e| tr!("core-system-could-not-start", program = format!("{:?}", c.get_program()), error = e))
 }
 
 /// Split an argument string, keeping "quoted parts" together, then fill in $REPO_PATH and $FILE.
@@ -117,20 +117,20 @@ pub fn editor_launcher(tool: &str, exe: &str) -> Result<String, String> {
     if tool == "custom" {
         let exe = exe.trim();
         if exe.is_empty() {
-            return Err("Choose an editor executable.".into());
+            return Err(tr!("core-system-choose-an-editor-executable").into());
         }
         return find_program(exe).map(|program| program.display().to_string())
-            .ok_or_else(|| "The executable was not found. Browse to its full path or use a command on PATH.".into());
+            .ok_or_else(|| tr!("core-system-the-executable-was-not-found-browse").into());
     }
-    let cmd = editor_command(tool).ok_or_else(|| "This editor has no launcher on this platform.".to_owned())?;
+    let cmd = editor_command(tool).ok_or_else(|| tr!("core-system-this-editor-has-no-launcher-on").to_owned())?;
     if let Some(program) = find_program(cmd) {
         return Ok(program.display().to_string());
     }
     #[cfg(target_os = "macos")]
     if let Some(app) = mac_editor_name(tool) {
-        return Ok(format!("{app} via Launch Services. Use Open sample to verify."));
+        return Ok(tr!("core-system-via-launch-services-use-open-sample", app = app));
     }
-    Err(format!("The {cmd} launcher was not found on PATH. Choose a custom executable if the editor is installed."))
+    Err(tr!("core-system-the-launcher-was-not-found-on", cmd = cmd))
 }
 
 /// Owns the temporary file for as long as the app may have it open in an editor.
@@ -139,11 +139,11 @@ pub struct EditorSample {
 }
 
 pub fn open_editor_sample(tool: &str, exe: &str, file_args: &str) -> Result<EditorSample, String> {
-    let directory = tempfile::Builder::new().prefix("gitcraft-editor-").tempdir().map_err(|e| format!("Could not create a temporary folder: {e}"))?;
+    let directory = tempfile::Builder::new().prefix("gitcraft-editor-").tempdir().map_err(|e| tr!("core-system-could-not-create-a-temporary-folder", error = e))?;
     let filename = "GitCraft editor sample.txt";
     std::fs::write(directory.path().join(filename), "GitCraft external editor test.\n\nThis temporary file is safe to edit.\n")
-        .map_err(|e| format!("Could not write the sample file: {e}"))?;
-    let folder = directory.path().to_str().ok_or_else(|| "The temporary folder path is not valid UTF-8.".to_owned())?;
+        .map_err(|e| tr!("core-system-could-not-write-the-sample-file", error = e))?;
+    let folder = directory.path().to_str().ok_or_else(|| tr!("core-system-the-temporary-folder-path-is-not").to_owned())?;
     open_editor(folder, Some(filename), tool, exe, file_args, "")?;
     Ok(EditorSample { _directory: directory })
 }
@@ -153,24 +153,24 @@ pub fn open_editor(repo: &str, file: Option<&str>, tool: &str, exe: &str, file_a
     let full_file = file.map(|f| std::path::Path::new(repo).join(f).to_string_lossy().into_owned());
     if tool == "custom" {
         if exe.trim().is_empty() {
-            return Err("Choose the editor executable in Preferences > External Tools.".into());
+            return Err(tr!("core-system-choose-the-editor-executable-in-preferences").into());
         }
         let template = if full_file.is_some() { if file_args.trim().is_empty() { "\"$FILE\"" } else { file_args } } else if repo_args.trim().is_empty() { "\"$REPO_PATH\"" } else { repo_args };
         let mut c = Command::new(exe.trim());
         c.args(split_args(template, repo, full_file.as_deref().unwrap_or(""))).current_dir(repo);
         return spawn(c);
     }
-    let cmd = editor_command(tool).ok_or_else(|| "Choose a supported editor in Preferences > External Tools.".to_owned())?;
+    let cmd = editor_command(tool).ok_or_else(|| tr!("core-system-choose-a-supported-editor-in-preferences").to_owned())?;
     let target = full_file.unwrap_or_else(|| repo.into());
     if let Some(program) = find_program(cmd) { return spawn(editor_process(&program, &target, repo)); }
     #[cfg(target_os = "macos")]
     {
-        let app = mac_editor_name(tool).ok_or_else(|| format!("Editor launcher {cmd} wasn't found."))?;
+        let app = mac_editor_name(tool).ok_or_else(|| tr!("core-system-editor-launcher-wasnt-found", cmd = cmd))?;
         // Wait for Launch Services to confirm that the requested app was found.
         return open_mac_app(app, &target);
     }
     #[cfg(not(target_os = "macos"))]
-    Err(format!("Editor launcher {cmd} wasn't found. Choose its executable in Preferences > External Tools."))
+    Err(tr!("core-system-editor-launcher-wasnt-found-choose-its", cmd = cmd))
 }
 
 #[cfg(target_os = "macos")]
@@ -185,7 +185,7 @@ fn mac_editor_name(tool: &str) -> Option<&'static str> {
 #[cfg(target_os = "macos")]
 fn open_mac_app(app: &str, path: &str) -> Result<(), String> {
     let result = Command::new("/usr/bin/open").args(["-a", app, path]).output().map_err(|error| error.to_string())?;
-    if result.status.success() { Ok(()) } else { Err(format!("Could not open {app}: {}", String::from_utf8_lossy(&result.stderr).trim())) }
+    if result.status.success() { Ok(()) } else { Err(tr!("core-system-could-not-open", app = app, stderr = String::from_utf8_lossy(&result.stderr).trim())) }
 }
 
 fn spawn_terminal(mut command: Command) -> Result<(), String> {
@@ -194,14 +194,14 @@ fn spawn_terminal(mut command: Command) -> Result<(), String> {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x0000_0010); // CREATE_NEW_CONSOLE
     }
-    command.spawn().map(|_| ()).map_err(|error| format!("Could not start {:?}: {error}", command.get_program()))
+    command.spawn().map(|_| ()).map_err(|error| tr!("core-system-could-not-start", program = format!("{:?}", command.get_program()), error = error))
 }
 
 /// Open a terminal app in the repository folder.
 pub fn open_terminal(repo: &str, tool: &str, exe: &str, args: &str) -> Result<(), String> {
     if tool == "custom" {
         if exe.trim().is_empty() {
-            return Err("Choose the terminal executable in Preferences > External Tools.".into());
+            return Err(tr!("core-system-choose-the-terminal-executable-in-preferences").into());
         }
         let mut command = Command::new(exe.trim());
         command.args(split_args(args, repo, "")).current_dir(repo);
@@ -219,16 +219,16 @@ pub fn open_terminal(repo: &str, tool: &str, exe: &str, args: &str) -> Result<()
                 let result = Command::new("/usr/bin/open").args(["-n", "-a", "Ghostty", "--args", &format!("--working-directory={repo}")]).output().map_err(|error| error.to_string())?;
                 if result.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&result.stderr).trim().into()) }
             }
-            _ => Err("Choose a supported terminal in Preferences > External Tools.".into()),
+            _ => Err(tr!("core-system-choose-a-supported-terminal-in-preferences").into()),
         };
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        if tool != "default" { return Err("Choose a supported terminal in Preferences > External Tools.".into()); }
+        if tool != "default" { return Err(tr!("core-system-choose-a-supported-terminal-in-preferences").into()); }
         let configured = std::env::var("TERMINAL").ok();
         let program = configured.as_deref().and_then(find_program).or_else(|| {
             ["xdg-terminal-exec", "x-terminal-emulator", "gnome-terminal", "konsole", "xfce4-terminal", "kitty", "alacritty", "wezterm", "xterm"].into_iter().find_map(find_program)
-        }).ok_or("No terminal launcher found. Choose one in Preferences > External Tools.")?;
+        }).ok_or(tr!("core-system-no-terminal-launcher-found-choose-one"))?;
         let mut command = Command::new(&program);
         match program.file_name().and_then(|name| name.to_str()) {
             Some("gnome-terminal" | "konsole" | "xfce4-terminal" | "alacritty") => { command.arg(format!("--working-directory={repo}")); }
@@ -263,13 +263,13 @@ fn windows_terminal(repo: &str, tool: &str) -> Result<Command, String> {
             command
         }
         "gitbash" => {
-            let program = git_for_windows_program("git-bash.exe").ok_or("Git Bash wasn't found next to the configured Git executable.")?;
+            let program = git_for_windows_program("git-bash.exe").ok_or(tr!("core-system-git-bash-wasnt-found-next-to"))?;
             let mut command = Command::new(program);
             command.arg(format!("--cd={repo}"));
             command
         }
         "default" | "cmd" => Command::new("cmd.exe"),
-        _ => return Err("Choose a supported terminal in Preferences > External Tools.".into()),
+        _ => return Err(tr!("core-system-choose-a-supported-terminal-in-preferences").into()),
     };
     command.current_dir(repo);
     Ok(command)
@@ -343,7 +343,7 @@ pub fn argument_fields(text: &str) -> Result<Vec<String>, String> {
             _ => {current.push(ch);started=true;},
         }
     }
-    if quote.is_some() {return Err("Custom flags contain an unclosed quote.".into());}
+    if quote.is_some() {return Err(tr!("core-system-custom-flags-contain-an-unclosed-quote").into());}
     if started {output.push(current);}Ok(output)
 }
 

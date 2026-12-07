@@ -103,6 +103,7 @@ SectionEnd
 
 [dependencies]
 gitcraft-core = { path = "../gitcraft-core" }
+gitcraft-l10n = { path = "../gitcraft-l10n" }
 eframe = { version = "0.37", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland", "accesskit"] }
 # Without this the system clipboard is off.
 egui-wgpu = "0.37"
