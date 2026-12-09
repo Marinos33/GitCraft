@@ -1223,6 +1223,10 @@ impl App {
     }
 
     pub(crate) fn act_quiet(&mut self, tab: u64, action: Action, quiet: bool) {
+        if self.update.installing() {
+            self.toast(false, tr!("app-wait-for-the-update-to-finish"));
+            return;
+        }
         let mut action = action;
         let path = match self.repo(tab) {
             Some(r) => r.path.clone(),
@@ -1254,7 +1258,12 @@ impl App {
     }
 
     pub(crate) fn act_from_ref_dialog(&mut self, tab: u64, action: Action) {
+        let installing = self.update.installing();
         let Some(dialog) = self.dialog.as_mut() else { return };
+        if installing {
+            dialog.error = Some(tr!("app-wait-for-the-update-to-finish").into());
+            return;
+        }
         let token = dialog.token;
         let Some(repo) = self.repos.get_mut(&tab) else {
             dialog.error = Some(tr!("repo-the-repository-is-no-longer-open").into());

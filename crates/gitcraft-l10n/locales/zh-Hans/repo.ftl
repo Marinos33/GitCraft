@@ -56,6 +56,7 @@ repo-ai-confidence =
     }
 repo-the-conflict-or-your-output-changed = 冲突或你的输出已更改。过时的 AI 建议没有应用。
 repo-the-output-was-being-saved-so = 输出正在保存，因此没有应用 AI 建议。保存完成后请再试一次。
+repo-the-update-is-installing-so-the-ai = GitCraft 正在安装更新，因此没有应用 AI 建议。
 repo-ai-suggestion-is-in-the-output = AI 建议已放入“输出” - 请审阅，然后点击“保存输出”
 
 repo-file-history = 文件历史

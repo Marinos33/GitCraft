@@ -361,7 +361,7 @@ impl App {
                     texts: [v.old.as_deref().unwrap_or(""), v.new.as_deref().unwrap_or("")],
                     unicode: cache.unicode.as_ref(),
                 };
-                super::diff::compare_view(ui, ui.scope_id().with(("hist_cmp", &key)), (cache.generation, ignore_ws), cmp, &prefs, split, wrap, hl, source, false, false, &mut r.diff_ui.jump, None);
+                super::diff::compare_view(ui, ui.scope_id().with(("hist_cmp", &key)), (cache.generation, ignore_ws), None, cmp, &prefs, split, wrap, hl, source, false, false, &mut r.diff_ui.jump, None);
             }
             _ => {
                 let wanted = (ignore_ws, None, dark);

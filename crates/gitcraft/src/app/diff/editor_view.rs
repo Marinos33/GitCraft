@@ -133,6 +133,7 @@ fn show_file_editor(
             file.wrap,
             file.dark,
             file.prefs,
+            d.editor,
             revision,
             d.find.hit(),
             reveal,
@@ -326,6 +327,7 @@ pub(super) fn edit_comparison(
         file.wrap,
         file.dark,
         file.prefs,
+        d.editor,
         (file.generation, None),
         None,
         false,
@@ -1575,7 +1577,7 @@ mod editor_tests {
                 |ui| {
                     gutter_id = ui
                         .scope_id()
-                        .with(("file_hl", file))
+                        .with(("file_hl", file, draft.editor))
                         .with(("fold_line", row));
                     file_editor(
                         ui,
@@ -2102,7 +2104,7 @@ mod editor_tests {
                     ..Default::default()
                 },
                 |ui| {
-                    selection = ui.scope_id().with(("file_hl", file)).with("selection");
+                    selection = ui.scope_id().with(("file_hl", file, state.editor)).with("selection");
                     file_editor(
                         ui,
                         &mut state,

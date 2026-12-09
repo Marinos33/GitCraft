@@ -423,6 +423,9 @@ impl App {
     }
 
     fn save_draft_format(&mut self, tab: u64, format: gitcraft_core::files::SaveFormat, reviewed: Option<String>) -> bool {
+        if self.update.installing() {
+            return false;
+        }
         let Some(r) = self.repo_mut(tab) else { return false };
         let (Some(target), Some(draft)) = (r.diff_ui.target.clone(), r.diff_ui.draft.clone()) else { return false };
         if r.diff_ui.saving {
@@ -639,7 +642,7 @@ impl App {
             later.push(Box::new(move |app| app.want_lfs_locks(tab)));
         }
         let can_edit_locked = !lockable || lock.as_ref().is_some_and(|l| l.ours);
-        let editable = v.is_some_and(|v| v.editable && !v.binary) && can_edit_locked;
+        let editable = v.is_some_and(|v| v.editable && !v.binary) && can_edit_locked && !self.update.installing();
         let w = ui.available_width();
         if v.is_some_and(|v| v.decoding_loss) {
             let (bar, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
@@ -812,7 +815,7 @@ impl App {
                             r.diff_ui.file_view = true;
                         }
                     }
-                    if r.diff_ui.editing {
+                    if r.diff_ui.editing && !self.update.installing() {
                         if widgets::button(ui, Kind::Success, Some(Icon::Save), tr!("diff-save-changes"), 22.0, r.diff_ui.draft.is_some()).tip(tr!("diff-save-ctrl-s")).clicked() {
                             later.push(Box::new(move |app| {
                                 app.save_draft(tab, false);
@@ -938,9 +941,9 @@ impl App {
             return;
         }
         let dark = c.dark;
-        let editing = r.diff_ui.editing && can_edit_locked;
+        let editing = r.diff_ui.editing && can_edit_locked && !self.update.installing();
         let generation = cache.map_or(0, |entry| entry.generation);
-        if r.diff_ui.file_view && r.diff_ui.md_preview && !editing && is_markdown(&target.file) {
+        if r.diff_ui.file_view && r.diff_ui.md_preview && !editing && r.diff_ui.draft.is_none() && is_markdown(&target.file) {
             let text = v.new.as_deref().or(v.old.as_deref()).unwrap_or("");
             egui::ScrollArea::vertical().id_salt(("md_preview", &key)).auto_shrink([false, false]).show(ui, |ui| {
                 egui::Frame::new().inner_margin(egui::Margin::same(16)).show(ui, |ui| {
@@ -1002,15 +1005,17 @@ impl App {
                         }
                     });
                 }
+                let draft_revision = r.diff_ui.draft.as_ref().map(|_| (r.diff_ui.editor, r.diff_ui.edits));
                 let original = v.new.is_none() || r.diff_ui.find_original && v.old.is_some();
-                let text = if original { v.old.as_deref() } else { v.new.as_deref() }.unwrap_or("");
-                let reveal = r.diff_ui.find.bar(ui, text, (generation, None));
+                let shown = r.diff_ui.draft.as_deref().or(v.new.as_deref()).unwrap_or("");
+                let text = if original { v.old.as_deref().unwrap_or("") } else { shown };
+                let reveal = r.diff_ui.find.bar(ui, text, (generation, draft_revision.map(|(_, edits)| edits)));
                 let search = r.diff_ui.find.hit().map(|hit| ComparisonSearch { hit, original, reveal });
                 let input = ComparisonSource {
-                    texts: [v.old.as_deref().unwrap_or(""), v.new.as_deref().unwrap_or("")],
+                    texts: [v.old.as_deref().unwrap_or(""), shown],
                     unicode: cache.unicode.as_ref(),
                 };
-                return compare_view(ui, comparison_id, (generation, ignore_ws), comparison, &prefs, mode == "split", wrap, hl, input, next, prev, &mut r.diff_ui.jump, search);
+                return compare_view(ui, comparison_id, (generation, ignore_ws), draft_revision, comparison, &prefs, mode == "split", wrap, hl, input, next, prev, &mut r.diff_ui.jump, search);
             }
             return note(ui, tr!("diff-comparing"), false);
         }
@@ -1444,8 +1449,14 @@ fn char_width(ui: &Ui, font: &FontId) -> f32 {
 
 /// The whole file compared, inline (one column) or split (old left, new right). With `wrap`,
 /// long lines continue on the next screen lines instead of scrolling sideways.
+/// The caches of a comparison, keyed by the editor and edit count of the draft it shows. A new
+/// editor can reuse an edit count, so its identity is part of the key too.
+fn comparison_cache_id(id: egui::Id, draft_revision: Option<(u64, u64)>) -> egui::Id {
+    draft_revision.map_or(id, |(editor, edits)| id.with(("draft", editor, edits)))
+}
+
 #[allow(clippy::too_many_arguments)]
-pub(super) fn compare_view(ui: &mut Ui, id: egui::Id, revision: (u64, bool), cmp: &Comparison, prefs: &EditorPrefs, split: bool, wrap: bool, hl: &(bool, Vec<Runs>, Vec<Runs>), source: ComparisonSource<'_>, next: bool, prev: bool, jump: &mut Option<f32>, search: Option<ComparisonSearch<'_>>) {
+pub(super) fn compare_view(ui: &mut Ui, id: egui::Id, revision: (u64, bool), draft_revision: Option<(u64, u64)>, cmp: &Comparison, prefs: &EditorPrefs, split: bool, wrap: bool, hl: &(bool, Vec<Runs>, Vec<Runs>), source: ComparisonSource<'_>, next: bool, prev: bool, jump: &mut Option<f32>, search: Option<ComparisonSearch<'_>>) {
     let c = p();
     let compose_emoji = super::fonts::use_emoji_font(ui.ctx());
     let font = &prefs.font;
@@ -1467,8 +1478,9 @@ pub(super) fn compare_view(ui: &mut Ui, id: egui::Id, revision: (u64, bool), cmp
     let full_cols = columns(full);
     let left_cols = columns(full * ratio);
     let right_cols = columns(full * (1.0 - ratio));
-    let tops_id = id.with("comparison_tops");
-    let geometry = id.with((revision, split, wrap, full_cols, left_cols, right_cols, height.to_bits()));
+    let cache_id = comparison_cache_id(id, draft_revision);
+    let tops_id = cache_id.with("comparison_tops");
+    let geometry = cache_id.with((revision, split, wrap, full_cols, left_cols, right_cols, height.to_bits()));
     let cached = ui.data_mut(|d| d.get_temp::<(egui::Id, Arc<Vec<f32>>)>(tops_id));
     let tops = cached.filter(|(key, _)| *key == geometry).map(|(_, tops)| tops).unwrap_or_else(|| {
         let tops = if !wrap {
@@ -1530,8 +1542,8 @@ pub(super) fn compare_view(ui: &mut Ui, id: egui::Id, revision: (u64, bool), cmp
         let split_x = origin.x + viewport.left();
         let half = viewport.width() * ratio;
         let painter = ui.painter().clone();
-        let selection_revision = (revision.0, None);
-        let indices = [0, 1].map(|side| cached_file_lines(ui, id.with(("comparison_index", side)), selection_revision, source.texts[side]));
+        let selection_revision = (revision.0, draft_revision.map(|(_, edits)| edits));
+        let indices = [0, 1].map(|side| cached_file_lines(ui, cache_id.with(("comparison_index", side)), selection_revision, source.texts[side]));
         let clip = ui.clip_rect().intersect(body);
         let divider = split_x + half;
         let left_edge = (divider - 4.0).max(clip.left());
@@ -1541,7 +1553,7 @@ pub(super) fn compare_view(ui: &mut Ui, id: egui::Id, revision: (u64, bool), cmp
         let selection = [0, 1].map(|side| {
             (split || side == 1).then(|| {
                 let rect = if split { [left, right][side] } else { whole };
-                PreviewSelection::new(ui, id.with(("comparison_selection", split, side)), rect, selection_revision, source.texts, side)
+                PreviewSelection::new(ui, cache_id.with(("comparison_selection", split, side)), rect, selection_revision, source.texts, side)
             })
         });
         let [mut original, mut modified] = selection;
@@ -1681,6 +1693,15 @@ fn comparison_line(cmp: &Comparison, split: bool, original: bool, number: usize)
 
 #[cfg(test)]
 #[test]
+fn comparison_caches_separate_editors_and_edits() {
+    let id = egui::Id::unique("comparison_cache");
+    assert_eq!(comparison_cache_id(id, None), id);
+    assert_ne!(comparison_cache_id(id, Some((1, 7))), comparison_cache_id(id, Some((2, 7))));
+    assert_ne!(comparison_cache_id(id, Some((1, 7))), comparison_cache_id(id, Some((1, 8))));
+}
+
+#[cfg(test)]
+#[test]
 fn headless_comparison_search_tracks_original_and_modified_line_numbers() {
     let cmp = textdiff::compare("heading\nremoved\n", "heading\nadded\nmore\n", false);
     assert_eq!(comparison_line(&cmp, false, true, 1), Some(1));
@@ -1705,7 +1726,7 @@ fn headless_split_overview_paints_both_sides_and_navigates_at_high_dpi() {
                 events,
                 ..Default::default()
             },
-            |ui| compare_view(ui, id, (1, false), &cmp, &prefs, split, true, &(true, Vec::new(), Vec::new()), ComparisonSource { texts: ["", ""], unicode: None }, false, false, &mut None, None),
+            |ui| compare_view(ui, id, (1, false), None, &cmp, &prefs, split, true, &(true, Vec::new(), Vec::new()), ComparisonSource { texts: ["", ""], unicode: None }, false, false, &mut None, None),
         );
         out.textures_delta.clear();
         out.shapes
@@ -1757,7 +1778,7 @@ fn headless_unicode_decorations_cover_original_and_modified_comparisons() {
                 screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(900.0, 500.0))),
                 ..Default::default()
             },
-            |ui| compare_view(ui, id, (1, false), &cmp, &prefs, split, true, &(true, Vec::new(), Vec::new()), ComparisonSource { texts: [old, new], unicode: Some(&data) }, false, false, &mut None, None),
+            |ui| compare_view(ui, id, (1, false), None, &cmp, &prefs, split, true, &(true, Vec::new(), Vec::new()), ComparisonSource { texts: [old, new], unicode: Some(&data) }, false, false, &mut None, None),
         );
         outcome.textures_delta.clear();
         let markers: Vec<_> = outcome.shapes.iter().filter_map(|shape| {
@@ -1791,7 +1812,7 @@ fn headless_read_only_split_selects_and_copies_each_source() {
                 events,
                 ..Default::default()
             },
-            |ui| compare_view(ui, id, (1, false), &cmp, &prefs, true, false, &(true, Vec::new(), Vec::new()), ComparisonSource { texts: [old, new], unicode: None }, false, false, &mut None, None),
+            |ui| compare_view(ui, id, (1, false), None, &cmp, &prefs, true, false, &(true, Vec::new(), Vec::new()), ComparisonSource { texts: [old, new], unicode: None }, false, false, &mut None, None),
         );
         outcome.textures_delta.clear();
         outcome.platform_output.commands.into_iter().filter_map(|command| {
@@ -1817,6 +1838,49 @@ fn headless_read_only_split_selects_and_copies_each_source() {
     run(vec![pointer(point, false)]);
     let select_all = Event::Key { key: Key::A, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::COMMAND };
     assert_eq!(run(vec![select_all, Event::Copy]), [new]);
+}
+
+#[cfg(test)]
+#[test]
+fn headless_read_only_copy_uses_the_draft_after_a_disk_view() {
+    use egui::{Event, Key, Modifiers, OutputCommand, PointerButton, RawInput};
+    let ctx = egui::Context::default();
+    let old = "";
+    let disk: String = (0..130).map(|i| format!("{i:0<100}\n")).collect();
+    let draft: String = (0..70).map(|_| "x\n").collect();
+    let cmp_disk = textdiff::compare(old, &disk, false);
+    let cmp_draft = textdiff::compare(old, &draft, false);
+    let prefs = EditorPrefs { font: FontId::monospace(12.0), tab: 4, crlf: false, syntax: false, numbers: true };
+    for (n, split) in [false, true].into_iter().enumerate() {
+        let id = egui::Id::unique(("draft_copy", n));
+        let editor = 10 + n as u64;
+        let edits = 7;
+        let revision = Some((editor, edits));
+        let run = |cmp: &Comparison, texts: [&str; 2], draft_revision: Option<(u64, u64)>, events: Vec<Event>| {
+            let mut outcome = ctx.run_ui(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(900.0, 500.0))),
+                    events,
+                    ..Default::default()
+                },
+                |ui| compare_view(ui, id, (1, false), draft_revision, cmp, &prefs, split, false, &(true, Vec::new(), Vec::new()), ComparisonSource { texts, unicode: None }, false, false, &mut None, None),
+            );
+            outcome.textures_delta.clear();
+            outcome.platform_output.commands.into_iter().filter_map(|command| {
+                if let OutputCommand::CopyText(text) = command { Some(text) } else { None }
+            }).collect::<Vec<_>>()
+        };
+        // Populate the disk-text caches first, then switch to the draft as installation does.
+        run(&cmp_disk, [old, &disk], None, vec![]);
+        run(&cmp_draft, [old, &draft], revision, vec![]);
+        let pane = ctx.read_response(comparison_cache_id(id, revision).with(("comparison_selection", split, 1))).unwrap().rect;
+        let point = pos2(pane.left() + 2.0, pane.top() + 8.0);
+        let pointer = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        run(&cmp_draft, [old, &draft], revision, vec![Event::PointerMoved(point), pointer(point, true)]);
+        run(&cmp_draft, [old, &draft], revision, vec![pointer(point, false)]);
+        let select_all = Event::Key { key: Key::A, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::COMMAND };
+        assert_eq!(run(&cmp_draft, [old, &draft], revision, vec![select_all, Event::Copy]), [draft.clone()], "split={split}");
+    }
 }
 
 /// The file, read-only, with line numbers and colours.
@@ -1869,13 +1933,13 @@ fn cached_file_lines(ui: &Ui, id: egui::Id, revision: FileRevision, text: &str) 
 }
 
 #[allow(clippy::too_many_arguments)]
-fn file_lines(ui: &mut Ui, file: &str, text: &str, wrap: bool, dark: bool, prefs: &EditorPrefs, revision: FileRevision, hit: Option<&find::Match>, reveal: bool, view: FileLines<'_>) -> split_view::Pane {
+fn file_lines(ui: &mut Ui, file: &str, text: &str, wrap: bool, dark: bool, prefs: &EditorPrefs, editor: u64, revision: FileRevision, hit: Option<&find::Match>, reveal: bool, view: FileLines<'_>) -> split_view::Pane {
     let c = p();
     let compose_emoji = super::fonts::use_emoji_font(ui.ctx());
     let font = &prefs.font;
     let height = view.row_height.unwrap_or_else(|| editor_line_height(font));
     let gutter = if prefs.numbers { GUTTER } else if view.folds.as_deref().is_some_and(folding::Folds::any) { 18.0 } else { 0.0 };
-    let id = ui.scope_id().with(("file_hl", file));
+    let id = ui.scope_id().with(("file_hl", file, editor));
     type CachedSyntax = Arc<Mutex<ParseCache<FileHighlightKey, Vec<Runs>>>>;
     let parsed = ui.data_mut(|data| {
         data.get_temp::<CachedSyntax>(id).unwrap_or_else(|| {

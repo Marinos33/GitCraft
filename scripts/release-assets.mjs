@@ -82,11 +82,11 @@ bundle("windows-arm64", "-setup.exe", ["windows-aarch64", "windows-aarch64-nsis"
 bundle("macos", ".dmg");
 bundle("macos", ".app.tar.gz", ["darwin-aarch64", "darwin-x86_64"]);
 bundle("linux", ".AppImage", ["linux-x86_64"]);
-bundle("linux", ".deb");
-bundle("linux", ".rpm");
+bundle("linux", ".deb", ["linux-x86_64-deb"]);
+bundle("linux", ".rpm", ["linux-x86_64-rpm"]);
 bundle("linux-arm64", ".AppImage", ["linux-aarch64"]);
-bundle("linux-arm64", ".deb");
-bundle("linux-arm64", ".rpm");
+bundle("linux-arm64", ".deb", ["linux-aarch64-deb"]);
+bundle("linux-arm64", ".rpm", ["linux-aarch64-rpm"]);
 
 writeFileSync(join(output, "latest.json"), JSON.stringify({
   version,

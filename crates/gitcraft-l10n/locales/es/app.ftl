@@ -61,6 +61,8 @@ app-install-gitcraft-and-restart = Instalar GitCraft { $version } y reiniciar
 app-update-ready-restart-gitcraft = Actualización lista (reinicia GitCraft)
 app-downloading-update = Descargando actualización…
 app-downloading-update-2 = Descargando actualización { $percent } %
+app-installing-gitcraft-update = Instalando la actualización de GitCraft…
+app-wait-for-the-update-to-finish = Espera a que termine la actualización antes de iniciar otra operación.
 app-repositories = Repositorios
 app-open = Abrir
 app-clone = Clonar
@@ -125,6 +127,10 @@ app-your-changes-are-lost-if-you =
     { $files }
 
     Perderás tus cambios si no los guardas.
+app-save-is-unavailable-while-gitcraft-installs =
+    { $files }
+
+    No se puede guardar mientras GitCraft instala una actualización. Descarta estos cambios o cancela y vuelve a intentarlo cuando termine la instalación.
 app-discard = Descartar
 app-save = Guardar
 

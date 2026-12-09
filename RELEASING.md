@@ -40,7 +40,7 @@ Archive dated sections in a changelog pull request, oldest release first. Save `
 
 GitCraft checks GitHub Releases at startup and every hour while it’s open. When it finds a newer version, it downloads the update and verifies the signature using the public key built into the app. Choose **Update Ready (Restart GitCraft)** in the bottom right to install it. Turn off **Automatically download GitCraft updates** in **Preferences → General** to stop background checks and downloads. **File → Check for Update** still works with the setting off.
 
-Install a published release once if your current build predates the signing key. The update feed (`latest.json`), the signatures and the installer names keep the format earlier releases read, so copies installed before GitCraft became a native app update to it too. Linux AppImage builds can update in place; DEB and RPM installations should be upgraded using the matching package from GitHub.
+Install a published release once if your current build predates the signing key. The update feed (`latest.json`), the signatures and the installer names keep the format earlier releases read, so copies installed before GitCraft became a native app update to it too. Linux AppImage builds update in place. DEB and RPM installations ask for administrator permission through the system policy prompt, install the matching package, and restart GitCraft. DEB and RPM copies from before this support have to install it manually once; later releases update themselves.
 
 Update signing is separate from Windows Authenticode signing and Apple notarization. First-time installations may still show platform security prompts.
 

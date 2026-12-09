@@ -213,6 +213,9 @@ impl App {
     }
 
     pub(crate) fn run_plan(&mut self, tab: u64) {
+        if self.update.installing() {
+            return self.toast(false, tr!("app-wait-for-the-update-to-finish"));
+        }
         let Some(r) = self.repo_mut(tab) else { return };
         let Some(plan) = r.ui.rebase.take() else { return };
         r.ui.multi.clear();

@@ -167,42 +167,48 @@ impl App {
         }
         let files: Vec<&str> = pending.iter().map(|(.., f)| f.as_str()).collect();
         let title = if pending.len() == 1 { tr!("app-save-changes-before-leaving") } else { tr!("app-save-changes-before-closing") };
-        let text = tr!("app-your-changes-are-lost-if-you", files = files.join("\n"));
+        let installing = self.update.installing();
+        let text = if installing {
+            tr!("app-save-is-unavailable-while-gitcraft-installs", files = files.join("\n"))
+        } else {
+            tr!("app-your-changes-are-lost-if-you", files = files.join("\n"))
+        };
         let then: Then = Rc::new(RefCell::new(Some(then)));
         let (discard_then, save_then) = (then.clone(), then);
         let discard_tabs: Vec<u64> = pending.iter().map(|(id, ..)| *id).collect();
         let waiting: Vec<(u64, Editor)> = pending.iter().map(|(id, e, _)| (*id, *e)).collect();
-        self.dialog = Some(
-            Dialog::new(title, Body::Text(text))
-                .choice(tr!("app-discard"), Kind::Danger, move |app, _| {
-                    if clear {
-                        for id in &discard_tabs {
-                            if let Some(r) = app.repo_mut(*id) {
-                                discard(r);
-                                r.guard = None;
-                            }
-                        }
-                    } else {
-                        app.discarding = true;
-                    }
-                    if let Some(f) = discard_then.borrow_mut().take() {
-                        f(app);
-                    }
-                })
-                .choice(tr!("app-save"), Kind::Primary, move |app, _| {
-                    let Some(then) = save_then.borrow_mut().take() else { return };
-                    app.leaving = Some(Leaving { waiting: waiting.clone(), then });
-                    for (id, editor) in waiting {
-                        let started = match editor {
-                            Editor::File => app.save_draft(id, false),
-                            Editor::Conflict => app.save_conflict(id, false),
-                        };
-                        if !started {
-                            app.left_saved(id, editor, false);
+        let mut dialog = Dialog::new(title, Body::Text(text))
+            .choice(tr!("app-discard"), Kind::Danger, move |app, _| {
+                if clear {
+                    for id in &discard_tabs {
+                        if let Some(r) = app.repo_mut(*id) {
+                            discard(r);
+                            r.guard = None;
                         }
                     }
-                }),
-        );
+                } else {
+                    app.discarding = true;
+                }
+                if let Some(f) = discard_then.borrow_mut().take() {
+                    f(app);
+                }
+            });
+        if !installing {
+            dialog = dialog.choice(tr!("app-save"), Kind::Primary, move |app, _| {
+                let Some(then) = save_then.borrow_mut().take() else { return };
+                app.leaving = Some(Leaving { waiting: waiting.clone(), then });
+                for (id, editor) in waiting {
+                    let started = match editor {
+                        Editor::File => app.save_draft(id, false),
+                        Editor::Conflict => app.save_conflict(id, false),
+                    };
+                    if !started {
+                        app.left_saved(id, editor, false);
+                    }
+                }
+            });
+        }
+        self.dialog = Some(dialog);
         true
     }
 

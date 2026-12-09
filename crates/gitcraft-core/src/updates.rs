@@ -8,7 +8,9 @@
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 /// Where installed copies look for the newest release.
@@ -78,14 +80,61 @@ fn this_windows_installer() -> WindowsInstaller {
     std::env::current_exe().ok().and_then(|exe| exe.parent().map(windows_installer_in)).unwrap_or(WindowsInstaller::Nsis)
 }
 
+/// How a Linux copy was installed, so an update comes as the same kind of package and replaces
+/// this copy instead of installing a second one. DEB and RPM copies need the system package
+/// manager, which asks for administrator permission.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LinuxInstall {
+    AppImage,
+    Deb,
+    Rpm,
+}
+
+/// A system program in a root-owned folder, never through the user's `PATH`: `pkexec` runs the
+/// result with administrator permission.
+fn system_program(name: &str) -> Option<PathBuf> {
+    ["/usr/bin", "/bin", "/usr/sbin", "/sbin"].into_iter().map(|dir| Path::new(dir).join(name)).find(|path| path.is_file())
+}
+
+fn command_succeeds(program: &str, args: &[&OsStr]) -> bool {
+    let Some(program) = system_program(program) else { return false };
+    std::process::Command::new(program).args(args).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().is_ok_and(|status| status.success())
+}
+
+fn detect_linux_install() -> Option<LinuxInstall> {
+    // AppImages run from their own file, so their path is the update target.
+    if std::env::var_os("APPIMAGE").is_some() {
+        return Some(LinuxInstall::AppImage);
+    }
+    // Ask the package database which package owns the running executable. A copy in
+    // /usr/local/bin or a build tree belongs to none, and can't update itself.
+    let exe = installed_exe(std::env::current_exe().ok()?);
+    let exe = exe.as_os_str();
+    if command_succeeds("dpkg-query", &[OsStr::new("-S"), exe]) {
+        return Some(LinuxInstall::Deb);
+    }
+    if command_succeeds("rpm", &[OsStr::new("-qf"), exe]) {
+        return Some(LinuxInstall::Rpm);
+    }
+    None
+}
+
+/// How this copy was installed. Read once: updating the package doesn't change it while GitCraft
+/// runs.
+fn linux_install() -> Option<LinuxInstall> {
+    static INSTALL: OnceLock<Option<LinuxInstall>> = OnceLock::new();
+    *INSTALL.get_or_init(detect_linux_install)
+}
+
 /// The feed keys for this build, most specific first.
 pub fn platform_keys() -> Vec<&'static str> {
     let arch = if cfg!(target_arch = "aarch64") { "aarch64" } else { "x86_64" };
     let installer = if cfg!(windows) { this_windows_installer() } else { WindowsInstaller::Nsis };
-    keys_for(std::env::consts::OS, arch, installer)
+    let linux = if cfg!(target_os = "linux") { linux_install() } else { None };
+    keys_for(std::env::consts::OS, arch, installer, linux)
 }
 
-fn keys_for(os: &str, arch: &str, installer: WindowsInstaller) -> Vec<&'static str> {
+fn keys_for(os: &str, arch: &str, installer: WindowsInstaller, linux: Option<LinuxInstall>) -> Vec<&'static str> {
     match (os, arch) {
         // Only x64 ships an MSI; an ARM64 copy is always an NSIS install.
         ("windows", "aarch64") => vec!["windows-aarch64-nsis", "windows-aarch64"],
@@ -93,8 +142,18 @@ fn keys_for(os: &str, arch: &str, installer: WindowsInstaller) -> Vec<&'static s
         ("windows", _) => vec!["windows-x86_64-nsis", "windows-x86_64"],
         ("macos", "aarch64") => vec!["darwin-aarch64"],
         ("macos", _) => vec!["darwin-x86_64"],
-        ("linux", "aarch64") => vec!["linux-aarch64"],
-        ("linux", _) => vec!["linux-x86_64"],
+        ("linux", "aarch64") => match linux {
+            Some(LinuxInstall::AppImage) => vec!["linux-aarch64"],
+            Some(LinuxInstall::Deb) => vec!["linux-aarch64-deb"],
+            Some(LinuxInstall::Rpm) => vec!["linux-aarch64-rpm"],
+            None => Vec::new(),
+        },
+        ("linux", _) => match linux {
+            Some(LinuxInstall::AppImage) => vec!["linux-x86_64"],
+            Some(LinuxInstall::Deb) => vec!["linux-x86_64-deb"],
+            Some(LinuxInstall::Rpm) => vec!["linux-x86_64-rpm"],
+            None => Vec::new(),
+        },
         _ => Vec::new(),
     }
 }
@@ -143,7 +202,7 @@ fn client(timeout: Duration) -> Result<reqwest::Client, String> {
 
 /// Whether this copy can install updates by itself, and why not.
 pub fn can_install() -> Result<(), String> {
-    if cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_none() {
+    if cfg!(target_os = "linux") && linux_install().is_none() {
         return Err(tr!("core-system-this-copy-was-installed-from-a").into());
     }
     if !(cfg!(windows) || cfg!(target_os = "linux") || cfg!(target_os = "macos")) {
@@ -222,6 +281,8 @@ pub fn download(update: &Update, progress: impl Fn(Option<u32>) + Send) -> Resul
 
 /// Install a downloaded update. On Windows the installer is scheduled after this
 /// process exits (`Ok(false)`); elsewhere the caller starts [`relaunch_target`] (`Ok(true)`).
+/// On Linux, AppImages are replaced in place and DEB and RPM packages go through the system
+/// package manager, which asks for administrator permission.
 pub fn install(file: &Path) -> Result<bool, String> {
     #[cfg(windows)]
     {
@@ -236,8 +297,15 @@ pub fn install(file: &Path) -> Result<bool, String> {
     }
     #[cfg(target_os = "linux")]
     {
-        let target = PathBuf::from(std::env::var_os("APPIMAGE").ok_or(tr!("core-system-this-copy-is-not-an-appimage"))?);
-        install_appimage(file, &target)?;
+        match linux_install() {
+            Some(LinuxInstall::AppImage) => {
+                let target = PathBuf::from(std::env::var_os("APPIMAGE").ok_or(tr!("core-system-this-copy-is-not-an-appimage"))?);
+                install_appimage(file, &target)?;
+            }
+            Some(LinuxInstall::Deb) => install_package(file, LinuxInstall::Deb)?,
+            Some(LinuxInstall::Rpm) => install_package(file, LinuxInstall::Rpm)?,
+            None => return Err(tr!("core-system-this-copy-was-installed-from-a").into()),
+        }
         Ok(true)
     }
     #[cfg(target_os = "macos")]
@@ -251,6 +319,87 @@ pub fn install(file: &Path) -> Result<bool, String> {
         let _ = file;
         Err(tr!("core-system-updates-arent-available-on-this-platform").into())
     }
+}
+
+/// The package-manager commands to try, in order. Each one runs through `pkexec`.
+#[cfg(any(target_os = "linux", test))]
+fn package_commands(file: &Path, install: LinuxInstall) -> Vec<(&'static str, Vec<std::ffi::OsString>)> {
+    let mut choices = Vec::new();
+    match install {
+        LinuxInstall::Deb => {
+            choices.push(("apt-get", vec!["install".into(), "-y".into(), "--no-install-recommends".into(), file.as_os_str().into()]));
+            choices.push(("dpkg", vec!["-i".into(), file.as_os_str().into()]));
+        }
+        LinuxInstall::Rpm => {
+            // Keep repository signature checks on. localpkg_gpgcheck covers only packages in a
+            // file, not the dependencies fetched from repositories.
+            choices.push(("dnf", vec!["install".into(), "-y".into(), "--setopt=localpkg_gpgcheck=0".into(), file.as_os_str().into()]));
+            // --allow-unsigned-rpm applies to the package being installed, not to repositories.
+            choices.push(("zypper", vec!["--non-interactive".into(), "install".into(), "--allow-unsigned-rpm".into(), "--force".into(), file.as_os_str().into()]));
+            // RPM 6 (Fedora 43+) can still refuse an unsigned package through its policy. This
+            // fallback installs only the verified local file and never fetches repository
+            // packages, so it cannot skip their signature checks; rpm still checks dependencies
+            // and fails when one is missing.
+            choices.push(("rpm", vec!["-U".into(), "--replacepkgs".into(), "--nosignature".into(), file.as_os_str().into()]));
+        }
+        LinuxInstall::AppImage => {}
+    }
+    choices
+}
+
+#[cfg(target_os = "linux")]
+fn package_error(output: &std::process::Output) -> String {
+    let detail = String::from_utf8_lossy(&output.stderr);
+    let detail = detail.trim();
+    if detail.is_empty() {
+        tr!("core-system-the-package-installer-exited-with", code = output.status.code().unwrap_or(-1))
+    } else {
+        tr!("core-system-the-package-installer-failed", error = detail)
+    }
+}
+
+/// Whether a package manager failed because it rejected the local package's signature. Only that
+/// failure moves on to the next manager; a network, lock or dependency error is reported as is.
+#[cfg(any(target_os = "linux", test))]
+fn mentions_signature(text: &str) -> bool {
+    let text = text.to_ascii_lowercase();
+    ["signature", "gpg", "public key", "not signed", "localpkg_gpgcheck", "allow-unsigned-rpm"].iter().any(|needle| text.contains(needle))
+}
+
+/// Install a DEB or RPM with the system package manager, asking for administrator permission and
+/// waiting for it to finish before the caller starts the new version.
+#[cfg(target_os = "linux")]
+fn install_package(file: &Path, install: LinuxInstall) -> Result<(), String> {
+    if install == LinuxInstall::AppImage {
+        return Err(tr!("core-system-this-copy-is-not-an-appimage").into());
+    }
+    let pkexec = system_program("pkexec").ok_or_else(|| tr!("core-system-could-not-find-pkexec").to_owned())?;
+    let mut tried = false;
+    let mut last_error = None;
+    for (name, args) in package_commands(file, install) {
+        let Some(program) = system_program(name) else { continue };
+        tried = true;
+        let output = std::process::Command::new(&pkexec).arg(program).args(&args).env("LC_ALL", "C").env("LANG", "C").output().map_err(|e| tr!("core-system-could-not-ask-for-administrator-permission", error = e))?;
+        if output.status.success() {
+            return Ok(());
+        }
+        let error = package_error(&output);
+        // 126 is a dismissed authorization and 127 an authorization failure. Asking another
+        // manager would only show the password prompt again.
+        if matches!(output.status.code(), Some(126) | Some(127)) {
+            return Err(error);
+        }
+        // A local RPM may be rejected for its missing OpenPGP signature. Only then try the next
+        // manager, so a network, lock or dependency failure is reported without another prompt.
+        if install != LinuxInstall::Rpm || !mentions_signature(&String::from_utf8_lossy(&output.stderr)) {
+            return Err(error);
+        }
+        last_error = Some(error);
+    }
+    if !tried {
+        return Err(tr!("core-system-could-not-find-a-package-manager").into());
+    }
+    Err(last_error.unwrap_or_else(|| tr!("core-system-could-not-find-a-package-manager").into()))
 }
 
 /// A PowerShell quoted string.
@@ -346,10 +495,19 @@ fn msi_script(file: &Path, exe: &Path) -> String {
     )
 }
 
+/// `exe` without Linux's " (deleted)" marker, when replacing the file left the installed path
+/// in place. Package updates replace the executable that this process still runs.
+fn installed_exe(exe: PathBuf) -> PathBuf {
+    let path = exe.to_str().and_then(|text| text.strip_suffix(" (deleted)")).map(PathBuf::from);
+    path.filter(|path| path.is_file()).unwrap_or(exe)
+}
+
 /// What to start after an update was installed.
 pub fn relaunch_target() -> Option<PathBuf> {
     if cfg!(target_os = "linux") {
-        return std::env::var_os("APPIMAGE").map(PathBuf::from);
+        // An AppImage runs from its own file; a DEB or RPM installs the executable that this
+        // process runs from.
+        return std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok().map(installed_exe));
     }
     if cfg!(target_os = "macos") {
         return app_bundle();
@@ -442,11 +600,39 @@ mod tests {
         let msi = tempfile::tempdir().unwrap();
         assert_eq!(windows_installer_in(nsis.path()), WindowsInstaller::Nsis);
         assert_eq!(windows_installer_in(msi.path()), WindowsInstaller::Msi);
-        assert_eq!(keys_for("windows", "x86_64", WindowsInstaller::Msi), ["windows-x86_64-msi"]);
-        assert_eq!(keys_for("windows", "x86_64", WindowsInstaller::Nsis), ["windows-x86_64-nsis", "windows-x86_64"]);
+        assert_eq!(keys_for("windows", "x86_64", WindowsInstaller::Msi, None), ["windows-x86_64-msi"]);
+        assert_eq!(keys_for("windows", "x86_64", WindowsInstaller::Nsis, None), ["windows-x86_64-nsis", "windows-x86_64"]);
         // ARM64 ships no MSI.
-        assert_eq!(keys_for("windows", "aarch64", WindowsInstaller::Msi), ["windows-aarch64-nsis", "windows-aarch64"]);
-        assert_eq!(keys_for("linux", "x86_64", WindowsInstaller::Msi), ["linux-x86_64"]);
+        assert_eq!(keys_for("windows", "aarch64", WindowsInstaller::Msi, None), ["windows-aarch64-nsis", "windows-aarch64"]);
+        assert_eq!(keys_for("linux", "x86_64", WindowsInstaller::Msi, Some(LinuxInstall::AppImage)), ["linux-x86_64"]);
+        assert_eq!(keys_for("linux", "x86_64", WindowsInstaller::Msi, Some(LinuxInstall::Deb)), ["linux-x86_64-deb"]);
+        assert_eq!(keys_for("linux", "x86_64", WindowsInstaller::Msi, Some(LinuxInstall::Rpm)), ["linux-x86_64-rpm"]);
+        assert_eq!(keys_for("linux", "aarch64", WindowsInstaller::Msi, Some(LinuxInstall::Deb)), ["linux-aarch64-deb"]);
+        assert_eq!(keys_for("linux", "aarch64", WindowsInstaller::Msi, Some(LinuxInstall::Rpm)), ["linux-aarch64-rpm"]);
+        assert!(keys_for("linux", "x86_64", WindowsInstaller::Msi, None).is_empty());
+    }
+
+    #[test]
+    fn package_manager_exemptions_are_scoped_to_the_local_package() {
+        let commands = package_commands(Path::new("/tmp/git-craft.rpm"), LinuxInstall::Rpm);
+        assert_eq!(commands.iter().map(|(name, _)| *name).collect::<Vec<_>>(), ["dnf", "zypper", "rpm"]);
+        let args = |name: &str| &commands.iter().find(|(candidate, _)| *candidate == name).unwrap().1;
+        let has = |name: &str, value: &str| args(name).iter().any(|arg| arg.as_os_str() == OsStr::new(value));
+        assert!(has("dnf", "--setopt=localpkg_gpgcheck=0"));
+        assert!(!has("dnf", "--nogpgcheck"));
+        assert!(has("zypper", "--allow-unsigned-rpm"));
+        assert!(!has("zypper", "--no-gpg-checks"));
+        assert!(has("rpm", "--nosignature"));
+        let deb = package_commands(Path::new("/tmp/git-craft.deb"), LinuxInstall::Deb);
+        assert_eq!(deb.iter().map(|(name, _)| *name).collect::<Vec<_>>(), ["apt-get", "dpkg"]);
+    }
+
+    #[test]
+    fn only_signature_failures_fall_back_to_the_next_manager() {
+        assert!(mentions_signature("Package testapp-1.0-1.noarch is not signed"));
+        assert!(mentions_signature("GPG check FAILED"));
+        assert!(mentions_signature("Unknown option: localpkg_gpgcheck"));
+        assert!(!mentions_signature("Cannot download metadata: network unreachable"));
     }
 
     #[test]
@@ -501,6 +687,18 @@ mod tests {
         assert!(app.wait().unwrap().success());
         assert!(helper.wait().unwrap().success());
         assert!(installed.is_file(), "the installer did not run after GitCraft exited");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_replaced_executable_relaunches_through_its_installed_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("gitcraft");
+        std::fs::write(&exe, b"new").unwrap();
+        let deleted = PathBuf::from(format!("{} (deleted)", exe.display()));
+        assert_eq!(installed_exe(deleted), exe);
+        let missing = PathBuf::from(format!("{} (deleted)", dir.path().join("gone").display()));
+        assert_eq!(installed_exe(missing.clone()), missing);
     }
 
     #[test]

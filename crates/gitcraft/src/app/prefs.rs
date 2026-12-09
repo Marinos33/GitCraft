@@ -411,7 +411,7 @@ impl App {
     /// Whether the bell lists the update: while it downloads and once it is ready to install.
     pub(crate) fn update_row(&self) -> bool {
         self.notice_enabled(super::NoticeCategory::Updates)
-            && matches!(self.update.phase, super::updater::Phase::Downloading | super::updater::Phase::Ready)
+            && matches!(self.update.phase, super::updater::Phase::Downloading | super::updater::Phase::Ready | super::updater::Phase::Installing)
     }
 
     /// The bell's menu. It keeps its own open state, as egui holds one open popup at a time and
@@ -489,19 +489,29 @@ impl App {
         let update_row = self.update_row() && filter.matches(false);
         if update_row {
             let ready = self.update.phase == super::updater::Phase::Ready;
+            let installing = self.update.phase == super::updater::Phase::Installing;
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(egui::vec2(14.0, 16.0), egui::Sense::hover());
                 icons::paint(ui, r, Icon::TriangleAlert, 14.0, WARN);
-                ui.label(egui::RichText::new(if ready { tr!("prefs-restart-and-install-update") } else { tr!("prefs-downloading-update") }).size(12.5).color(c.white(1.0)));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let label = if ready { tr!("prefs-restart") } else { tr!("prefs-update-now") };
-                    let link = ui.add_enabled(ready, egui::Label::new(egui::RichText::new(label).size(12.5).color(c.link).underline()).sense(egui::Sense::click()));
-                    if link.clicked() {
-                        let ctx = ui.ctx().clone();
-                        self.install_update(&ctx);
-                        *close = true;
-                    }
-                });
+                let text = if installing {
+                    tr!("app-installing-gitcraft-update")
+                } else if ready {
+                    tr!("prefs-restart-and-install-update")
+                } else {
+                    tr!("prefs-downloading-update")
+                };
+                ui.label(egui::RichText::new(text).size(12.5).color(c.white(1.0)));
+                if !installing {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let label = if ready { tr!("prefs-restart") } else { tr!("prefs-update-now") };
+                        let link = ui.add_enabled(ready, egui::Label::new(egui::RichText::new(label).size(12.5).color(c.link).underline()).sense(egui::Sense::click()));
+                        if link.clicked() {
+                            let ctx = ui.ctx().clone();
+                            self.install_update(&ctx);
+                            *close = true;
+                        }
+                    });
+                }
             });
             ui.separator();
         }

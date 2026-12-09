@@ -19,6 +19,7 @@ pub enum Phase {
     None,
     Downloading,
     Ready,
+    Installing,
     Failed,
 }
 
@@ -38,6 +39,12 @@ impl UpdateState {
     pub fn percent(&self) -> Option<u32> {
         let p = self.percent.load(Ordering::Relaxed);
         (p <= 100).then_some(p)
+    }
+
+    /// Whether the installer is running. Editors stay read-only so text typed after the save
+    /// prompt cannot be lost when the window closes for the new version.
+    pub fn installing(&self) -> bool {
+        self.phase == Phase::Installing
     }
 }
 
@@ -159,28 +166,52 @@ impl App {
             self.toast_category(tr!("app-could-not-save-preferences-before-restarting", error = e), super::NoticeCategory::Updates);
             return;
         }
-        // Let the new version take the window over instead of handing its launch to this one.
-        if let Some(p) = self.primary.as_mut() {
-            p.shutdown();
-        }
-        match updates::install(&file) {
-            Ok(true) => {
-                if let Err(e) = updates::relaunch() {
-                    self.discarding = false;
-                    self.resume_launches();
-                    self.toast_category(e, super::NoticeCategory::Updates);
-                    return;
+        // Discard only authorizes the final window shutdown. Keep normal unsaved-text protection
+        // while the installer waits for administrator permission, so closing a tab cannot drop
+        // text that the failure path would otherwise keep.
+        self.discarding = false;
+        // Asking for administrator permission and running a DEB or RPM transaction can take a
+        // while, so keep the installer away from the window thread.
+        self.update.busy = true;
+        self.update.phase = Phase::Installing;
+        let ctx = ctx.clone();
+        self.spawn(move || {
+            let installed = updates::install(&file);
+            Msg::Apply(Box::new(move |app: &mut App| {
+                app.update.busy = false;
+                match installed {
+                    Ok(true) => {
+                        // Let the new version take the window over instead of handing its launch
+                        // to this one.
+                        if let Some(p) = app.primary.as_mut() {
+                            p.shutdown();
+                        }
+                        if let Err(e) = updates::relaunch() {
+                            app.discarding = false;
+                            app.update.phase = Phase::Ready;
+                            app.resume_launches();
+                            app.toast_category(e, super::NoticeCategory::Updates);
+                            return;
+                        }
+                        app.discarding = true;
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
+                    // The Windows installer is scheduled to run once this process has closed.
+                    Ok(false) => {
+                        if let Some(p) = app.primary.as_mut() {
+                            p.shutdown();
+                        }
+                        app.discarding = true;
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
+                    Err(e) => {
+                        app.discarding = false;
+                        app.update.phase = Phase::Ready;
+                        app.toast_category(tr!("app-the-update-could-not-be-installed", error = e), super::NoticeCategory::Updates);
+                    }
                 }
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            }
-            // The Windows installer is scheduled to run once this process has closed.
-            Ok(false) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-            Err(e) => {
-                self.discarding = false;
-                self.resume_launches();
-                self.toast_category(tr!("app-the-update-could-not-be-installed", error = e), super::NoticeCategory::Updates);
-            }
-        }
+            }))
+        });
     }
 
     /// The window stays open after all: it takes launches from other copies again.

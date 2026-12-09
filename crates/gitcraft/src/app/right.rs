@@ -1262,6 +1262,9 @@ impl App {
     }
 
     fn commit_checked(&mut self, tab: u64, all: bool, confirmed: bool) {
+        if self.update.installing() {
+            return self.toast(false, tr!("app-wait-for-the-update-to-finish"));
+        }
         let Some(r) = self.repo(tab) else { return };
         let Some(v) = r.view.as_ref() else { return };
         let path = v.path.clone();

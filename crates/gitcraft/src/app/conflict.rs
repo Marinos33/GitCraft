@@ -224,6 +224,9 @@ impl App {
     /// Save the output: resolved when no markers remain, otherwise just written.
     /// Returns whether a save was started.
     pub(crate) fn save_conflict(&mut self, tab: u64, utf8: bool) -> bool {
+        if self.update.installing() {
+            return false;
+        }
         let Some(r) = self.repo_mut(tab) else { return false };
         let cu = &mut r.conflict_ui;
         let Some(info) = cu.base.clone().or_else(|| match &cu.info {
@@ -328,6 +331,7 @@ impl App {
 
     pub(crate) fn conflict_view(&self, ui: &mut Ui, tab: u64, r: &mut RepoTab, file: &str, later: &mut Vec<Later>) {
         let c = p();
+        let installing = self.update.installing();
         if r.conflict_ui.file != file {
             // Picks for another file wait for the unsaved-changes prompt (`guard`).
             if super::guard::conflict_dirty(&r.conflict_ui) {
@@ -374,7 +378,7 @@ impl App {
             .flat_map(|view| &view.data.status.unstaged).filter(|entry| entry.status == 'U')
             .map(|entry| entry.path.as_str()).collect();
         let next_file = next_conflict_file(&unresolved_files, file).map(str::to_owned);
-        let saving = cu.saving;
+        let saving = cu.saving || installing;
         let mut move_file = false;
         let mut close = false;
         let base_content = info.base.as_deref().filter(|_| !info.binary);
@@ -508,7 +512,8 @@ impl App {
             let all_id = pui.scope_id().with(("take_all", side));
             let mut all: bool = pui.data(|d| d.get_temp(all_id)).unwrap_or(false);
             let mut child = pui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(head.right() - 90.0, head.top()), head.max)).layout(egui::Layout::left_to_right(egui::Align::Center)));
-            if widgets::checkbox(&mut child, &mut all, tr!("repo-take-all"), 12.0).clicked() {
+            let clicked = child.add_enabled_ui(!saving, |ui| widgets::checkbox(ui, &mut all, tr!("repo-take-all"), 12.0)).inner.clicked();
+            if clicked {
                 take_all = Some((side, all));
             }
             pui.data_mut(|d| d.insert_temp(all_id, all));
@@ -547,7 +552,7 @@ impl App {
                                     ui.painter().rect_stroke(bx, CornerRadius::same(2), Stroke::new(1.0, c.white(0.4)), egui::StrokeKind::Inside);
                                 }
                                 ui.painter().text(pos2(row.left() + 28.0, row.center().y), Align2::LEFT_CENTER, l, font.clone(), c.white(0.9));
-                                if resp.tip(tr!("repo-take-this-line")).clicked() {
+                                if !saving && resp.tip(tr!("repo-take-this-line")).clicked() {
                                     let mut np = p.clone();
                                     let list = if side { &mut np.b } else { &mut np.a };
                                     if let Some(x) = list.get_mut(k) {
@@ -640,7 +645,7 @@ impl App {
                         cu.revision += 1;
                     }
                     let ai_label = if cu.ai_busy { tr!("repo-resolving") } else { tr!("repo-auto-resolve-with-ai") };
-                    if widgets::button(ui, Kind::Ai, Some(Icon::Sparkles), ai_label, 22.0, !cu.ai_busy).tip(tr!("repo-ask-the-ai-preferences-ai-to")).clicked() {
+                    if widgets::button(ui, Kind::Ai, Some(Icon::Sparkles), ai_label, 22.0, !cu.ai_busy && !installing).tip(tr!("repo-ask-the-ai-preferences-ai-to")).clicked() {
                         cu.ai_busy = true;
                         let (base, ours, theirs, f, editor, revision) = (info.base.clone().unwrap_or_default(), info.ours.clone().unwrap_or_default(), info.theirs.clone().unwrap_or_default(), file.to_owned(), cu.editor, cu.revision);
                         later.push(Box::new(move |app| app.ai_resolve_conflict(tab, base, ours, theirs, f, editor, revision)));
@@ -668,7 +673,7 @@ impl App {
             });
         }
         // Read-only while its save runs, so nothing typed meanwhile is cleared by that save.
-        let saving = cu.saving;
+        let saving = cu.saving || installing;
         match cu.manual.as_mut() {
             Some(text) => {
                 egui::ScrollArea::vertical().id_salt("conflict_manual").auto_shrink([false, false]).show(&mut oui, |ui| {
@@ -706,6 +711,7 @@ impl App {
 
     /// The AI's merge of both sides, put in the Output for review.
     pub(crate) fn ai_merged(&mut self, tab: u64, file: &str, editor: u64, revision: u64, result: Result<(String, Vec<gitcraft_core::ai::ConflictNote>), String>) {
+        let installing = self.update.installing();
         let Some(r) = self.repo_mut(tab) else { return };
         // A suggestion for another file, or for an editor of this file closed since, changes
         // nothing here.
@@ -713,6 +719,12 @@ impl App {
             return;
         }
         r.conflict_ui.ai_busy = false;
+        if installing {
+            // Keep the output the user already reviewed: the window may close when the package
+            // installs, so an answer arriving now must not replace it.
+            self.toast(false, tr!("repo-the-update-is-installing-so-the-ai"));
+            return;
+        }
         match result {
             Ok(_) if r.conflict_ui.revision != revision => self.toast(false, tr!("repo-the-conflict-or-your-output-changed")),
             // A save in progress clears the output when it finishes, which would erase the suggestion unseen.

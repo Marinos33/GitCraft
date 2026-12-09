@@ -36,6 +36,8 @@ app-install-gitcraft-and-restart = 安裝 GitCraft { $version } 並重新啟動
 app-update-ready-restart-gitcraft = 更新已就緒（重新啟動 GitCraft）
 app-downloading-update = 正在下載更新…
 app-downloading-update-2 = 正在下載更新 { $percent }%
+app-installing-gitcraft-update = 正在安裝 GitCraft 更新…
+app-wait-for-the-update-to-finish = 請等待更新完成後再開始其他操作。
 app-repositories = 儲存庫
 app-open = 開啟
 app-clone = 複製
@@ -98,6 +100,10 @@ app-your-changes-are-lost-if-you =
     { $files }
 
     如果不儲存，你的更改將會丟失。
+app-save-is-unavailable-while-gitcraft-installs =
+    { $files }
+
+    GitCraft 正在安裝更新，此時無法儲存。請放棄這些變更，或取消並在安裝完成後重試。
 app-discard = 放棄
 app-save = 儲存
 # How long ago something happened, as short as possible: in file history, blame, agents and pull requests. $unit is year, month, week, day, hour, minute or second.

@@ -146,6 +146,10 @@ impl App {
                                 ui.add_space(12.0);
                                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
                             }
+                            super::updater::Phase::Installing => {
+                                ui.label(RichText::new(tr!("app-installing-gitcraft-update")).size(12.0).color(c.fg2));
+                                ui.add_space(12.0);
+                            }
                             _ => {}
                         }
                     });

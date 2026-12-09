@@ -70,6 +70,7 @@ repo-ai-confidence =
     }
 repo-the-conflict-or-your-output-changed = Le conflit ou votre sortie a changé. La suggestion obsolète de l’IA n’a pas été appliquée.
 repo-the-output-was-being-saved-so = La sortie était en cours d’enregistrement, la suggestion de l’IA n’a donc pas été appliquée. Redemandez une fois l’enregistrement terminé.
+repo-the-update-is-installing-so-the-ai = GitCraft installe une mise à jour, la suggestion de l’IA n’a donc pas été appliquée.
 repo-ai-suggestion-is-in-the-output = La suggestion de l’IA est dans la sortie - vérifiez-la, puis Enregistrer la sortie
 
 ## history.rs

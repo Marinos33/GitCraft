@@ -62,6 +62,7 @@ repo-ai-confidence =
     }
 repo-the-conflict-or-your-output-changed = El conflicto o tu salida cambiaron. No se aplicó la sugerencia desactualizada de la IA.
 repo-the-output-was-being-saved-so = La salida se estaba guardando, así que no se aplicó la sugerencia de la IA. Vuelve a pedirla cuando termine de guardarse.
+repo-the-update-is-installing-so-the-ai = GitCraft está instalando una actualización, así que no se aplicó la sugerencia de la IA.
 repo-ai-suggestion-is-in-the-output = La sugerencia de la IA está en la Salida: revísala y luego pulsa Guardar la salida
 
 repo-file-history = Historial del archivo

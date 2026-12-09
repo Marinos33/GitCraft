@@ -70,6 +70,7 @@ repo-ai-confidence =
     }
 repo-the-conflict-or-your-output-changed = The conflict or your output changed. The outdated AI suggestion was not applied.
 repo-the-output-was-being-saved-so = The output was being saved, so the AI suggestion was not applied. Ask again once the save finishes.
+repo-the-update-is-installing-so-the-ai = GitCraft is installing an update, so the AI suggestion was not applied.
 repo-ai-suggestion-is-in-the-output = AI suggestion is in the Output - review it, then Save Output
 
 ## history.rs

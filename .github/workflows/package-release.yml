@@ -139,6 +139,19 @@ jobs:
           rpm_dir="target/$TARGET/release/bundle/rpm"
           mkdir -p "$rpm_dir"
           cargo generate-rpm -p crates/gitcraft --target "$TARGET" -o "$rpm_dir"
+      - name: Sign the Linux RPM
+        if: runner.os == 'Linux' && inputs.sign
+        shell: bash
+        env:
+          CARGO_PACKAGER_SIGN_PRIVATE_KEY: ${{ secrets.updater-key }}
+          CARGO_PACKAGER_SIGN_PRIVATE_KEY_PASSWORD: ${{ secrets.updater-password }}
+        run: |
+          rpm=$(find "target/$TARGET/release/bundle/rpm" -name '*.rpm' -print -quit)
+          if [[ -z "$rpm" ]]; then
+            echo "::error::No RPM to sign."
+            exit 1
+          fi
+          cargo packager signer sign "$rpm"
       - name: Verify the Windows MSI upgrade identity
         if: inputs.platform == 'windows'
         shell: pwsh
