@@ -134,3 +134,5 @@ core-ai-did-not-return-a-model-list = { $name } did not return a model list. You
 core-ai-the-model-list-did-not-include = The model list did not include its next page.
 core-ai-the-model-server-returned-the-same = The model server returned the same page twice.
 core-ai-the-model-list-exceeded-the-page = The model list exceeded the page limit. Enter a model ID manually.
+core-ai-could-not-read-codex-config = Could not read Codex configuration at { $file }: { $error }
+core-ai-invalid-codex-config = Codex configuration at { $file } is not valid TOML, so GitCraft left it unchanged: { $error }

@@ -50,6 +50,7 @@ core-git-delete-tag = supprimer l’étiquette { $name }
 # What Undo and Redo name, after "Undo Successful:" and in the Edit menu. Starts in lower case.
 core-git-discard-changes = abandonner les modifications
 core-git-undo-history-exceeds-the-storage-limit = L’historique d’annulation dépasse la limite de stockage.
+core-git-undo-history-is-not-a-regular-file = L’historique d’annulation n’est pas un fichier ordinaire.
 core-git-invalid-undo-storage-path = Chemin de stockage d’annulation non valide.
 core-git-operation-branch = Branche
 core-git-operation-checkout = Extraction

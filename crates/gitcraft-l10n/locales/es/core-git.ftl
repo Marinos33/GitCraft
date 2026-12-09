@@ -36,6 +36,7 @@ core-git-undo-reset = restablecimiento
 core-git-delete-tag = eliminación de la etiqueta { $name }
 core-git-discard-changes = descarte de cambios
 core-git-undo-history-exceeds-the-storage-limit = El historial de deshacer supera el límite de almacenamiento.
+core-git-undo-history-is-not-a-regular-file = El historial de deshacer no es un archivo normal.
 core-git-invalid-undo-storage-path = Ruta de almacenamiento de deshacer no válida.
 core-git-operation-branch = Rama
 core-git-operation-checkout = Checkout

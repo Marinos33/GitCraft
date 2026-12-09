@@ -170,6 +170,13 @@ pub struct Primary {
 }
 
 impl Primary {
+    /// Publish only after startup preparation has succeeded. Until then the lock reserves the
+    /// primary role, but no other process can receive a successful activation acknowledgement.
+    pub fn publish(&mut self) {
+        lock_queue().closing = false;
+        if self.server.is_none() { self.server = start_server(&self.runtime, &self.version); }
+    }
+
     /// Stop taking launches (GitCraft is quitting), so the next one starts its own window.
     pub fn shutdown(&mut self) {
         close();
@@ -180,15 +187,12 @@ impl Primary {
 
     /// Quitting did not happen (the install or the relaunch failed): take launches again.
     pub fn resume(&mut self) {
-        lock_queue().closing = false;
-        if self.server.is_none() {
-            self.server = start_server(&self.runtime, &self.version);
-        }
+        self.publish();
     }
 }
 
 pub enum Claim {
-    /// This process is the running window.
+    /// This process has reserved the primary role; publish after preparation succeeds.
     Primary(Box<Primary>),
     /// The running window took the launch; this process exits.
     Forwarded,
@@ -234,7 +238,7 @@ pub fn claim_in(runtime: &RuntimeDir, intents: &[LaunchIntent], budget: Duration
 }
 
 fn start(lock: File, runtime: &RuntimeDir, version: &str) -> Primary {
-    Primary { _lock: lock, server: start_server(runtime, version), runtime: runtime.clone(), version: version.to_owned() }
+    Primary { _lock: lock, server: None, runtime: runtime.clone(), version: version.to_owned() }
 }
 
 fn start_server(runtime: &RuntimeDir, version: &str) -> Option<Server> {
@@ -311,11 +315,30 @@ mod tests {
     }
 
     #[test]
+    fn a_reserved_primary_cannot_acknowledge_launches_before_preparation() {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = RuntimeDir::at(&dir.path().join("runtime")).unwrap();
+        let Claim::Primary(primary) = claim_in(&runtime, &[], Duration::ZERO, "0.1.0") else { panic!("reserve primary") };
+        assert!(Discovery::scan(&runtime).unwrap().is_empty());
+        assert!(forward(&runtime, &[], "0.1.0").is_err());
+        // Preparation failed: dropping the reservation leaves no published server or ACK.
+        drop(primary);
+        let Claim::Primary(mut next) = claim_in(&runtime, &[], Duration::ZERO, "0.1.0") else { panic!("reservation released") };
+        next.publish();
+        let wanted = vec![LaunchIntent::Repository { path: "/fixture/ready".into() }];
+        assert!(matches!(claim_in(&runtime, &wanted, Duration::from_secs(5), "0.1.0"), Claim::Forwarded));
+        assert_eq!(take(), wanted);
+        assert!(take().is_empty());
+        next.shutdown();
+    }
+
+    #[test]
     fn a_second_launch_hands_its_folders_to_the_first() {
         let dir = std::env::temp_dir().join(format!("gitcraft-instance-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let runtime = RuntimeDir::at(&dir).unwrap();
         let Claim::Primary(mut primary) = claim_in(&runtime, &[], Duration::from_secs(1), "0.1.0") else { panic!("first launch should run the window") };
+        primary.publish();
         let wanted = vec![LaunchIntent::Repository { path: "/tmp/x".into() }];
         assert!(matches!(claim_in(&runtime, &wanted, Duration::from_secs(5), "0.1.0"), Claim::Forwarded));
         assert_eq!(take(), wanted);

@@ -102,6 +102,8 @@ Choose a theme, shape the graph, and set up the tools that fit your workflow. Gi
 
 GitCraft is available in English, Spanish, French, Simplified Chinese and Traditional Chinese. To help translate it into your language, see [docs/TRANSLATING.md](docs/TRANSLATING.md).
 
+See [Preferences and application files](docs/STORAGE.md) for storage locations, Linux XDG overrides, and migration from `~/GitCraft`.
+
 ## Community
 
 [Join the GitCraft Discord](https://discord.gg/BsUgBu65YG) to ask questions, share tips, or talk through feature ideas. For bug reports and feature requests you want tracked, use [GitHub Issues](https://github.com/MystifiedSky/GitCraft/issues).

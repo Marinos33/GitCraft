@@ -1078,6 +1078,10 @@ impl eframe::App for App {
         if let Err(e) = self.settings.save_when_due(&ctx) {
             self.toast(false, tr!("app-could-not-save-preferences", error = e));
         }
+        // A backup restored while saving an edit is announced like one restored at startup.
+        if let Some(warning) = self.settings.warning.take() {
+            self.toast(false, warning);
+        }
         // Another window changed the preferences: follow its theme and zoom here too.
         if self.settings.take_reloaded() {
             theme::choose(theme::Theme::from_id(&self.settings.theme()), &ctx);

@@ -29,7 +29,7 @@ pub fn install() {
 fn write(event: &str) {
     if !ENABLED.load(Ordering::Relaxed) { return; }
     let Ok(_guard) = LOCK.try_lock() else { return; };
-    let dir = crate::sample::data_dir();
+    let dir = crate::paths::state_dir();
     if fs::create_dir_all(&dir).is_err() { return; }
     let path = dir.join(FILE);
     if path.symlink_metadata().is_ok_and(|metadata| !metadata.is_file()) { return; }
@@ -65,7 +65,7 @@ pub fn record_failure(command: &str, output: &str) {
 
 pub fn report(version: &str) -> String {
     let program = crate::prefs::git_program();
-    let cwd = crate::sample::data_dir();
+    let cwd = crate::paths::state_dir();
     let output = crate::read_jobs::run_bounded(crate::git::git_command(
         cwd.parent().filter(|path| path.is_dir()).unwrap_or_else(|| Path::new(".")), &["--version"],
     ), None, Duration::from_secs(5), "Git version check timed out.");

@@ -55,9 +55,12 @@ def launch(cmd, repo, extra=None, timeout=60):
     out = os.path.join(home, "bench.txt")
     # Preferences for the native build's isolated profile, from $GCBENCH_SETTINGS (JSON).
     if os.environ.get("GCBENCH_SETTINGS"):
-        os.makedirs(os.path.join(home, "GitCraft"), exist_ok=True)
-        with open(os.path.join(home, "GitCraft", "settings.json"), "w") as f:
-            f.write(json.dumps({"settings": json.loads(os.environ["GCBENCH_SETTINGS"])}))
+        settings = json.dumps({"settings": json.loads(os.environ["GCBENCH_SETTINGS"])})
+        # Compared builds may predate XDG support; seed the same preferences for both layouts.
+        for config in [os.path.join(home, ".config", "gitcraft"), os.path.join(home, "GitCraft")]:
+            os.makedirs(config, mode=0o700, exist_ok=True)
+            with open(os.path.join(config, "settings.json"), "w") as f:
+                f.write(settings)
     env = env_for(home, out)
     env.update(extra or {})
     start = time.time() * 1000

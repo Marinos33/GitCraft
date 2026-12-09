@@ -1,5 +1,5 @@
 use serde_json::Value;
-use std::{fs, io::{self, Write}, path::Path, sync::Mutex};
+use std::{fs, io::{self, Write}, path::Path, sync::{Mutex, MutexGuard}, time::{Duration, Instant}};
 
 static ACCESS: Mutex<()> = Mutex::new(());
 
@@ -18,37 +18,120 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 pub fn load(path: &Path) -> Result<Value, String> {
-    let _guard = ACCESS.lock().unwrap_or_else(|error| error.into_inner());
-    let warning = match fs::read(path) {
-        Ok(bytes) => {
-            if let Some(value) = parse(&bytes) { return Ok(value); }
-            let parent = path.parent().ok_or(tr!("core-system-settings-path-has-no-parent"))?;
-            let mut quarantined = tempfile::Builder::new().prefix("settings.corrupt-").suffix(".json").tempfile_in(parent).map_err(|error| error.to_string())?;
-            quarantined.write_all(&bytes).and_then(|_| quarantined.as_file().sync_all()).map_err(|error| error.to_string())?;
-            let (_, saved) = quarantined.keep().map_err(|error| error.to_string())?;
-            fs::remove_file(path).map_err(|error| error.to_string())?;
-            Some(tr!("core-system-invalid-preferences-were-preserved-in", saved = saved.display()))
+    load_within(path, None)
+}
+
+/// GUI reloads bound recovery lock waits and keep their current document on LOCK_BUSY.
+pub fn load_within(path: &Path, wait: Option<Duration>) -> Result<Value, String> {
+    let deadline = wait.map(|wait| Instant::now() + wait);
+    let _guard = access_within(deadline)?;
+    load_inner(path, deadline).map_err(|error| {
+        if error == LOCK_BUSY { error }
+        else { tr!("core-system-could-not-read-the-existing-preferences", path = path.display(), error = error) }
+    })
+}
+
+fn retry_lock(deadline: Instant) -> Result<(), String> {
+    let left = deadline.saturating_duration_since(Instant::now());
+    if left.is_zero() { return Err(LOCK_BUSY.into()); }
+    std::thread::sleep(left.min(Duration::from_millis(5)));
+    Ok(())
+}
+
+fn access_within(deadline: Option<Instant>) -> Result<MutexGuard<'static, ()>, String> {
+    let Some(deadline) = deadline else { return Ok(ACCESS.lock().unwrap_or_else(|error| error.into_inner())) };
+    loop {
+        match ACCESS.try_lock() {
+            Ok(guard) => return Ok(guard),
+            Err(std::sync::TryLockError::Poisoned(error)) => return Ok(error.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => retry_lock(deadline)?,
         }
-        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => return Err(tr!("core-system-could-not-read-the-existing-preferences", path = path.display(), error = error)),
-    };
+    }
+}
+
+fn file_lock_within(file: &fs::File, deadline: Option<Instant>) -> Result<(), String> {
+    let Some(deadline) = deadline else { return file.lock().map_err(|error| tr!("core-system-could-not-lock-the-preferences", error = error)) };
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(()),
+            Err(fs::TryLockError::WouldBlock) => retry_lock(deadline)?,
+            Err(fs::TryLockError::Error(error)) => return Err(tr!("core-system-could-not-lock-the-preferences", error = error)),
+        }
+    }
+}
+
+fn read_optional(path: &Path) -> io::Result<Option<Vec<u8>>> {
+    match fs::read(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => match path.symlink_metadata() {
+            Err(metadata) if metadata.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(metadata) => Err(metadata),
+            // Another window published the file between the two checks: read the new file
+            // instead of reporting a profile that cannot be read. A dangling symlink still fails.
+            Ok(_) => fs::read(path).map(Some),
+        },
+        Err(error) => Err(error),
+    }
+}
+
+fn open_lock(path: &Path) -> io::Result<fs::File> {
+    let parent = path.parent().ok_or_else(|| io::Error::other(tr!("core-system-settings-path-has-no-parent")))?;
+    fs::create_dir_all(parent)?;
+    let mut options = fs::OpenOptions::new();
+    options.create(true).truncate(false).read(true).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path.with_extension("json.lock"))
+}
+
+fn load_inner(path: &Path, deadline: Option<Instant>) -> Result<Value, String> {
+    let primary = read_optional(path).map_err(|error| error.to_string())?;
+    if let Some(value) = primary.as_deref().and_then(parse) { return Ok(value); }
     let backup = path.with_extension("json.bak");
-    if let Some(mut recovered) = fs::read(backup).ok().and_then(|data| parse(&data)) {
-        recovered["recoveryWarning"] = match &warning {
+    if primary.is_none() && read_optional(&backup).map_err(|error| error.to_string())?.is_none() { return Ok(Value::Null); }
+    // Ordinary reads need no write permission. Recovery, however, uses the writers' lock
+    // and rereads both files: another window may have repaired/saved them while we waited.
+    let lock = open_lock(path).map_err(|error| error.to_string())?;
+    file_lock_within(&lock, deadline)?;
+    recover_locked(path)
+}
+
+/// Reread both files and restore the backup, with the writers' lock already held by the caller.
+fn recover_locked(path: &Path) -> Result<Value, String> {
+    let backup = path.with_extension("json.bak");
+    let primary = read_optional(path).map_err(|error| error.to_string())?;
+    if let Some(value) = primary.as_deref().and_then(parse) { return Ok(value); }
+    let saved_backup = read_optional(&backup).map_err(|error| error.to_string())?;
+    if primary.is_none() && saved_backup.is_none() { return Ok(Value::Null); }
+    let Some(mut recovered) = saved_backup.as_deref().and_then(parse) else {
+        let saved = if primary.is_some() { path } else { &backup };
+        let warning = tr!("core-system-invalid-preferences-were-preserved-in", saved = saved.display());
+        return Err(tr!("core-system-no-readable-backup-was-available", warning = warning));
+    };
+    let warning = if let Some(bytes) = primary {
+        let parent = path.parent().ok_or(tr!("core-system-settings-path-has-no-parent"))?;
+        let mut quarantined = tempfile::Builder::new().prefix("settings.corrupt-").suffix(".json").tempfile_in(parent).map_err(|error| error.to_string())?;
+        quarantined.write_all(&bytes).and_then(|_| quarantined.as_file().sync_all()).map_err(|error| error.to_string())?;
+        let (_, saved) = quarantined.keep().map_err(|error| error.to_string())?;
+        Some(tr!("core-system-invalid-preferences-were-preserved-in", saved = saved.display()))
+    } else { None };
+    recovered["recoveryWarning"] = match &warning {
             Some(warning) => format!("{warning} {}", tr!("core-system-restored-preferences-from-the-last-readable")),
             None => tr!("core-system-restored-preferences-from-the-last-readable").to_owned(),
-        }.into();
-        // Restore the primary immediately so the next launch sees clean preferences.
-        let mut clean = recovered.clone(); clean.as_object_mut().expect("validated JSON object").remove("recoveryWarning");
-        write_atomic(path, &serde_json::to_vec_pretty(&clean).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
-        return Ok(recovered);
-    }
-    Ok(warning.map(|warning| serde_json::json!({"recoveryWarning": tr!("core-system-no-readable-backup-was-available", warning = warning)})).unwrap_or(Value::Null))
+    }.into();
+    let mut clean = recovered.clone(); clean.as_object_mut().expect("validated JSON object").remove("recoveryWarning");
+    write_atomic(path, &serde_json::to_vec_pretty(&clean).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
+    Ok(recovered)
 }
 
 pub fn save(path: &Path, settings: &Value) -> Result<(), String> {
     let _guard = ACCESS.lock().unwrap_or_else(|error| error.into_inner());
     if !settings.is_object() { return Err(tr!("core-system-preferences-must-be-a-json-object").into()); }
+    let lock = open_lock(path).map_err(|error| error.to_string())?;
+    lock.lock().map_err(|error| error.to_string())?;
     match fs::read(path) {
         Ok(bytes) if parse(&bytes).is_some() => write_atomic(&path.with_extension("json.bak"), &bytes).map_err(|error| error.to_string())?,
         Ok(_) => return Err(tr!("core-system-preferences-on-disk-are-invalid-restart").into()),
@@ -132,31 +215,26 @@ pub fn save_changes(path: &Path, changes: &Changes) -> Result<Value, String> {
 /// window that saves while another one holds the lock stays responsive and tries again later.
 /// Gives [`LOCK_BUSY`] when the wait ran out.
 pub fn save_changes_within(path: &Path, changes: &Changes, wait: Option<std::time::Duration>) -> Result<Value, String> {
-    let _guard = ACCESS.lock().unwrap_or_else(|error| error.into_inner());
-    let parent = path.parent().ok_or(tr!("core-system-settings-path-has-no-parent"))?;
-    fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-    let lock = fs::OpenOptions::new().create(true).truncate(false).write(true).open(path.with_extension("json.lock")).map_err(|error| error.to_string())?;
-    match wait {
-        None => lock.lock().map_err(|error| tr!("core-system-could-not-lock-the-preferences", error = error))?,
-        Some(wait) => {
-            let until = std::time::Instant::now() + wait;
-            loop {
-                match lock.try_lock() {
-                    Ok(()) => break,
-                    Err(fs::TryLockError::WouldBlock) if std::time::Instant::now() < until => std::thread::sleep(std::time::Duration::from_millis(5)),
-                    Err(fs::TryLockError::WouldBlock) => return Err(LOCK_BUSY.into()),
-                    Err(fs::TryLockError::Error(error)) => return Err(tr!("core-system-could-not-lock-the-preferences", error = error)),
-                }
-            }
-        }
-    }
+    let deadline = wait.map(|wait| Instant::now() + wait);
+    let _guard = access_within(deadline)?;
+    let lock = open_lock(path).map_err(|error| error.to_string())?;
+    file_lock_within(&lock, deadline)?;
     let mut doc = match fs::read(path) {
         Ok(bytes) => match parse(&bytes) {
             Some(doc) => {
                 write_atomic(&path.with_extension("json.bak"), &bytes).map_err(|error| error.to_string())?;
                 doc
             }
-            None => return Err(tr!("core-system-preferences-on-disk-are-invalid-restart").into()),
+            // A pending edit must not leave a damaged primary in place: restore the last
+            // readable backup (keeping the damaged bytes) while holding the lock, then apply it.
+            None => {
+                let mut recovered = recover_locked(path)?;
+                let warning = recovered.as_object_mut().and_then(|root| root.remove("recoveryWarning"));
+                changes.apply(&mut recovered);
+                write_atomic(path, &serde_json::to_vec_pretty(&recovered).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
+                if let (Some(warning), Some(root)) = (warning, recovered.as_object_mut()) { root.insert("recoveryWarning".into(), warning); }
+                return Ok(recovered);
+            }
         },
         Err(error) if error.kind() == io::ErrorKind::NotFound => Value::Object(serde_json::Map::new()),
         Err(error) => return Err(error.to_string()),
@@ -169,6 +247,48 @@ pub fn save_changes_within(path: &Path, changes: &Changes, wait: Option<std::tim
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bounded_reads_do_not_wait_indefinitely_for_an_in_process_writer() {
+        let held = ACCESS.lock().unwrap_or_else(|error| error.into_inner());
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("settings.json");
+        let started = Instant::now();
+        let reader = std::thread::spawn(move || load_within(&path, Some(Duration::from_millis(50))));
+        let result = reader.join().unwrap();
+        drop(held);
+        assert_eq!(result.unwrap_err(), LOCK_BUSY);
+        assert!(started.elapsed() < Duration::from_secs(1));
+    }
+
+    #[test]
+    fn unrecoverable_or_unreadable_pairs_remain_unchanged() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("settings.json");
+        fs::write(&path, b"damaged").unwrap();
+        let error = load(&path).unwrap_err();
+        assert!(gitcraft_l10n::mentions!(&error, "core-system-could-not-read-the-existing-preferences", path, error));
+        assert_eq!(fs::read(&path).unwrap(), b"damaged");
+        fs::create_dir(path.with_extension("json.bak")).unwrap();
+        assert!(load(&path).is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"damaged");
+        assert!(!fs::read_dir(temp.path()).unwrap().any(|entry| entry.unwrap().file_name().to_string_lossy().starts_with("settings.corrupt-")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn valid_read_only_preferences_need_no_writable_lock() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("settings.json");
+        fs::write(&path, b"{\"settings\":{\"zoom\":1.5}}").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o400)).unwrap();
+        fs::set_permissions(temp.path(), fs::Permissions::from_mode(0o500)).unwrap();
+        let result = load(&path);
+        fs::set_permissions(temp.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(result.unwrap()["settings"]["zoom"], 1.5);
+        assert!(!path.with_extension("json.lock").exists());
+    }
 
     #[test]
     fn corrupt_primary_is_preserved_and_the_last_backup_is_restored() {
@@ -186,6 +306,27 @@ mod tests {
         let quarantined = fs::read_dir(temp.path()).unwrap().flatten().find(|entry| entry.file_name().to_string_lossy().starts_with("settings.corrupt-")).unwrap();
         assert_eq!(fs::read(quarantined.path()).unwrap(), b"damaged preferences");
         assert_eq!(load(&path).unwrap(), first);
+    }
+
+    #[test]
+    fn a_pending_edit_restores_the_backup_instead_of_failing_on_a_damaged_primary() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("settings.json");
+        save(&path, &serde_json::json!({"settings": {"zoom": 1.25, "theme": "dark"}})).unwrap();
+        save(&path, &serde_json::json!({"settings": {"zoom": 1.25, "theme": "dark"}})).unwrap();
+        fs::write(&path, b"damaged preferences").unwrap();
+        let mut changes = Changes::default();
+        changes.settings.insert("zoom".into(), Some(serde_json::json!(2)));
+        let merged = save_changes(&path, &changes).unwrap();
+        assert_eq!(merged["settings"], serde_json::json!({"zoom": 2, "theme": "dark"}));
+        assert_eq!(load(&path).unwrap()["settings"], merged["settings"]);
+        let quarantined = fs::read_dir(temp.path()).unwrap().flatten().find(|entry| entry.file_name().to_string_lossy().starts_with("settings.corrupt-")).unwrap();
+        assert_eq!(fs::read(quarantined.path()).unwrap(), b"damaged preferences");
+        // With no readable backup both files stay as they are.
+        fs::write(&path, b"damaged again").unwrap();
+        fs::remove_file(path.with_extension("json.bak")).unwrap();
+        assert!(save_changes(&path, &changes).is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"damaged again");
     }
 
     #[test]

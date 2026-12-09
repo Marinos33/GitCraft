@@ -45,6 +45,7 @@ core-git-delete-tag = 刪除標籤 { $name }
 # What Undo and Redo name, after "Undo Successful:" and in the Edit menu. Starts in lower case.
 core-git-discard-changes = 放棄更改
 core-git-undo-history-exceeds-the-storage-limit = 復原歷史超出了儲存上限。
+core-git-undo-history-is-not-a-regular-file = 復原歷史不是一般檔案。
 core-git-invalid-undo-storage-path = 復原儲存路徑無效。
 core-git-operation-branch = 分支
 core-git-operation-checkout = 簽出

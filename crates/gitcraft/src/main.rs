@@ -133,9 +133,6 @@ fn main() {
             std::process::exit(2);
         }
     };
-    if opts.screenshot.is_none() {
-        gitcraft_core::diagnostics::install();
-    }
     let mut opts = opts;
     // A second launch hands its folders to the running window and quits, unless it asks for a
     // theme of its own, which only a window of its own can show.
@@ -147,8 +144,17 @@ fn main() {
         }
     }
 
+    if opts.screenshot.is_none() {
+        if let Err(error) = gitcraft_core::paths::migrate() {
+            eprintln!("GitCraft could not migrate its saved preferences and state: {error}");
+            std::process::exit(1);
+        }
+        gitcraft_core::diagnostics::install();
+    }
+
     // Picture-taking runs use the defaults and leave the user's preferences alone.
     let store = if opts.screenshot.is_some() { settings::Store::in_memory() } else { settings::Store::open() };
+    if let Some(primary) = &mut opts.primary { primary.publish(); }
     let frame = app::frame::decide(store.flag("systemTitleBar", false));
     let viewport = egui::ViewportBuilder::default()
         .with_title("GitCraft")

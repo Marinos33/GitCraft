@@ -4,17 +4,9 @@ use crate::git::{run, run_env};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub fn data_dir() -> PathBuf {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .or_else(|| std::env::var_os("HOME"))
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    base.join("GitCraft")
-}
-
 /// A small repository stopped in a merge conflict (used to picture and try the merge tool).
 pub fn ensure_conflict_sample() -> Result<PathBuf, String> {
-    let repo = data_dir().join("sample-conflict");
+    let repo = crate::paths::prepare_data_dir().map_err(|error| error.to_string())?.join("sample-conflict");
     if repo.join(".git").join("MERGE_HEAD").exists() {
         return Ok(repo);
     }
@@ -139,11 +131,14 @@ mod guided_tests {
 
 /// Returns the path of the sample repository, creating it the first time.
 pub fn ensure_sample() -> Result<PathBuf, String> {
-    let root = data_dir();
+    let root = crate::paths::prepare_data_dir().map_err(|error| error.to_string())?;
     let repo = root.join("sample-project");
     if repo.join(".git").exists() {
         return Ok(repo);
     }
+    // Git receives these paths as text. Refuse before creating anything, because a partial
+    // clone would be mistaken for a finished sample on the next launch.
+    if root.to_str().is_none() { return Err(tr!("core-system-sample-path-not-utf8", path = root.display())); }
     let _ = fs::remove_dir_all(&repo);
     let origin = root.join("sample-origin.git");
     let _ = fs::remove_dir_all(&origin);

@@ -1,5 +1,5 @@
 //! Where the window opens: the size, position and maximized state of the last run, kept in
-//! `window.json` beside `settings.json` by craft-window's restore store.
+//! `window.json` in the application state folder by craft-window's restore store.
 //!
 //! Windows validates the saved geometry against the connected displays. On other platforms the
 //! system keeps the window on screen. Wayland only restores size and maximized state.
@@ -83,14 +83,18 @@ fn restore() -> &'static Mutex<Restore> {
     })
 }
 
-/// craft-window's `window.json` in the settings folder, beside `settings.json`. A file left by
+/// craft-window's `window.json` in the state folder. A file left by
 /// an earlier build under its old name is moved there once.
 fn window_file() -> std::path::PathBuf {
-    let dir = gitcraft_core::sample::data_dir();
+    let dir = gitcraft_core::paths::state_dir();
     let file = dir.join(craft_window::restore::FILE_NAME);
+    // Linux imports both old filenames through the directory-anchored migration coordinator.
+    #[cfg(not(target_os = "linux"))]
+    {
     let old = dir.join("egui-window.json");
-    if !file.exists() && old.exists() {
+    if file.symlink_metadata().is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound) && old.exists() {
         let _ = std::fs::rename(&old, &file);
+    }
     }
     file
 }

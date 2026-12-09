@@ -50,6 +50,7 @@ core-git-delete-tag = delete tag { $name }
 # What Undo and Redo name, after "Undo Successful:" and in the Edit menu. Starts in lower case.
 core-git-discard-changes = discard changes
 core-git-undo-history-exceeds-the-storage-limit = Undo history exceeds the storage limit.
+core-git-undo-history-is-not-a-regular-file = Undo history is not a regular file.
 core-git-invalid-undo-storage-path = Invalid undo storage path.
 core-git-operation-branch = Branch
 core-git-operation-checkout = Checkout
@@ -471,3 +472,5 @@ core-git-nothing-to-redo = Nothing to redo
 core-git-redo-successful = Redo Successful: { $label }
 core-git-redo-failed = Redo Failed: { $message }
 core-git-cannot-safely-verify-a-non-utf = Cannot safely verify a non-UTF-8 file name for Redo.
+core-git-saved-tag-target-invalid = The saved tag target is invalid. The tag was not changed.
+core-git-persistent-undo-unavailable = Could not load persistent Undo at { $path }: { $error }. The existing files are preserved. Fix the storage and restart GitCraft before saving history.

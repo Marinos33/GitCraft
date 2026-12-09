@@ -25,7 +25,6 @@ gitcraft-core/src/actions.rs: git apply ({verb} {what} of {file})
 # Replies to the coding agent, which reads English, and its configuration.
 gitcraft-core/src/agent_status.rs: Denied in GitCraft.
 gitcraft-core/src/agent_status.rs: \"{}\" {MARKER} {agent}
-gitcraft-core/src/agent_status.rs: notify = [{}, {}, {}]
 
 # Product names, and AI prompts and commit messages: the model works in English and commits are repository data.
 gitcraft-core/src/ai.rs: ChatGPT via Codex

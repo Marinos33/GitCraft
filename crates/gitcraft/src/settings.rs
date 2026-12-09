@@ -1,5 +1,5 @@
-//! Preferences, open tabs and drafts, kept in the `settings.json` GitCraft has always
-//! used, so earlier installations keep their preferences.
+//! Preferences, open tabs and drafts, kept in `settings.json` in the application config folder.
+//! Startup migrates earlier installations before opening this store.
 //!
 //! The document is held as JSON and only the keys this interface knows are read or changed:
 //! everything else (drafts, profiles, preferences from other versions) is written back
@@ -47,6 +47,8 @@ pub struct Store {
     checked: Option<Instant>,
     /// Set when another window's changes were read in; see [`Store::take_reloaded`].
     reloaded: bool,
+    /// A failed/busy external reload needs another frame even when the window is idle.
+    reload_pending: bool,
 }
 
 fn modified(path: &std::path::Path) -> Option<SystemTime> {
@@ -54,7 +56,7 @@ fn modified(path: &std::path::Path) -> Option<SystemTime> {
 }
 
 pub fn file() -> PathBuf {
-    gitcraft_core::sample::data_dir().join("settings.json")
+    gitcraft_core::paths::config_dir().join("settings.json")
 }
 
 impl Store {
@@ -74,12 +76,12 @@ impl Store {
         // A file that could not be read is left alone rather than overwritten with defaults.
         let path = if warning.as_deref().is_some_and(|w| gitcraft_l10n::mentions!(w, "core-system-could-not-read-the-existing-preferences", path, error)) { None } else { Some(path) };
         let seen = path.as_deref().and_then(modified);
-        Store { path, doc, due: None, revision: 1, warning, shares_tabs: true, changes: Changes::default(), seen, checked: None, reloaded: false }
+        Store { path, doc, due: None, revision: 1, warning, shares_tabs: true, changes: Changes::default(), seen, checked: None, reloaded: false, reload_pending: false }
     }
 
     /// Defaults only, saved nowhere.
     pub fn in_memory() -> Store {
-        Store { path: None, doc: Value::Object(Map::new()), due: None, revision: 1, warning: None, shares_tabs: true, changes: Changes::default(), seen: None, checked: None, reloaded: false }
+        Store { path: None, doc: Value::Object(Map::new()), due: None, revision: 1, warning: None, shares_tabs: true, changes: Changes::default(), seen: None, checked: None, reloaded: false, reload_pending: false }
     }
 
     fn settings(&self) -> Option<&Map<String, Value>> {
@@ -282,6 +284,10 @@ impl Store {
 
     /// With nothing waiting to be written: read the file again if another window wrote it.
     fn reload_if_changed(&mut self) {
+        self.reload_from(|path| gitcraft_core::settings_file::load_within(path, Some(Duration::from_millis(50))));
+    }
+
+    fn reload_from(&mut self, read_document: impl FnOnce(&std::path::Path) -> Result<Value, String>) {
         let Some(path) = self.path.clone() else { return };
         if self.checked.is_some_and(|t| t.elapsed() < CHECK_EVERY) {
             return;
@@ -289,18 +295,24 @@ impl Store {
         self.checked = Some(Instant::now());
         let now = modified(&path);
         if now == self.seen {
+            self.reload_pending = false;
             return;
         }
-        if let Ok(mut doc) = gitcraft_core::settings_file::load(&path)
-            && let Some(root) = doc.as_object_mut()
-        {
-            root.remove("recoveryWarning");
-            self.seen = now;
-            if doc != self.doc {
-                self.doc = doc;
-                self.revision += 1;
-                self.reloaded = true;
+        match read_document(&path) {
+            Ok(mut doc) => {
+                if let Some(root) = doc.as_object_mut() {
+                    root.remove("recoveryWarning");
+                    if doc != self.doc {
+                        self.doc = doc;
+                        self.revision += 1;
+                        self.reloaded = true;
+                    }
+                }
+                // The document may already be older than a concurrent writer's new file.
+                self.seen = now;
+                self.reload_pending = false;
             }
+            Err(_) => self.reload_pending = true,
         }
     }
 
@@ -308,6 +320,7 @@ impl Store {
     pub fn save_when_due(&mut self, ctx: &egui::Context) -> Result<(), String> {
         let Some(due) = self.due else {
             self.reload_if_changed();
+            if self.reload_pending { ctx.request_repaint_after(CHECK_EVERY); }
             return Ok(());
         };
         let now = Instant::now();
@@ -349,6 +362,12 @@ impl Store {
                 self.changes = Changes::default();
                 self.due = None;
                 self.seen = modified(&path);
+                self.reload_pending = false;
+                // A backup restored under this save is reported once, not kept in the document.
+                let mut merged = merged;
+                if let Some(warning) = merged.as_object_mut().and_then(|root| root.remove("recoveryWarning")).and_then(|w| w.as_str().map(str::to_owned)) {
+                    self.warning.get_or_insert(warning);
+                }
                 // What other windows saved meanwhile is now part of this copy too.
                 if merged != self.doc {
                     self.doc = merged;
@@ -378,6 +397,69 @@ fn object(value: &mut Value) -> &mut Map<String, Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reload_does_not_mark_an_unread_newer_version_as_seen() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        std::fs::write(&path, br#"{"settings":{"zoom":1}}"#).unwrap();
+        let mut store = Store::open_at(path.clone());
+        let before = SystemTime::now() - Duration::from_secs(5);
+        std::fs::write(&path, br#"{"settings":{"zoom":2}}"#).unwrap();
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(before).unwrap();
+        store.seen = None;
+        store.reload_from(|path| {
+            let document = gitcraft_core::settings_file::load(path)?;
+            // Another window publishes after the reader got its document but before the
+            // Store records the read. Distinct mtimes make this race deterministic.
+            gitcraft_core::settings_file::save(path, &serde_json::json!({"settings":{"zoom":3}}))?;
+            std::fs::File::options().write(true).open(path).unwrap().set_modified(before + Duration::from_secs(1)).unwrap();
+            Ok(document)
+        });
+        assert_eq!(store.zoom(), 2.0);
+        store.checked = None;
+        store.reload_if_changed();
+        assert_eq!(store.zoom(), 3.0);
+    }
+
+    #[test]
+    fn recovery_reload_is_bounded_and_retries_without_losing_the_current_document() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        std::fs::write(&path, br#"{"settings":{"zoom":2}}"#).unwrap();
+        let mut store = Store::open_at(path.clone());
+        std::fs::write(&path, b"damaged").unwrap();
+        std::fs::write(path.with_extension("json.bak"), br#"{"settings":{"zoom":1.5}}"#).unwrap();
+        store.seen = None;
+        let held = std::fs::File::options().create(true).truncate(false).write(true).open(path.with_extension("json.lock")).unwrap();
+        held.lock().unwrap();
+        let started = Instant::now();
+        store.reload_if_changed();
+        assert!(started.elapsed() < Duration::from_secs(1));
+        assert_eq!(store.zoom(), 2.0);
+        assert!(store.reload_pending);
+        assert_eq!(std::fs::read(&path).unwrap(), b"damaged");
+        held.unlock().unwrap();
+        store.checked = None;
+        store.reload_if_changed();
+        assert_eq!(store.zoom(), 1.5);
+        assert!(!store.reload_pending);
+        assert!(store.take_reloaded());
+    }
+
+    #[test]
+    fn an_unrecoverable_store_cannot_flush_defaults_over_the_original() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        std::fs::write(&path, b"keep damaged primary").unwrap();
+        std::fs::write(path.with_extension("json.bak"), b"keep damaged backup").unwrap();
+        let mut store = Store::open_at(path.clone());
+        assert!(store.warning.is_some());
+        store.set("theme", "light");
+        store.flush().unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"keep damaged primary");
+        assert_eq!(std::fs::read(path.with_extension("json.bak")).unwrap(), b"keep damaged backup");
+    }
 
     #[test]
     fn unknown_keys_survive_a_change() {

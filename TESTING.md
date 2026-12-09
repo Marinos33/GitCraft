@@ -69,7 +69,7 @@ The Rust suite uses disposable repositories. Run it serially because some tests 
 
 To smoke-test GitHub Copilot, install the current Copilot CLI, select **GitHub Copilot subscription** under **Preferences → AI**, and use **Sign in with GitHub**. Fetch the model list, then run **Test Connection**. With the signed-in CLI on `PATH`, `cargo test --locked -p gitcraft-core live_copilot_connection -- --ignored` checks discovery, model listing, and a small structured request that uses your Copilot allowance.
 
-Only one GitCraft window runs per user: a second launch hands its folder or `gitcraft://clone?url=` link to the running one and exits. To try that without touching your own preferences, build first (`cargo build --locked`), then start both launches of the built program with `HOME` (on Windows, `LOCALAPPDATA`) pointing at an empty folder, for example `HOME=/tmp/gc target/debug/gitcraft repo-a`, then `HOME=/tmp/gc target/debug/gitcraft repo-b`. Don't use `cargo run` for them: with `HOME` changed, rustup can't find the installed toolchain (or keep `RUSTUP_HOME` and `CARGO_HOME` at their original values for both launches). The second launch exits at once and `repo-b` opens as a tab in the first window. `--new-window` opens a separate window instead.
+Only one GitCraft window runs per user: a second launch hands its folder or `gitcraft://clone?url=` link to the running one and exits. Build first (`cargo build --locked`), then use the same disposable profile for both launches of the built program, first with `repo-a` and then `repo-b`. On Linux, isolate `HOME`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `XDG_DATA_HOME`, and a private `XDG_RUNTIME_DIR` as described in [Linux XDG storage and migration](#linux-xdg-storage-and-migration); the private runtime also keeps the test separate from your usual running instance. On Windows use a disposable `LOCALAPPDATA`, and on macOS a disposable `HOME` with `LOCALAPPDATA` unset (it takes precedence when set), with the usual application closed. Don't use `cargo run` with a changed `HOME`: rustup cannot find the installed toolchain unless `RUSTUP_HOME` and `CARGO_HOME` still point at their original locations. The second launch exits at once and `repo-b` opens as a tab in the first window. `--new-window` opens a separate window instead.
 
 To package the app locally, install the packager once with `cargo install cargo-packager --locked --version 0.11.8`, then run `cargo build --release --locked -p gitcraft` and `cargo packager --release -p gitcraft --formats <formats>` (after a `--target` build, pass the same `--target` to the packager: 0.11.8 ignores `--binaries-dir`, and a relative `--out-dir` is read from `crates/gitcraft`): `nsis` or `wix` on Windows, `app` or `dmg` on macOS, `deb` or `appimage` on Linux. For an RPM, install `cargo install cargo-generate-rpm --locked --version 0.21.1` and run `cargo generate-rpm -p crates/gitcraft`. Published updater artifacts are built separately by the signed release pipeline; a local build alone does not verify the published update flow.
 
@@ -108,6 +108,37 @@ To compare with another build, give the runner that build's command; it needs th
 For a bug fix, reproduce the original failure when practical and keep the fixture as small as possible. Prefer a disposable repository with synthetic files and a local remote. For example, the [stash regression](crates/gitcraft-core/src/regressions.rs) checks the live index and unselected work after a stash. If you cannot reproduce a platform-specific report, state the gap in the PR so a reviewer can verify it.
 
 ## Desktop smoke test
+
+### Linux XDG storage and migration
+
+Run `cargo test --locked -p gitcraft-core paths:: -- --test-threads=1` for directory selection, destination precedence, backup recovery, interrupted imports, concurrent processes, and private runtime directories. Run `cargo test --locked -p gitcraft-core --test xdg_storage -- --test-threads=1` to verify the production storage paths across separate launches: imported Undo followed by Redo after restart, settings edits, agent-hook events read by another process, and new sample repositories with a working local origin.
+
+The same suites cover ordered/deduplicated destination locks, source ownership/write permissions, no-source decisions, source-alias retargeting, concurrent first imports, and interruption between journal/config/state phases. Undo coverage includes restart, rename/alias, a reused pathname, full copies containing the owner ID, simultaneous owner creation, corrupt IDs/snapshots, and preserved objects after Git GC. Run `cargo test --locked -p gitcraft-core agent_status:: -- --test-threads=1` for hook rebinding and comment preservation. Benchmark comparisons with `GCBENCH_SETTINGS` seed identical documents at both the XDG and pre-XDG locations inside the disposable home.
+
+Run `cargo test --locked -p gitcraft --test startup -- --test-threads=1` for real CLI forwarding with an unusable unused profile, a blocked primary with a live waiting secondary, and failed preparation releasing its reservation without acknowledging the launch. `GITCRAFT_TEST_EXECUTABLE` can select a previous built executable for before/after reproduction. Unit tests in `instance.rs` cover explicit publication after successful preparation; settings tests cover bounded GUI recovery and preservation of current/in-memory documents and unreadable on-disk pairs.
+
+After `cargo build --locked -p gitcraft`, test `target/debug/gitcraft` from the checkout root in a disposable profile. Set `HOME`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `XDG_DATA_HOME`, and `XDG_RUNTIME_DIR` to separate absolute paths beneath a temporary directory; unset `LOCALAPPDATA`. Create the runtime directory and a separate `TMPDIR` beneath that fixture with mode `0700`, and pass the same environment to the GUI and hook processes. Use `--new-window` so an existing desktop instance cannot take over the launch.
+
+Allocate a fresh disposable profile for each independent import scenario below; it must start without previous `.legacy-*-migrated`, `.legacy-import-*.json`, or old development `.legacy-*-selected` records. Reuse a profile only for a deliberate relaunch/resume check. Give legacy directories mode `0700` and preference/history files mode `0600`, independently of the shell's umask. Close older GitCraft versions before importing; their lock files are not a migration coordination mechanism.
+
+1. Seed `HOME/GitCraft/settings.json` with synthetic preferences, profiles, drafts and an unknown JSON field, and keep a byte-for-byte copy. Include a valid `settings.json.bak`, window placement, and undo history from a disposable repository.
+2. Launch and close GitCraft. Verify settings and their backup under the XDG config directory, placement and undo history under the state directory, and unchanged legacy files. Confirm preferences and window placement are restored and Undo still works in the disposable repository.
+3. In that same profile, modify the new preferences, relaunch, and verify the old files do not replace them. Then use two fresh profiles for destination precedence: seed existing destination preferences in one, and only a destination backup in the other, before either first launch. Both must take precedence over their legacy fixtures.
+4. Use a fresh profile for a damaged legacy primary with a valid backup, and another fresh profile for a legacy backup without a primary. Verify recovery and preservation of the original bytes.
+5. In a fresh profile, open the bundled sample and verify it uses the XDG data directory without creating `HOME/GitCraft`.
+6. Open the disposable repository in the GUI and set `REPO` to its absolute path. Send an event using that path and the same built executable/environment:
+
+   ```sh
+   payload=$(python3 -c 'import json,os,sys; print(json.dumps({"session_id":"xdg-check","cwd":os.path.realpath(sys.argv[1]),"hook_event_name":"UserPromptSubmit"}))' "$REPO")
+   target/debug/gitcraft --agent-event claude "$payload"
+   ```
+
+   Verify the event is under the private runtime directory and is visible for that repository in the GUI. For the fallback check, restart both the GUI and the hook with `XDG_RUNTIME_DIR` unset and the same private `TMPDIR`; verify the shared per-user fallback reported on stderr.
+7. Use a fresh profile for each of the unset, empty, and relative persistent XDG-variable cases. Verify the standard paths beneath the disposable `HOME`. Keep the runtime variable valid for these checks.
+
+Run the integration suite with both umask `0022` and `0002`. The fixtures set their own safe permissions; production validation stays enabled. The suite also exercises the explicit legacy-pin retirement procedure from the storage guide and verifies that active Undo and another legacy owner's objects survive garbage collection.
+
+See [storage and migration](docs/STORAGE.md) for the expected layout and rollback behavior. Screenshot mode intentionally skips preference migration.
 
 ### Self-hosted Forgejo
 

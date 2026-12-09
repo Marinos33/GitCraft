@@ -473,7 +473,16 @@ fn undo_key(repo: &str) -> std::borrow::Cow<'_, str> {
 }
 
 #[derive(Clone)]
-struct UndoStore { file: std::path::PathBuf, refs: String }
+struct UndoStore {
+    file: std::path::PathBuf,
+    #[cfg(not(target_os = "linux"))]
+    refs: String,
+    #[cfg(target_os = "linux")]
+    directory: Result<crate::storage::UndoDirectory, String>,
+    #[cfg(target_os = "linux")]
+    key: String,
+    blocked: Option<String>,
+}
 
 impl UndoStore {
     fn locate(repo: &str) -> Option<Self> {
@@ -481,17 +490,70 @@ impl UndoStore {
         if !dir.ok { return None; }
         let path = Path::new(dir.stdout.trim()).canonicalize().ok()?;
         let key = crate::files::content_token(Some(path.to_string_lossy().as_bytes()));
-        let local = if cfg!(test) { path } else { crate::sample::data_dir().join("undo") };
-        Some(Self { file: local.join(format!("gitcraft-undo-{key}.json")), refs: format!("refs/gitcraft/undo/{key}/") })
+        let local = if cfg!(test) { path } else { crate::paths::state_dir().join("undo") };
+        Some(Self {
+            file: local.join(format!("gitcraft-undo-{key}.json")),
+            #[cfg(not(target_os = "linux"))]
+            refs: format!("refs/gitcraft/undo/{key}/"),
+            #[cfg(target_os = "linux")]
+            directory: (if cfg!(test) { Ok(()) } else { crate::paths::prepare_state_dir() })
+                .and_then(|_| crate::storage::UndoDirectory::open(&local)).map_err(|error| error.to_string()),
+            #[cfg(target_os = "linux")]
+            key,
+            blocked: None,
+        })
     }
 
-    fn read(&self) -> Option<Stacks> {
-        let metadata = self.file.symlink_metadata().ok()?;
-        if !metadata.is_file() || metadata.len() > UNDO_BYTES as u64 { return None; }
-        serde_json::from_slice(&std::fs::read(&self.file).ok()?).ok()
+    fn read(&self) -> Result<Option<Stacks>, String> {
+        use std::io::Read;
+        let read = || -> Result<Option<Stacks>, String> {
+            #[cfg(target_os = "linux")]
+            let file = {
+                let directory = self.directory.as_ref().map_err(Clone::clone)?;
+                let name = self.file.file_name().and_then(|name| name.to_str()).expect("generated Undo filename");
+                if !directory.directory.exists(name).map_err(|error| error.to_string())? { return Ok(None); }
+                directory.directory.source_file(name, rustix::process::geteuid().as_raw()).map_err(|error| error.to_string())?
+            };
+            #[cfg(not(target_os = "linux"))]
+            let file = {
+                // Opening a FIFO with no writer blocks, and repository loading waits for this
+                // read. Reject anything but a regular file before and after opening so a
+                // malformed entry is reported (and never overwritten) instead of hanging.
+                match std::fs::symlink_metadata(&self.file) {
+                    Ok(metadata) if !metadata.is_file() => return Err(tr!("core-git-undo-history-is-not-a-regular-file").into()),
+                    Ok(_) => {}
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+                    Err(error) => return Err(error.to_string()),
+                }
+                let file = match std::fs::File::open(&self.file) {
+                    Ok(file) => file,
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+                    Err(error) => return Err(error.to_string()),
+                };
+                if !file.metadata().map_err(|error| error.to_string())?.is_file() {
+                    return Err(tr!("core-git-undo-history-is-not-a-regular-file").into());
+                }
+                file
+            };
+            let mut bytes = Vec::new();
+            file.take(UNDO_BYTES as u64 + 1).read_to_end(&mut bytes).map_err(|error| error.to_string())?;
+            if bytes.len() > UNDO_BYTES { return Err(tr!("core-git-undo-history-exceeds-the-storage-limit").into()); }
+            serde_json::from_slice(&bytes).map(Some).map_err(|error| error.to_string())
+        };
+        read().map_err(|error| tr!("core-git-persistent-undo-unavailable", path = self.file.display(), error = error))
     }
 
     fn save(&self, repo: &Path, snapshot: &Stacks) -> Result<(), String> {
+        if let Some(error) = &self.blocked { return Err(error.clone()); }
+        #[cfg(target_os = "linux")]
+        let directory = self.directory.as_ref().map_err(Clone::clone)?;
+        #[cfg(target_os = "linux")]
+        let _owner_lock = directory.lock().map_err(|error| error.to_string())?;
+        #[cfg(target_os = "linux")]
+        let refs = format!("refs/gitcraft/undo/xdg-{}/{}/", directory.token, self.key);
+        #[cfg(not(target_os = "linux"))]
+        let refs = self.refs.clone();
+        #[cfg(not(target_os = "linux"))]
         use std::io::Write;
         let mut state = snapshot.clone();
         let bytes = loop {
@@ -507,23 +569,32 @@ impl UndoStore {
                 oids.insert(oid);
             }
         }
-        let input: String = oids.iter().map(|oid| format!("update {}{oid} {oid}\n", self.refs)).collect();
+        let input: String = oids.iter().map(|oid| format!("update {}{oid} {oid}\n", refs)).collect();
         if !input.is_empty() {
             let result = crate::read_jobs::run_mutation(git::git_command(repo, &["update-ref", "--stdin"]), Some(input.into_bytes()));
             if !result.ok { return Err(result.message()); }
         }
 
-        let parent = self.file.parent().ok_or(tr!("core-git-invalid-undo-storage-path"))?;
-        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-        let mut file = tempfile::NamedTempFile::new_in(parent).map_err(|error| error.to_string())?;
-        file.write_all(&bytes).and_then(|_| file.as_file().sync_all()).map_err(|error| error.to_string())?;
-        file.persist(&self.file).map_err(|error| error.to_string())?;
+        #[cfg(target_os = "linux")]
+        {
+            let name = self.file.file_name().and_then(|name| name.to_str()).expect("generated Undo filename");
+            directory.directory.write(name, &bytes, true).map_err(|error| error.to_string())?;
+            directory.directory.verify_path().map_err(|error| error.to_string())?;
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let parent = self.file.parent().ok_or(tr!("core-git-invalid-undo-storage-path"))?;
+            std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+            let mut file = tempfile::NamedTempFile::new_in(parent).map_err(|error| error.to_string())?;
+            file.write_all(&bytes).and_then(|_| file.as_file().sync_all()).map_err(|error| error.to_string())?;
+            file.persist(&self.file).map_err(|error| error.to_string())?;
+        }
 
         // Pin new targets before saving. Release obsolete pins only after the snapshot is durable.
-        let refs = git::run(repo, &["for-each-ref", "--format=%(refname)", &self.refs]);
-        if refs.ok {
-            let removals: String = refs.stdout.lines().filter_map(|reference| {
-                let oid = reference.strip_prefix(&self.refs)?;
+        let listed = git::run(repo, &["for-each-ref", "--format=%(refname)", &refs]);
+        if listed.ok {
+            let removals: String = listed.stdout.lines().filter_map(|reference| {
+                let oid = reference.strip_prefix(&refs)?;
                 (valid_undo_oid(oid) && !oids.contains(oid)).then(|| format!("delete {reference}\n"))
             }).collect();
             if !removals.is_empty() {
@@ -535,7 +606,8 @@ impl UndoStore {
 }
 
 fn valid_undo_oid(oid: &str) -> bool {
-    matches!(oid.len(), 40 | 64) && oid.bytes().all(|byte| byte.is_ascii_hexdigit())
+    // An all-zero ID means "no object" to `update-ref`, which would delete a ref unconditionally.
+    matches!(oid.len(), 40 | 64) && oid.bytes().all(|byte| byte.is_ascii_hexdigit()) && !oid.bytes().all(|byte| byte == b'0')
 }
 
 impl UndoRec {
@@ -628,11 +700,19 @@ impl Engine {
 
     fn load_undo(&self, repo: &str) {
         if self.stacks.lock().unwrap_or_else(|error| error.into_inner()).contains_key(undo_key(repo).as_ref()) { return; }
-        let store = UndoStore::locate(repo);
+        let Some(mut store) = UndoStore::locate(repo) else { return };
         // Metadata reads can be cancelled. Let a later read retry an unresolved directory.
-        if store.is_none() { return; }
-        let mut state = store.as_ref().and_then(UndoStore::read).unwrap_or_default();
-        state.store = store;
+        let mut state = match store.read() {
+            Ok(state) => state.unwrap_or_default(),
+            Err(error) => {
+                self.record(Some(Path::new(repo)), msg!("core-git-operation-undo"), tr!("core-git-save-undo-history"), &git::GitOut::failed(&error));
+                // In-memory Undo remains available, but an unreadable store is never overwritten
+                // with defaults. Reopen after recovery to load the preserved on-disk history.
+                store.blocked = Some(error);
+                Stacks::default()
+            }
+        };
+        state.store = Some(store);
         self.stacks.lock().unwrap_or_else(|error| error.into_inner()).entry(undo_key(repo).into_owned()).or_insert(state);
     }
 
@@ -2903,7 +2983,10 @@ impl Engine {
                 }
                 self.git(dir, &["reset", "-q", mode, if undo { before } else { after }])
             }
-            (UndoRec::CreateTag { name, .. }, true) | (UndoRec::DeleteTag { name, .. }, false) => self.git(dir, &["tag", "-d", name]),
+            (UndoRec::CreateTag { name, sha }, true) | (UndoRec::DeleteTag { name, sha }, false) => {
+                if !valid_undo_oid(sha) { return git::GitOut::failed(tr!("core-git-saved-tag-target-invalid")); }
+                self.git(dir, &["update-ref", "--no-deref", "-d", &format!("refs/tags/{name}"), sha])
+            }
             (UndoRec::CreateTag { name, sha }, false) | (UndoRec::DeleteTag { name, sha }, true) => self.git(dir, &["tag", name, sha]),
             (UndoRec::Discard { stash, .. }, true) => self.git(dir, &["stash", "apply", "--index", "-q", stash]),
             (UndoRec::Discard { paths, redo_state, .. }, false) => {
