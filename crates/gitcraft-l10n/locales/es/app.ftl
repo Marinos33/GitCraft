@@ -162,6 +162,7 @@ app-file-history-blame = Historial y autoría del archivo…
 app-preferences = Preferencias…
 app-sign-out = Cerrar sesión
 app-exit = Salir
+app-quit = Salir
 app-redo = Rehacer
 app-undo = Deshacer
 app-show-left-panel = Mostrar panel izquierdo

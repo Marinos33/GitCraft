@@ -991,6 +991,7 @@ impl App {
                         // checks the English words in a message; Han text is never marked.
                         let language = self.settings.flag("spellcheck", true).then(|| match gitcraft_l10n::language() {
                             gitcraft_l10n::Language::Spanish => spelling::Language::Spanish,
+                            gitcraft_l10n::Language::French => spelling::Language::French,
                             _ => spelling::Language::English,
                         });
                         let border = if focused { ACCENT.gamma_multiply(0.7) } else { c.white(0.1) };

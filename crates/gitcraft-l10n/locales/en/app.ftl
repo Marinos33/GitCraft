@@ -131,6 +131,7 @@ app-file-history-blame = File History / Blame...
 app-preferences = Preferences...
 app-sign-out = Sign Out
 app-exit = Exit
+app-quit = Quit
 app-redo = Redo
 app-undo = Undo
 app-show-left-panel = Show Left Panel

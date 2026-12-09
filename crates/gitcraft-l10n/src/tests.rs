@@ -455,7 +455,8 @@ fn language_codes_and_system_tags_pick_offered_languages() {
         assert_eq!(Language::for_tag(tag), Some(language), "{tag}");
     }
     assert_eq!(Language::from_code("ZH-hant"), Some(Language::TraditionalChinese));
-    assert_eq!(Language::for_tag("fr-FR"), None);
+    assert_eq!(Language::for_tag("fr-FR"), Some(Language::French));
+    assert_eq!(Language::for_tag("fr_CA.UTF-8"), Some(Language::French));
     assert_eq!(Language::for_tag(""), None);
 }
 
@@ -471,6 +472,18 @@ fn mentions_finds_a_message_whatever_its_values() {
         assert!(!crate::mentions!(&made, "core-ai-settings"));
         let error = crate::tr!("core-ai-set-the-api-endpoint-url-in");
         assert!(crate::mentions!(error, "core-ai-settings"), "{error}");
+    }
+    // A result formatted just before the person picks another language still matches.
+    for (from, to) in [(Language::English, Language::French), (Language::French, Language::SimplifiedChinese), (Language::TraditionalChinese, Language::Spanish)] {
+        set_language(from);
+        let made = crate::tr!("core-git-your-local-changes-are-saved-in", name = "stash@{0}");
+        let plain = crate::tr!("core-git-choose-how-to-handle-your-uncommitted");
+        set_language(to);
+        assert!(crate::mentions!(&made, "core-git-your-local-changes-are-saved-in", name), "{made}");
+        assert!(crate::mentions!(plain, "core-git-choose-how-to-handle-your-uncommitted"), "{plain}");
+        assert!(!crate::mentions!(plain, "core-git-set-an-upstream-branch-before-pulling"));
+        assert!(crate::is_message!(plain, "core-git-choose-how-to-handle-your-uncommitted"));
+        assert!(!crate::is_message!(&format!("remote: {plain}"), "core-git-choose-how-to-handle-your-uncommitted"));
     }
     set_language(before);
 }
@@ -514,8 +527,9 @@ fn code_uses() -> Vec<Use> {
         let source = std::fs::read_to_string(&path).expect("a readable source file");
         let (code, strings) = without_comments(&source);
         let name = path.strip_prefix(crates).unwrap_or(&path).display().to_string().replace('\\', "/");
-        // `mentions!` takes the text to search first and names the message's variables after the id.
-        for (macro_name, has_arguments) in [("tr!(", true), ("msg!(", false), ("mentions!(", true)] {
+        // `mentions!` and `is_message!` take the text first; `mentions!` names the message's
+        // variables after the id.
+        for (macro_name, has_arguments) in [("tr!(", true), ("msg!(", false), ("mentions!(", true), ("is_message!(", false)] {
             let mut from = 0;
             while let Some(found) = code[from..].find(macro_name) {
                 let start = from + found;
@@ -533,6 +547,9 @@ fn code_uses() -> Vec<Use> {
                 // The macros' own definitions.
                 if arguments.first().is_some_and(|first| first.starts_with('$')) {
                     continue;
+                }
+                if macro_name == "is_message!(" {
+                    arguments.remove(0);
                 }
                 if macro_name == "mentions!(" {
                     arguments.remove(0);

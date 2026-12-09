@@ -1413,7 +1413,7 @@ mod tests {
         assert_eq!(chosen_language("zh-Hans"), Language::SimplifiedChinese);
         assert_eq!(chosen_language("zh-Hant"), Language::TraditionalChinese);
         assert_eq!(chosen_language("pseudo"), Language::Pseudo);
-        assert_eq!(chosen_language("fr"), Language::English);
+        assert_eq!(chosen_language("fr"), Language::French);
         let cc = eframe::CreationContext::_new_kittest(egui::Context::default());
         let mut app = App::new(&cc, StartOptions::default(), crate::settings::Store::in_memory());
         assert_eq!(gitcraft_l10n::language(), Language::English);

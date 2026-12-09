@@ -8,7 +8,7 @@ Apply the [architecture and dependency policy](docs/ARCHITECTURE_POLICY.md) when
 
 ## Keep interface text translatable
 
-Put every string a person reads in the window in the Fluent catalogs under `crates/gitcraft-l10n/locales/en`, and use it with `tr!`, `msg!` or `mentions!` as [docs/TRANSLATING.md](docs/TRANSLATING.md) describes. Write whole sentences with plural and select variants instead of joining fragments. Never compare displayed text; compare keys or use `mentions!`. Add to `crates/gitcraft-l10n/english-in-code.txt` only text that must stay English, such as Git data, AI prompts, product names and terminal output. When you change the meaning of an English message, give it a new id and remove the old one from every language.
+Put every string a person reads in the window in the Fluent catalogs under `crates/gitcraft-l10n/locales/en`, and use it with `tr!`, `msg!`, `mentions!` or `is_message!` as [docs/TRANSLATING.md](docs/TRANSLATING.md) describes. Write whole sentences with plural and select variants instead of joining fragments. Never compare displayed text; compare keys or use `mentions!` or `is_message!`. Add to `crates/gitcraft-l10n/english-in-code.txt` only text that must stay English, such as Git data, AI prompts, product names and terminal output. When you change the meaning of an English message, give it a new id and remove the old one from every language.
 
 ## Track bugs and optimizations
 

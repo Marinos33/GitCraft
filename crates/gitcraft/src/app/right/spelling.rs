@@ -10,6 +10,7 @@ use std::time::Duration;
 pub(super) enum Language {
     English,
     Spanish,
+    French,
 }
 
 #[derive(Default)]
@@ -29,6 +30,10 @@ impl Language {
                 include_str!("../../../assets/dictionaries/es_ES.aff"),
                 include_str!("../../../assets/dictionaries/es_ES.dic"),
             ),
+            Self::French => (
+                include_str!("../../../assets/dictionaries/fr_FR.aff"),
+                include_str!("../../../assets/dictionaries/fr_FR.dic"),
+            ),
         };
         Dictionary::new(aff, dic)
     }
@@ -42,9 +47,14 @@ impl Language {
             started: OnceLock::new(),
             dictionary: OnceLock::new(),
         };
+        static FRENCH: DictionarySlot = DictionarySlot {
+            started: OnceLock::new(),
+            dictionary: OnceLock::new(),
+        };
         let slot = match self {
             Self::English => &ENGLISH,
             Self::Spanish => &SPANISH,
+            Self::French => &FRENCH,
         };
         if let Some(dictionary) = slot.dictionary.get() {
             return dictionary.as_ref();
@@ -83,24 +93,68 @@ struct Correction {
 
 fn misspellings(dictionary: &Dictionary, text: &str) -> Vec<Range<usize>> {
     static WORDS: OnceLock<regex::Regex> = OnceLock::new();
+    static URLS: OnceLock<regex::Regex> = OnceLock::new();
+    const HYPHENS: [char; 3] = ['-', '\u{2010}', '\u{2011}'];
     // Chinese and Japanese don't separate words with spaces, and no dictionary here covers
     // them or Korean, so their characters are never checked. They also end a word, as in
-    // "修复Git仓库", so the Latin text beside them is still checked.
+    // "修复Git仓库", so the Latin text beside them is still checked. A hyphen, or the
+    // Unicode hyphens French text may use, joins the parts of a compound such as
+    // "pêle-mêle" or "well-known" into one match.
     let words = WORDS.get_or_init(|| {
-        regex::Regex::new(r"https?://[^\s]+|[[\p{L}\p{M}\p{N}_]--[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]]+(?:['’][\p{L}\p{M}--[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]]+)*").unwrap()
+        regex::Regex::new(r"(?:[[\p{L}\p{M}\p{N}_]--[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]]+(?:['’][\p{L}\p{M}--[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]]+)*)(?:[-\u{2010}\u{2011}][[\p{L}\p{M}\p{N}_]--[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]]+(?:['’][\p{L}\p{M}--[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]]+)*)*").unwrap()
     });
+    let full = text;
     let text = &text[..text.floor_char_boundary(32 * 1024)];
-    words
-        .find_iter(text)
-        .filter_map(|m| {
-            let word = m.as_str();
-            let check = word.len() <= spellbook::MAX_WORD_LEN
-                && !word.contains("://")
-                && !word.chars().any(|c| c == '_' || c.is_numeric())
-                && !word.chars().all(char::is_uppercase);
-            (check && !dictionary.check(word)).then(|| m.range())
-        })
-        .collect()
+    // A word the limit cuts off, "pêle-" of "pêle-mêle" for one, isn't checked: its end is unknown.
+    // The limit may also fall just after a hyphen, as in "pêle-".
+    let cut_off = |end: usize| {
+        text[end..].chars().all(|c| HYPHENS.contains(&c))
+            && full[text.len()..].chars().next().is_some_and(|c| c.is_alphanumeric() || c == '_' || HYPHENS.contains(&c) || c == '\'' || c == '’')
+    };
+    // Links are never checked, so words are only looked for in the text between them, even
+    // when a hyphen joins a link to the word before it.
+    let urls = URLS.get_or_init(|| regex::Regex::new(r"https?://[^\s]+").unwrap());
+    let mut gaps = Vec::new();
+    let mut from = 0;
+    for url in urls.find_iter(text) {
+        gaps.push(from..url.start());
+        from = url.end();
+    }
+    gaps.push(from..text.len());
+    let checked = |word: &str| {
+        word.len() <= spellbook::MAX_WORD_LEN
+            && !word.chars().any(|c| c == '_' || c.is_numeric())
+            && !word.chars().all(char::is_uppercase)
+    };
+    let mut marked = Vec::new();
+    for (gap, m) in gaps.into_iter().flat_map(|gap| words.find_iter(&text[gap.clone()]).map(move |m| (gap.start, m))) {
+        let word = m.as_str();
+        let m_start = gap + m.start();
+        if cut_off(gap + m.end()) {
+            continue;
+        }
+        // A compound the dictionary knows is right even when a part isn't a word on its own,
+        // as "pêle" isn't. A part with a number or an underscore ends a compound, so "pêle-mêle-2-final" is
+        // checked as "pêle-mêle" and "final". When the dictionary doesn't know a compound,
+        // each of its parts is checked, so a typo inside it still shows.
+        let parts: Vec<&str> = word.split(HYPHENS).collect();
+        let offset = |part: &str| part.as_ptr() as usize - word.as_ptr() as usize;
+        for run in parts.split(|part| part.chars().any(|c| c == '_' || c.is_numeric())) {
+            if let [first, .., last] = run {
+                let joined = word[offset(first)..offset(last) + last.len()].replace(['\u{2010}', '\u{2011}'], "-");
+                if checked(&joined) && dictionary.check(&joined) {
+                    continue;
+                }
+            }
+            for part in run {
+                let start = m_start + offset(part);
+                if checked(part) && !dictionary.check(part) {
+                    marked.push(start..start + part.len());
+                }
+            }
+        }
+    }
+    marked
 }
 
 pub(super) enum Field {
@@ -269,4 +323,38 @@ fn headless_commit_spelling_preserves_unicode_and_suggests_corrections() {
     // Affix flags are single characters: each rule keeps its own, so one rule's suffix never leaks into another.
     assert!(spanish.check("telepáticamente"));
     assert!(!spanish.check("telepáticísimo"));
+    let french = Language::French.load().expect("French dictionary");
+    assert!(french.check("dépôt"));
+    assert!(french.check("modifications"));
+    assert!(!french.check("déppôt"));
+    let message = "Corrige l’arbre et l'index aujourd’hui, qu’il soit pêle-mêle ou pêle-mêel, voir https://exemple.test/mal-ecrit";
+    let marked: Vec<&str> = misspellings(&french, message)
+        .into_iter()
+        .map(|r| &message[r])
+        .collect();
+    // "pêle" is only a word inside "pêle-mêle", so a misspelled compound marks both parts.
+    assert_eq!(marked, ["pêle", "mêel"]);
+    // The Unicode hyphens join a compound too, and a link joined to a word by a hyphen
+    // is still left alone.
+    let message = "Voir pêle\u{2011}mêle, pêle-mêle-2, 3-pêle-mêle-2-final, pêle-mêle-2-finel, pêle\u{2010}mêle, pêle-mêle-retry_count, pêle\u{2011}mêel et Voir-https://exemple.test/déppôt http://a.test mal-ecrit pêle-mêle-https://exemple.test/déppôt";
+    let marked: Vec<&str> = misspellings(&french, message)
+        .into_iter()
+        .map(|r| &message[r])
+        .collect();
+    assert_eq!(marked, ["finel", "pêle", "mêel", "ecrit"]);
+    // A word the 32 KiB limit cuts off is left alone; a whole word ending at the limit isn't.
+    for cut in ["pêle".len(), "pêle-".len()] {
+        let mut long = " ".repeat(32 * 1024 - cut);
+        long.push_str("pêle-mêle");
+        assert!(misspellings(&french, &long).is_empty(), "cut after {cut} bytes");
+    }
+    let mut long = " ".repeat(32 * 1024 - "mêel".len());
+    long.push_str("mêel suite");
+    assert_eq!(misspellings(&french, &long).into_iter().map(|r| &long[r]).collect::<Vec<_>>(), ["mêel"]);
+    let message = "Use a well-known dependancy";
+    let marked: Vec<&str> = misspellings(&dictionary, message)
+        .into_iter()
+        .map(|r| &message[r])
+        .collect();
+    assert_eq!(marked, ["dependancy"]);
 }

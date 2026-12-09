@@ -11,6 +11,31 @@ const DISCORD_URL: &str = "https://discord.gg/BsUgBu65YG";
 /// The app icon, shown in About.
 const APP_MARK: &[u8] = include_bytes!("../../../../icons/128x128.png");
 
+/// The labels the menu layout writes itself, in the interface language. The layout labels the
+/// system items it moves or adds in English unless the app maps them; the app's own items are
+/// already translated, but Quit (or Exit on Windows) is taken out of File, moved last and
+/// relabelled by the layout.
+fn layout_label(english: &'static str) -> String {
+    match english {
+        "Quit" | "Quit {app}" => tr!("app-quit").to_owned(),
+        "Exit" => tr!("app-exit").to_owned(),
+        "About {app}" => tr!("app-about-gitcraft").to_owned(),
+        "Preferences…" | "Settings…" => tr!("app-preferences").to_owned(),
+        "Preferences" | "Settings" => tr!("app-preferences-2").to_owned(),
+        "File" => tr!("app-file").to_owned(),
+        "Edit" => tr!("app-edit").to_owned(),
+        "View" => tr!("app-view").to_owned(),
+        "Help" => tr!("app-help").to_owned(),
+        "Language" => tr!("prefs-language").to_owned(),
+        _ => english.to_owned(),
+    }
+}
+
+/// The layout options, with the labels above instead of the layout's English ones.
+fn layout_options() -> LayoutOptions<'static> {
+    LayoutOptions { app_name: "GitCraft", label: &layout_label, extra_shortcuts: &[] }
+}
+
 impl App {
     /// A menu item running `command`, with its key when it has one.
     fn item(&self, command: &str, label: &str) -> Item {
@@ -113,7 +138,7 @@ impl App {
             .horizontal_centered(|ui| {
                 // The menus stay in the window on every system, laid out as on Windows and Linux.
                 let target = if cfg!(windows) { Target::Windows } else { Target::Linux };
-                let bar = craft_menu::desktop_layout(&self.menus(), target, &LayoutOptions::new("GitCraft")).bar;
+                let bar = craft_menu::desktop_layout(&self.menus(), target, &layout_options()).bar;
                 let gate = Gate { modal: self.dialog.is_some(), recording_shortcut: self.recording.is_some(), text_editing: ctx.egui_wants_keyboard_input() };
                 let shown = MenuBarUi::new(&bar).style(craft_menu::BarStyle::from_style(ui.style())).gate(gate).shrink_to_fit(f32::INFINITY).show(ui);
                 (shown, ui.min_rect())
@@ -187,5 +212,39 @@ impl App {
             false
         };
         self.dialog = Some(super::dialogs::Dialog::new(tr!("app-about-gitcraft"), super::dialogs::Body::Custom(Box::new(draw))).width(380.0).no_cancel());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gitcraft_l10n::{Language, set_language};
+
+    fn file_menu_labels(target: Target) -> Vec<String> {
+        let bar = MenuBar {
+            menus: vec![Menu::new(tr!("app-file"), vec![Node::Item(Item::new("app.exit", tr!("app-exit")).role(ItemRole::Quit))]).role(MenuRole::File)],
+            documents: Vec::new(),
+        };
+        let laid = craft_menu::desktop_layout(&bar, target, &layout_options());
+        let file = laid.bar.menus.iter().find(|menu| menu.role == MenuRole::File).expect("a File menu");
+        file.children
+            .iter()
+            .filter_map(|node| match node {
+                Node::Item(item) => Some(item.label.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_layout_writes_the_quit_item_in_the_interface_language() {
+        let before = gitcraft_l10n::language();
+        set_language(Language::French);
+        assert_eq!(file_menu_labels(Target::Linux).last().map(String::as_str), Some("Quitter"));
+        assert_eq!(file_menu_labels(Target::Windows).last().map(String::as_str), Some("Quitter"));
+        set_language(Language::English);
+        assert_eq!(file_menu_labels(Target::Linux).last().map(String::as_str), Some("Quit"));
+        assert_eq!(file_menu_labels(Target::Windows).last().map(String::as_str), Some("Exit"));
+        set_language(before);
     }
 }

@@ -1283,7 +1283,7 @@ impl App {
             Action::Rebase { branch: Some(target), changes, .. } => (target.clone(), *changes, false),
             _ => return false,
         };
-        let choose = changes == CheckoutChanges::Ask && msg == tr!("core-git-choose-how-to-handle-your-uncommitted");
+        let choose = changes == CheckoutChanges::Ask && gitcraft_l10n::is_message!(msg, "core-git-choose-how-to-handle-your-uncommitted");
         let blocked = !matches!(changes, CheckoutChanges::Stash | CheckoutChanges::Discard) && !remote_stash && gitcraft_l10n::mentions!(msg, "core-git-local-changes-block-this-checkout", message);
         if !choose && !blocked {
             return false;
@@ -1537,7 +1537,7 @@ impl App {
         let push_rejected = || msg.lines().any(|line| line.contains("[remote rejected]"));
         match action {
             Action::Checkout { .. } | Action::CheckoutRemote { .. } | Action::Merge { into: Some(_), .. } | Action::MergeSquash { into: Some(_), .. } | Action::Rebase { branch: Some(_), .. } if !quiet && self.checkout_changes_dialog(tab, action, msg) => true,
-            Action::Push { force: false, .. } if msg == tr!("core-git-this-repository-has-no-remote-to") => {
+            Action::Push { force: false, .. } if gitcraft_l10n::is_message!(msg, "core-git-this-repository-has-no-remote-to") => {
                 self.dialog = Some(Dialog::confirm(
                     tr!("repo-no-remote-to-push-to"),
                     tr!("repo-this-repository-has-no-remote-to"),
@@ -1571,7 +1571,7 @@ impl App {
                 }
                 true
             }
-            Action::Pull { .. } if !quiet && msg == tr!("core-git-set-an-upstream-branch-before-pulling") => {
+            Action::Pull { .. } if !quiet && gitcraft_l10n::is_message!(msg, "core-git-set-an-upstream-branch-before-pulling") => {
                 self.prompt_upstream(tab);
                 true
             }

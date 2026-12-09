@@ -279,8 +279,12 @@ fn a_present_empty_pull_autostash_overrides_rebase_autostash() {
 }
 
 impl App {
+    fn profile_sets(&self, key: &str) -> bool {
+        self.settings.get::<Value>(key).is_some_and(|value| !value.is_null())
+    }
+
     fn profile_preference_source(&self, key: &str) -> &'static str {
-        if self.settings.get::<Value>(key).is_some_and(|value| !value.is_null()) {
+        if self.profile_sets(key) {
             tr!("prefs-profile")
         } else {
             tr!("prefs-application-default")
@@ -290,7 +294,7 @@ impl App {
     fn profile_preference_details(&mut self, ui: &mut Ui, key: &str, value: &str) {
         let source = self.profile_preference_source(key);
         effective_preference(ui, value, source);
-        if source == tr!("prefs-profile") && widgets::link(ui, tr!("prefs-use-application-default"), 11.5).clicked() {
+        if self.profile_sets(key) && widgets::link(ui, tr!("prefs-use-application-default"), 11.5).clicked() {
             self.settings.clear(key);
         }
     }

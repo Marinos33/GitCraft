@@ -285,6 +285,10 @@ gitcraft/src/app/left.rs: LFS
 # The product name.
 gitcraft/src/app/menu.rs: GitCraft
 
+# craft-menu's English names for the items its layout moves; the menus show the catalog text.
+gitcraft/src/app/menu.rs: About {app}
+gitcraft/src/app/menu.rs: Quit {app}
+
 # Example values in placeholders: dates, paths, URLs, branch names and Git syntax.
 gitcraft/src/app/patches.rs: owner/repository
 

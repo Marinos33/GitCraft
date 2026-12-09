@@ -50,7 +50,8 @@ Every string a person reads in the window goes through a catalog. Text written t
    | Text with values | `tr!("core-git-deleted-branches", count = names.len())`, a `String`. A number chooses the plural form. Anything else that implements `Display` is shown as text. |
    | A table built at compile time | Store `msg!("panels-stash")` and show it with `gitcraft_l10n::text(id)` when drawn, so a change of language shows on the next frame |
    | Search that also matches English | `gitcraft_l10n::english(id)` next to `text(id)` |
-   | Recognizing a message made earlier | `gitcraft_l10n::mentions!(&error, "core-ai-settings")`, naming the message's variables after the id: `mentions!(&line, "core-system-file-mode-changed", old, new)` |
+   | Recognizing a message made earlier | `gitcraft_l10n::mentions!(&error, "core-ai-settings")`, naming the message's variables after the id: `mentions!(&line, "core-system-file-mode-changed", old, new)`. Both match the message in any language loaded in this run, so a result made just before the language changed still matches |
+   | Recognizing a whole message without variables | `gitcraft_l10n::is_message!(&error, "core-git-set-an-upstream-branch-before-pulling")`, which, unlike `mentions!`, doesn't match longer text that only contains it |
 
 3. Run `cargo test --locked -p gitcraft-l10n -- --test-threads=1`. The tests check that every id the code uses is in the English catalog with the same variables, that every English message is used, that every message formats, and that no new English text was left in the code.
 
@@ -71,7 +72,7 @@ Name variables for what they hold (`$branch`, `$count`, `$error`), not `$s` or `
 
 Leave room for longer text. Translations often run a third longer than English. When a place has a long and a short label, choose by measuring the text, as `widgets::section_head_fits` does, not by a width tuned for English. Let text that can't fit end in an ellipsis rather than run under the next control.
 
-Never compare text that a person reads. Code that needs to know what happened compares an enum, an id or a key, or uses `mentions!` on a message it made, because the text is different in every language. Output from Git is the exception: GitCraft runs Git in English and may match its wording.
+Never compare text that a person reads. Code that needs to know what happened compares an enum, an id or a key, or uses `mentions!` or `is_message!` on a message it made, because the text is different in every language. Output from Git is the exception: GitCraft runs Git in English and may match its wording.
 
 ## What stays in English
 
@@ -92,8 +93,16 @@ If the guard test names a literal that people read in the window, move it into a
 
 1. Copy the English file you want to translate from `locales/en/` to `locales/<code>/`. A message you leave out shows in English.
 2. Translate each message's text. Keep the id, the variables and the message references (`{ core-ai-settings }`) as they are. Translator comments explain what a message is for; you don't need to copy them.
-3. Give each plural message the categories your language uses. Spanish uses `one`, `many` and `other`, while Chinese uses only `other`. See the [CLDR plural rules](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html). Keep the `*` on the default variant, which covers a category you leave out, such as Spanish `many` for round millions. A translation may add a select that English doesn't need, when a count changes another word in your language: Spanish writes `1 preparado` but `2 preparados`, where English has `1 staged` and `2 staged`. When a count would change too many words, a label such as `preparados: { $staged }` avoids the agreement.
+3. Give each plural message the categories your language uses. Spanish uses `one`, `many` and `other`, French `one` and `other`, while Chinese uses only `other`. See the [CLDR plural rules](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html). Keep the `*` on the default variant, which covers a category you leave out, such as Spanish `many` for round millions. A translation may add a select that English doesn't need, when a count changes another word in your language: Spanish writes `1 preparado` but `2 preparados`, where English has `1 staged` and `2 staged`. When a count would change too many words, a label such as `preparados: { $staged }` avoids the agreement.
 4. Keep Git's terms consistent within your language, and record the choices in a glossary comment at the top of your `app.ftl` so the next translator follows them.
+
+### French
+
+French writes about a fifth longer than English, so check the toolbar, the tabs, the left panel headings and Preferences for text that no longer fits. Address the reader as **vous** and write imperatives in that form (Choisissez, Ouvrez). The glossary at the top of `fr/app.ftl` records the Git terms; keep them consistent in every file.
+
+- French uses `one` for 0 and 1 and `other` for the rest. Add `many` only for the round millions the [CLDR plural rules](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html) put there, and keep `*` on the default variant.
+- French puts a space before `;`, `:`, `!` and `?`, and inside « guillemets ». Use a non-breaking space (U+00A0) so the punctuation never starts a line.
+- Translate month and weekday names, but leave the date format patterns such as `MM/DD/YYYY` as they are.
 
 ### Chinese
 
@@ -121,7 +130,7 @@ Look at long text in the narrowest places: the toolbar, the tabs, the left panel
 1. Add it to `Language` in [crates/gitcraft-l10n/src/lib.rs](../crates/gitcraft-l10n/src/lib.rs). Set its code, its name in its own language, and its place in `Language::OFFERED`, which sets the order Preferences lists it in. `Language::for_tag` matches a system tag by its language subtag; a language written in more than one script, as Chinese is, also needs the script and region rules there.
 2. Create `locales/<code>/` with at least one translated file.
 3. Check the fonts. The bundled fonts cover Latin, Greek and Cyrillic. [fonts.rs](../crates/gitcraft/src/app/fonts.rs) adds the system's CJK fonts and orders the Han forms by the interface language.
-4. Optionally add a spelling dictionary in [spelling.rs](../crates/gitcraft/src/app/right/spelling.rs).
+4. Optionally add a spelling dictionary in [spelling.rs](../crates/gitcraft/src/app/right/spelling.rs). Put its licence beside it in `assets/dictionaries/`, list it in that folder's README, and add the licence files to both the packager `resources` and the RPM `assets` in [crates/gitcraft/Cargo.toml](../crates/gitcraft/Cargo.toml), so every installer ships them.
 
 The catalog tests fail when a language directory isn't a language GitCraft knows, or when an offered language has no directory.
 

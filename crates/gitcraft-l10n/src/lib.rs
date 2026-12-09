@@ -54,15 +54,26 @@ macro_rules! msg {
     };
 }
 
-/// Whether some text contains a message made earlier, in the current language, whatever the
-/// values of the variables named after the id: `mentions!(error, "ai-settings")` or
-/// `mentions!(line, "file-mode-changed", old, new)`. Code uses it to recognize its own message,
-/// such as an error passed back from another thread, without comparing English text. A
-/// variable that chooses a variant can't be matched this way.
+/// Whether some text contains a message made earlier, in any language loaded in this run,
+/// whatever the values of the variables named after the id: `mentions!(error, "ai-settings")`
+/// or `mentions!(line, "file-mode-changed", old, new)`. Code uses it to recognize its own
+/// message, such as an error passed back from another thread, without comparing English text.
+/// A variable that chooses a variant can't be matched this way.
 #[macro_export]
 macro_rules! mentions {
     ($text:expr, $id:literal $(, $name:ident)* $(,)?) => {
         $crate::mentions($text, $id, &[$(stringify!($name)),*])
+    };
+}
+
+/// Whether some text is exactly a message without variables, in any language loaded in this
+/// run: `is_message!(error, "core-git-set-an-upstream-branch-before-pulling")`. Unlike
+/// [`mentions!`], a longer text that only contains the message, such as Git output quoting it,
+/// doesn't match.
+#[macro_export]
+macro_rules! is_message {
+    ($text:expr, $id:literal $(,)?) => {
+        $crate::is_message($text, $id)
     };
 }
 
@@ -71,6 +82,7 @@ macro_rules! mentions {
 pub enum Language {
     English,
     Spanish,
+    French,
     SimplifiedChinese,
     TraditionalChinese,
     /// English with every letter accented and each message in ⟦ ⟧, for finding text that
@@ -81,14 +93,15 @@ pub enum Language {
 
 impl Language {
     /// The languages Preferences offers, in the order it lists them.
-    pub const OFFERED: &[Language] = &[Language::English, Language::Spanish, Language::SimplifiedChinese, Language::TraditionalChinese];
-    const ALL: [Language; 5] = [Language::English, Language::Spanish, Language::SimplifiedChinese, Language::TraditionalChinese, Language::Pseudo];
+    pub const OFFERED: &[Language] = &[Language::English, Language::Spanish, Language::French, Language::SimplifiedChinese, Language::TraditionalChinese];
+    const ALL: [Language; 6] = [Language::English, Language::Spanish, Language::French, Language::SimplifiedChinese, Language::TraditionalChinese, Language::Pseudo];
 
     /// The code saved in the `language` setting and used for its catalog directory.
     pub fn code(self) -> &'static str {
         match self {
             Language::English => "en",
             Language::Spanish => "es",
+            Language::French => "fr",
             Language::SimplifiedChinese => "zh-Hans",
             Language::TraditionalChinese => "zh-Hant",
             Language::Pseudo => "pseudo",
@@ -100,6 +113,7 @@ impl Language {
         match self {
             Language::English => "English",
             Language::Spanish => "Español",
+            Language::French => "Français",
             Language::SimplifiedChinese => "简体中文",
             Language::TraditionalChinese => "繁體中文",
             Language::Pseudo => "Pseudo",
@@ -189,35 +203,62 @@ pub fn format(id: &'static str, args: impl IntoIterator<Item = (&'static str, Ar
     for (name, Arg(value)) in args {
         fluent_args.set(name, value);
     }
-    let current = catalog(language());
+    format_in(catalog(language()), id, &fluent_args)
+}
+
+/// A message with arguments in the catalog's language, English if it has no translation.
+fn format_in(current: &Catalog, id: &'static str, args: &FluentArgs) -> String {
     for catalog in [current, catalog(Language::English)] {
         let Some(pattern) = catalog.bundle.get_message(id).and_then(|message| message.value()) else {
             continue;
         };
         let mut errors = Vec::new();
-        let text = catalog.bundle.format_pattern(pattern, Some(&fluent_args), &mut errors);
+        let text = catalog.bundle.format_pattern(pattern, Some(args), &mut errors);
         debug_assert!(errors.is_empty(), "message {id}: {errors:?}");
         return mark(current.language, text).into_owned();
     }
     id.to_owned()
 }
 
+/// The catalogs to recognize a message in: the current language's, then any other loaded in
+/// this run. The catalog a message was written from is always loaded.
+fn loaded_catalogs() -> impl Iterator<Item = &'static Catalog> {
+    let current = catalog(language());
+    std::iter::once(current).chain(CATALOGS.iter().filter_map(OnceLock::get).filter(move |loaded| loaded.language != current.language))
+}
+
+/// What [`is_message!`] calls; use the macro, which the catalog tests check.
+#[doc(hidden)]
+pub fn is_message(text: &str, id: &'static str) -> bool {
+    loaded_catalogs().any(|catalog| format_in(catalog, id, &FluentArgs::new()) == text)
+}
+
 /// What [`mentions!`] calls; use the macro, which the catalog tests check.
+///
+/// The text may come from before a change of language, such as a result another thread
+/// formatted just as the person picked a new language, so every catalog loaded in this run is
+/// tried, the current one first. The catalog a message was written from is always loaded.
 #[doc(hidden)]
 pub fn mentions(text: &str, id: &'static str, variables: &[&'static str]) -> bool {
     const SLOT: &str = "\u{1}";
-    let message = format(id, variables.iter().map(|name| (*name, Arg(FluentValue::from(SLOT)))));
-    let message = message.strip_prefix('⟦').and_then(|message| message.strip_suffix('⟧')).unwrap_or(&message);
-    let mut rest = text;
-    let mut found = false;
-    for part in message.split(SLOT).filter(|part| !part.trim().is_empty()) {
-        let Some(at) = rest.find(part) else {
-            return false;
-        };
-        rest = &rest[at + part.len()..];
-        found = true;
+    let mut args = FluentArgs::new();
+    for name in variables {
+        args.set(*name, FluentValue::from(SLOT));
     }
-    found
+    loaded_catalogs().any(|catalog| {
+        let message = format_in(catalog, id, &args);
+        let message = message.strip_prefix('⟦').and_then(|message| message.strip_suffix('⟧')).unwrap_or(&message);
+        let mut rest = text;
+        let mut found = false;
+        for part in message.split(SLOT).filter(|part| !part.trim().is_empty()) {
+            let Some(at) = rest.find(part) else {
+                return false;
+            };
+            rest = &rest[at + part.len()..];
+            found = true;
+        }
+        found
+    })
 }
 
 /// A value for a message argument: a number (which also picks the plural form) or text.

@@ -25,6 +25,18 @@ homepage = "https://github.com/MystifiedSky/GitCraft"
 publisher = "GitCraft"
 category = "DeveloperTool"
 license-file = "../../LICENSE"
+# The licences and source notices of the fonts, icons and dictionaries built into the binary.
+resources = [
+  { src = "assets/dictionaries/LICENSE-en_US.txt", target = "licenses/LICENSE-en_US.txt" },
+  { src = "assets/dictionaries/LICENSE-es_ES.md", target = "licenses/LICENSE-es_ES.md" },
+  { src = "assets/dictionaries/MPL-1.1-es_ES.txt", target = "licenses/MPL-1.1-es_ES.txt" },
+  { src = "assets/dictionaries/LICENSE-fr_FR.md", target = "licenses/LICENSE-fr_FR.md" },
+  { src = "assets/dictionaries/MPL-2.0-fr_FR.txt", target = "licenses/MPL-2.0-fr_FR.txt" },
+  { src = "assets/fonts/LICENSE-DejaVu", target = "licenses/LICENSE-DejaVu" },
+  { src = "assets/fonts/LICENSE-EguiEmoji", target = "licenses/LICENSE-EguiEmoji" },
+  { src = "assets/fonts/LICENSE-OpenSans", target = "licenses/LICENSE-OpenSans" },
+  { src = "assets/icons/LICENSE-lucide", target = "licenses/LICENSE-lucide" },
+]
 icons = ["../../icons/32x32.png", "../../icons/128x128.png", "../../icons/icon.png", "../../icons/icon.ico", "../../icons/icon.icns"]
 binaries = [{ path = "gitcraft", main = true }]
 deep-link-protocols = [{ schemes = ["gitcraft"], name = "GitCraft clone link" }]
@@ -45,7 +57,13 @@ assets = [
   { source = "../../LICENSE", dest = "/usr/share/licenses/git-craft/LICENSE", mode = "644", doc = true },
   { source = "assets/fonts/LICENSE-DejaVu", dest = "/usr/share/licenses/git-craft/LICENSE-DejaVu", mode = "644", doc = true },
   { source = "assets/fonts/LICENSE-OpenSans", dest = "/usr/share/licenses/git-craft/LICENSE-OpenSans", mode = "644", doc = true },
+  { source = "assets/fonts/LICENSE-EguiEmoji", dest = "/usr/share/licenses/git-craft/LICENSE-EguiEmoji", mode = "644", doc = true },
+  { source = "assets/icons/LICENSE-lucide", dest = "/usr/share/licenses/git-craft/LICENSE-lucide", mode = "644", doc = true },
   { source = "assets/dictionaries/LICENSE-en_US.txt", dest = "/usr/share/licenses/git-craft/LICENSE-en_US.txt", mode = "644", doc = true },
+  { source = "assets/dictionaries/LICENSE-es_ES.md", dest = "/usr/share/licenses/git-craft/LICENSE-es_ES.md", mode = "644", doc = true },
+  { source = "assets/dictionaries/MPL-1.1-es_ES.txt", dest = "/usr/share/licenses/git-craft/MPL-1.1-es_ES.txt", mode = "644", doc = true },
+  { source = "assets/dictionaries/LICENSE-fr_FR.md", dest = "/usr/share/licenses/git-craft/LICENSE-fr_FR.md", mode = "644", doc = true },
+  { source = "assets/dictionaries/MPL-2.0-fr_FR.txt", dest = "/usr/share/licenses/git-craft/MPL-2.0-fr_FR.txt", mode = "644", doc = true },
 ]
 
 # Any git: Fedora and RHEL can't resolve a versioned git requirement, and GitCraft checks for
