@@ -83,7 +83,7 @@ pub fn show(ui: &mut egui::Ui, entries: Vec<Entry>, later: &mut Vec<Later>) {
     }
 }
 
-/// Attach a right-click menu, built only when it opens.
+/// Attach a right-click menu, built only while it is open: `build` runs on every such frame.
 pub fn attach(response: &egui::Response, later: &mut Vec<Later>, build: impl FnOnce() -> Vec<Entry>) {
     response.context_menu(|ui| show(ui, build(), later));
 }
@@ -856,6 +856,52 @@ impl App {
         items.push(item(tr!("commands-blame"), move |app| app.open_history_at(tab, &f2, super::repo::HistoryMode::Blame, start)));
         items
     }
+
+    /// The menu of a folder in the working changes tree: ignore everything in it.
+    /// `key` identifies this opening of the menu.
+    pub(crate) fn folder_menu(&self, tab: u64, repo: &RepoView, dir: &str, key: egui::Id) -> Vec<Entry> {
+        let folder = format!("{}/", dir.trim_end_matches('/'));
+        let status = &repo.data.status;
+        let listed = status.staged.iter().chain(status.unstaged.iter().filter(|f| f.status != '?')).any(|f| f.path.starts_with(&folder));
+        let tracked = if listed { Some(true) } else { self.folder_in_index(&repo.path, &folder, key) };
+        let label = if tracked == Some(true) { tr!("commands-ignore-and-stop-tracking") } else { tr!("commands-ignore") };
+        let ignore = item(tr!("commands-ignore-all-files-in", folder = folder), act(tab, folder_ignore(&folder)));
+        // Disabled until the index has answered, so the label is right by the time it can be chosen.
+        vec![Entry::Sub { label: label.into(), enabled: tracked.is_some(), children: vec![ignore] }]
+    }
+
+    /// [`folder_has_tracked_files`], read once per menu opening and off the UI thread.
+    /// `None` until Git has answered.
+    fn folder_in_index(&self, repo: &str, folder: &str, key: egui::Id) -> Option<bool> {
+        if let Some(probe) = self.ctx.data(|d| d.get_temp::<FolderProbe>(key)) {
+            return probe.get().copied();
+        }
+        let probe = FolderProbe::default();
+        self.ctx.data_mut(|d| d.insert_temp(key, probe.clone()));
+        let (ctx, repo, folder) = (self.ctx.clone(), std::path::PathBuf::from(repo), folder.to_owned());
+        gitcraft_core::runtime().spawn_blocking(move || {
+            let _ = probe.set(folder_has_tracked_files(&repo, &folder));
+            ctx.request_repaint();
+        });
+        None
+    }
+}
+
+/// The answer of a folder menu's index read, filled in by the thread that asks Git.
+pub(crate) type FolderProbe = std::sync::Arc<std::sync::OnceLock<bool>>;
+
+/// Whether Git's index has any file inside this folder: committed or staged, changed or not.
+/// The changed-files list can't tell: an unchanged committed file never shows up in it.
+/// If Git can't answer, the folder counts as tracked.
+fn folder_has_tracked_files(repo: &std::path::Path, folder: &str) -> bool {
+    let out = gitcraft_core::git::run(repo, &["--literal-pathspecs", "ls-files", "--cached", "-z", "--", folder]);
+    !out.ok || !out.stdout.is_empty()
+}
+
+/// Ignore everything in a folder and stop tracking whatever the index has inside it when the action
+/// runs, which a staging queued ahead of it can change. Nothing indexed means nothing to remove.
+fn folder_ignore(folder: &str) -> Action {
+    Action::Ignore { pattern: literal_ignore_path(folder), untrack: vec![folder.to_owned()] }
 }
 
 /// A .gitignore pattern that matches exactly this path (special characters escaped).
@@ -878,6 +924,90 @@ mod tests {
     fn ignore_patterns_are_literal() {
         assert_eq!(literal_ignore_path("src/a*.rs"), "/src/a\\*.rs");
         assert_eq!(literal_ignore_path("#my notes"), "/\\#my\\ notes");
+    }
+
+    #[test]
+    fn ignoring_a_folder_removes_what_is_staged_by_the_time_it_runs() {
+        let d = std::env::temp_dir().join(format!("gitcraft-test-folder-ignore-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("my dir")).unwrap();
+        std::fs::create_dir_all(d.join("obj")).unwrap();
+        assert!(gitcraft_core::git::run(&d, &["init", "-q"]).ok);
+        std::fs::write(d.join("my dir/out.o"), "build\n").unwrap();
+        std::fs::write(d.join("obj/out.o"), "build\n").unwrap();
+        let engine = gitcraft_core::actions::Engine::default();
+        let run = |folder: &str| engine.perform(&d.to_string_lossy(), folder_ignore(folder));
+
+        // Nothing in the index: the rule is written and there is nothing to remove.
+        let result = run("obj/");
+        assert!(result.ok, "{}", result.message);
+        // Untracked when the menu was built, staged before the action ran.
+        assert!(!folder_has_tracked_files(&d, "my dir/"));
+        assert!(gitcraft_core::git::run(&d, &["add", "-A"]).ok);
+        let result = run("my dir/");
+        assert!(result.ok, "{}", result.message);
+        assert!(!folder_has_tracked_files(&d, "my dir/"));
+        assert!(d.join("my dir/out.o").exists());
+        let rules = std::fs::read_to_string(d.join(".gitignore")).unwrap();
+        assert_eq!(rules.lines().filter(|line| !line.is_empty()).collect::<Vec<_>>(), ["/obj/", "/my\\ dir/"]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_folder_menu_waits_for_the_index_without_blocking() {
+        let d = std::env::temp_dir().join(format!("gitcraft-test-folder-menu-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("obj")).unwrap();
+        assert!(gitcraft_core::git::run(&d, &["init", "-q"]).ok);
+        std::fs::write(d.join("obj/out.o"), "build\n").unwrap();
+        let cc = eframe::CreationContext::_new_kittest(egui::Context::default());
+        let app = App::new(&cc, super::super::StartOptions::default(), crate::settings::Store::in_memory());
+        let mut view = RepoView {
+            path: d.to_string_lossy().into_owned(), name: "repo".into(),
+            data: Default::default(), graph: Default::default(), history_cursor: None, undo: Default::default(),
+        };
+        let menu = |view: &RepoView, key: &str| match app.folder_menu(1, view, "obj", egui::Id::unique(key)).pop() {
+            Some(Entry::Sub { label, enabled, .. }) => (label, enabled),
+            _ => panic!("the folder menu is one submenu"),
+        };
+
+        assert!(!menu(&view, "first").1, "nothing to choose before Git has answered");
+        let started = std::time::Instant::now();
+        while !menu(&view, "first").1 {
+            assert!(started.elapsed() < std::time::Duration::from_secs(30), "Git never answered");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(menu(&view, "first").0, "Ignore");
+        // A file the lists already show as staged settles it without asking Git.
+        view.data.status.staged.push(gitcraft_core::git::FileChange { path: "obj/out.o".into(), original_path: None, status: 'A' });
+        assert_eq!(menu(&view, "second"), ("Ignore and stop tracking".to_string(), true));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_folder_counts_as_tracked_when_the_index_has_an_unchanged_file_inside() {
+        let d = std::env::temp_dir().join(format!("gitcraft-test-folder-tracked-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("app/bin")).unwrap();
+        std::fs::create_dir_all(d.join("app/obj")).unwrap();
+        let g = |args: &[&str]| {
+            let o = gitcraft_core::git::run(&d, args);
+            assert!(o.ok, "{args:?}: {}", o.message());
+        };
+        g(&["init", "-q"]);
+        g(&["config", "user.name", "Test"]);
+        g(&["config", "user.email", "t@example.com"]);
+        std::fs::write(d.join("app/bin/keep.txt"), "keep\n").unwrap();
+        std::fs::write(d.join("app/binary.txt"), "sibling\n").unwrap();
+        g(&["add", "-A"]);
+        g(&["commit", "-q", "-m", "tracked"]);
+        // Committed and unchanged: absent from the changed-files list, present in the index.
+        std::fs::write(d.join("app/bin/new.txt"), "new\n").unwrap();
+        std::fs::write(d.join("app/obj/out.o"), "build\n").unwrap();
+        assert!(folder_has_tracked_files(&d, "app/bin/"));
+        assert!(!folder_has_tracked_files(&d, "app/obj/"), "only untracked build output inside");
+        assert!(!folder_has_tracked_files(&d, "app/bi/"), "a sibling with the same prefix doesn't count");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

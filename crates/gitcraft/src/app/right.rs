@@ -340,7 +340,7 @@ impl App {
     }
 
     /// Draw a file list in path or tree view; returns what was clicked.
-    fn file_list(&self, ui: &mut Ui, id: egui::Id, rows: FileRows, closed: &mut std::collections::HashSet<String>, menu: &dyn Fn(&FileChange) -> Vec<ctxmenu::Entry>, later: &mut Vec<Later>) -> Option<FileEvent> {
+    fn file_list(&self, ui: &mut Ui, id: egui::Id, rows: FileRows, closed: &mut std::collections::HashSet<String>, menu: &dyn Fn(&FileChange) -> Vec<ctxmenu::Entry>, folder_menu: Option<&dyn Fn(&str, egui::Id) -> Vec<ctxmenu::Entry>>, later: &mut Vec<Later>) -> Option<FileEvent> {
         let c = p();
         let tree = self.settings.string("fileView", "tree") == "tree";
         let by_status = self.settings.string("fileSort", "path") == "status";
@@ -456,7 +456,10 @@ impl App {
         for (dir, file, depth) in flat {
             if let Some(d) = dir {
                 let w = ui.available_width();
-                let (rect, resp) = ui.allocate_exact_size(vec2(w, 24.0), Sense::click());
+                let (_, rect) = ui.allocate_space(vec2(w, 24.0));
+                // Named after the folder, not the row it is on: an open menu is kept by this id, and a
+                // refresh must not hand it to whichever folder moves into the row.
+                let resp = ui.interact(rect, id.with((self.active, &d.path)), Sense::click());
                 if resp.hovered() {
                     ui.painter().rect_filled(rect, CornerRadius::ZERO, c.hoverrow);
                 }
@@ -473,6 +476,14 @@ impl App {
                 if resp.clicked() {
                     toggle = Some(d.path.clone());
                 }
+                if let Some(folder_menu) = folder_menu {
+                    let key = resp.id.with(&d.path);
+                    // Each opening asks Git again.
+                    if resp.secondary_clicked() {
+                        ui.data_mut(|data| data.remove::<ctxmenu::FolderProbe>(key));
+                    }
+                    ctxmenu::attach(&resp, later, || folder_menu(&d.path, key));
+                }
             } else if let Some(f) = file {
                 let name = f.path.rsplit('/').next().unwrap_or(&f.path).to_owned();
                 file_row(ui, f, depth, &name, &mut event, later);
@@ -483,7 +494,6 @@ impl App {
         {
             closed.insert(t);
         }
-        let _ = id;
         event
     }
 
@@ -875,7 +885,8 @@ impl App {
                     ui.add_space(8.0);
                 }
                 let menu = |f: &FileChange| self.file_menu(tab, v, &f.path, false, false, None, None);
-                if let Some(e) = self.file_list(ui, ui.scope_id().with("unstaged"), FileRows { files: &unstaged, active: active_unstaged.as_deref(), button: Some((tr!("panels-stage-file"), Kind::Success)), partially_staged: Some(&partially_staged) }, &mut wu.closed, &menu, later) {
+                let folder_menu = |dir: &str, key: egui::Id| self.folder_menu(tab, v, dir, key);
+                if let Some(e) = self.file_list(ui, ui.scope_id().with("unstaged"), FileRows { files: &unstaged, active: active_unstaged.as_deref(), button: Some((tr!("panels-stage-file"), Kind::Success)), partially_staged: Some(&partially_staged) }, &mut wu.closed, &menu, Some(&folder_menu), later) {
                     events.push((false, e));
                 }
             }
@@ -892,7 +903,8 @@ impl App {
             }
             if !wu.staged_closed && !staged.is_empty() {
                 let menu = |f: &FileChange| self.file_menu(tab, v, &f.path, true, false, None, None);
-                if let Some(e) = self.file_list(ui, ui.scope_id().with("staged"), FileRows { files: &staged, active: active_staged.as_deref(), button: Some((tr!("panels-unstage-file"), Kind::Danger)), partially_staged: Some(&partially_staged) }, &mut wu.closed, &menu, later) {
+                let folder_menu = |dir: &str, key: egui::Id| self.folder_menu(tab, v, dir, key);
+                if let Some(e) = self.file_list(ui, ui.scope_id().with("staged"), FileRows { files: &staged, active: active_staged.as_deref(), button: Some((tr!("panels-unstage-file"), Kind::Danger)), partially_staged: Some(&partially_staged) }, &mut wu.closed, &menu, Some(&folder_menu), later) {
                     events.push((true, e));
                 }
             } else if !wu.staged_closed && filtered && staged_count > 0 {
@@ -1673,7 +1685,7 @@ impl App {
                         let rev = if fc.status == 'D' { parent } else { Some(commit.sha.as_str()) };
                         self.file_menu(tab, v, &fc.path, false, true, rev, storage.get(&fc.path).map(String::as_str))
                     };
-                    if let Some(FileEvent::Open(fc)) = self.file_list(ui, ui.scope_id().with("commit_files"), FileRows { files: f, active: active.as_deref(), button: None, partially_staged: None }, &mut r.work.closed, &menu, later) {
+                    if let Some(FileEvent::Open(fc)) = self.file_list(ui, ui.scope_id().with("commit_files"), FileRows { files: f, active: active.as_deref(), button: None, partially_staged: None }, &mut r.work.closed, &menu, None, later) {
                         open = Some(fc);
                     }
                 }
@@ -1807,7 +1819,7 @@ impl App {
                         let rev = if fc.status == 'D' { Some(from.to_owned()) } else if to == WORKDIR { None } else { Some(to.to_owned()) };
                         self.file_menu(tab, v, &fc.path, false, true, rev.as_deref(), None)
                     };
-                    if let Some(FileEvent::Open(fc)) = self.file_list(ui, ui.scope_id().with("range"), FileRows { files: f, active: active.as_deref(), button: None, partially_staged: None }, &mut r.work.closed, &menu, later) {
+                    if let Some(FileEvent::Open(fc)) = self.file_list(ui, ui.scope_id().with("range"), FileRows { files: f, active: active.as_deref(), button: None, partially_staged: None }, &mut r.work.closed, &menu, None, later) {
                         open = Some(fc);
                     }
                 }
@@ -1984,6 +1996,43 @@ fn m_counter() -> u32 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_folder_menu_never_passes_to_the_folder_that_takes_its_row() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let app = super::super::App::new(&cc, super::super::StartOptions::default(), crate::settings::Store::in_memory());
+        let change = |path: &str| super::FileChange { path: path.into(), original_path: None, status: '?' };
+        let both = [change("aaa/x"), change("bbb/y")];
+        let render = |files: &[super::FileChange], events: Vec<egui::Event>| {
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0));
+            let mut output = ctx.run_ui(egui::RawInput { screen_rect: Some(screen), events, ..Default::default() }, |ui| {
+                let rows = super::FileRows { files, active: None, button: None, partially_staged: None };
+                let folder_menu = |dir: &str, _: egui::Id| vec![super::ctxmenu::item(format!("menu of {dir}"), |_| {})];
+                let id = ui.scope_id().with("unstaged");
+                app.file_list(ui, id, rows, &mut Default::default(), &|_| Vec::new(), Some(&folder_menu), &mut Vec::new());
+            });
+            output.textures_delta.clear();
+            output.shapes
+        };
+        let text = |shapes: &[egui::epaint::ClippedShape], wanted: &str| shapes.iter().find_map(|shape| match &shape.shape {
+            egui::Shape::Text(text) if text.galley.text() == wanted => Some(text.visual_bounding_rect().center()),
+            _ => None,
+        });
+
+        render(&both, vec![]);
+        let row = text(&render(&both, vec![]), "aaa").expect("the first folder row");
+        let press = |pressed| egui::Event::PointerButton { pos: row, button: egui::PointerButton::Secondary, pressed, modifiers: egui::Modifiers::NONE };
+        render(&both, vec![egui::Event::PointerMoved(row)]);
+        render(&both, vec![press(true), press(false)]);
+        assert!(text(&render(&both, vec![]), "menu of aaa").is_some(), "the right-click opens the folder's menu");
+
+        // A refresh removes the folder, and the next one moves up into its row.
+        render(&both[1..], vec![]);
+        let after = render(&both[1..], vec![]);
+        assert!(text(&after, "bbb").is_some());
+        assert!(text(&after, "menu of bbb").is_none(), "the open menu must not pass to another folder");
+    }
+
     #[test]
     fn historical_tree_expands_in_place_and_filters_visible_files() {
         let entry = |name: &str, kind| TreeEntry { name: name.into(), kind, oid: String::new() };
