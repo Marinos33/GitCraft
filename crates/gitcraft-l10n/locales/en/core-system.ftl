@@ -285,6 +285,8 @@ core-system-could-not-prepare-a-merge-conflict = Could not prepare a merge confl
 
 ## session.rs
 
+# Shown when a clone option could change which programs Git runs. $option is the option as typed.
+core-system-clone-option-not-allowed = The clone option { $option } is not allowed here: it can change which programs Git runs.
 core-system-the-folder-doesnt-exist = The folder { $path } doesn't exist
 core-system-is-not-a-git-repository = { $path } is not a Git repository
 core-system-the-selected-commit-is-no-longer = The selected commit is no longer available.

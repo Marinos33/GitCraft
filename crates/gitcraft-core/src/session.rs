@@ -291,6 +291,26 @@ pub struct CloneOptions {
     pub initialize_submodules: Option<bool>,
 }
 
+/// Clone options that set configuration or name programs and folders Git uses: -c/--config,
+/// -u/--upload-pack, --template and --separate-git-dir, including Git's abbreviations of the long
+/// forms and short options bundled together (-qc).
+fn refused_clone_flag(flag: &str) -> bool {
+    if let Some(long) = flag.strip_prefix("--") {
+        let name = long.split('=').next().unwrap_or_default();
+        return !name.is_empty() && ["config", "upload-pack", "template", "separate-git-dir"].iter().any(|refused| refused.starts_with(name));
+    }
+    let Some(short) = flag.strip_prefix('-') else { return false };
+    for c in short.chars() {
+        match c {
+            'c' | 'u' => return true,
+            // These take a value; the rest of the argument is that value.
+            'o' | 'b' | 'j' => return false,
+            _ => {}
+        }
+    }
+    false
+}
+
 /// The `git clone` arguments in a fixed order: branch, depth, progress, since, custom flags, sparse, filter.
 pub fn clone_args(o: &CloneOptions) -> Result<Vec<String>, String> {
     let mut a: Vec<String> = Vec::new();
@@ -308,7 +328,11 @@ pub fn clone_args(o: &CloneOptions) -> Result<Vec<String>, String> {
         a.push("--recurse-submodules".into());
     }
     if let Some(flags) = o.custom_flags.as_deref() {
-        a.extend(external::argument_fields(flags)?);
+        let flags = external::argument_fields(flags)?;
+        if let Some(flag) = flags.iter().find(|flag| refused_clone_flag(flag)) {
+            return Err(tr!("core-system-clone-option-not-allowed", option = flag));
+        }
+        a.extend(flags);
     }
     if o.sparse == Some(true) {
         a.push("--sparse".into());
@@ -557,6 +581,19 @@ mod tests {
         assert_eq!(clone_args(&CloneOptions::default()).unwrap(), ["--progress"]);
         let blank = CloneOptions { branch: Some("  ".into()), depth: Some(0), ..Default::default() };
         assert_eq!(clone_args(&blank).unwrap(), ["--progress"]);
+    }
+
+    #[test]
+    fn clone_flags_cannot_set_config_or_programs() {
+        for flags in ["-c core.fsmonitor=evil", "--config core.hooksPath=/tmp", "--config=a=b", "-ccore.x=y", "-qc a=b", "-u /tmp/evil",
+            "--upload-pack=/tmp/evil", "--upload-p /tmp/evil", "--template=/tmp/t", "--temp /tmp/t", "--separate-git-dir /tmp/g", "--conf x=y", "-qu evil"] {
+            let options = CloneOptions { custom_flags: Some(flags.into()), ..Default::default() };
+            assert!(clone_args(&options).is_err(), "{flags}");
+        }
+        for flags in ["--no-tags", "--recurse-submodules", "-q", "--origin upstream", "-ocustom", "-bcache", "--jobs 4", "--reference-if-able /x"] {
+            let options = CloneOptions { custom_flags: Some(flags.into()), ..Default::default() };
+            assert!(clone_args(&options).is_ok(), "{flags}");
+        }
     }
 
     #[test]

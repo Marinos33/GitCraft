@@ -373,6 +373,7 @@ This file records notable changes to GitCraft. It follows [Keep a Changelog](htt
 
 ### Security
 
+- Cloning refuses extra options that could change which programs Git runs, such as `-c`, `--config`, `--upload-pack`, `--template` and `--separate-git-dir`, and says which option was refused.
 - Update the JSON parser to address two security advisories involving untrusted JSON. ([#198](https://github.com/ThyMystifiedSky/GitCraft/pull/198))
 - Verify Forgejo tokens before saving them and keep credentials out of hosting authentication errors. ([#171](https://github.com/ThyMystifiedSky/GitCraft/pull/171))
 - Update the Rust cookie and URL libraries to address two new security advisories.

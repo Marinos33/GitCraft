@@ -285,6 +285,7 @@ core-system-could-not-prepare-a-merge-conflict = Impossible de préparer un conf
 
 ## session.rs
 
+core-system-clone-option-not-allowed = L’option de clonage { $option } n’est pas autorisée ici : elle peut changer les programmes que Git exécute.
 core-system-the-folder-doesnt-exist = Le dossier { $path } n’existe pas
 core-system-is-not-a-git-repository = { $path } n’est pas un dépôt Git
 core-system-the-selected-commit-is-no-longer = Le commit sélectionné n’est plus disponible.
