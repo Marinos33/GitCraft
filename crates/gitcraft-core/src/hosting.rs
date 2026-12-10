@@ -604,37 +604,61 @@ pub fn sync_git_credentials(gitlab_host: &str) {
             set_config(c);
         }
     }
-    let c = config();
-    let mut t = Vec::new();
-    for id in ["github", "github-enterprise", "gitlab", "gitlab-self", "bitbucket", "bitbucket-server", "azure", "azure-server", "gitea", "forgejo", "codeberg"] {
-        let host = host_of(id);
-        let Some(tok) = secret_get(&secret_name(id)) else { continue };
-        if host.is_empty() {
+    let mut scopes = Vec::new();
+    for id in GIT_SERVICES {
+        // Only connected services (a token is stored) get a helper; the token itself is not read here.
+        if secret_get(&secret_name(id)).is_none() {
             continue;
         }
-        let user = match id {
-            "github" | "github-enterprise" => "x-access-token".to_string(),
-            "gitlab" | "gitlab-self" => "oauth2".to_string(),
-            "bitbucket" if c.bitbucket_user.trim().is_empty() => "x-token-auth".to_string(),
-            "bitbucket" if c.bitbucket_user.contains('@') => "x-bitbucket-api-token-auth".to_string(),
-            "bitbucket" => c.bitbucket_user.trim().to_string(),
-            "bitbucket-server" => c.bitbucket_server_user.trim().to_string(),
-            "gitea" => c.gitea_user.trim().to_owned(),
-            "forgejo" => c.forgejo_user.trim().to_owned(),
-            "codeberg" => c.codeberg_user.trim().to_owned(),
-            _ => "gitcraft".to_string(),
-        };
-        let scoped_base = match id {
-            "azure-server" => azure_server_base(),
-            "forgejo" => forgejo_base_url(&c.forgejo_host),
-            _ => None,
-        };
-        let credential_scope = scoped_base.and_then(|base| base.strip_prefix("https://").map(str::to_owned)).unwrap_or(host);
-        if !credential_scope.is_empty() && (!matches!(id, "gitea" | "forgejo" | "codeberg") || !user.is_empty()) {
-            t.push((credential_scope, user, tok));
+        if let Some((scope, _)) = git_login_scope(id) {
+            scopes.push((scope, id.to_string()));
         }
     }
-    crate::git::set_host_tokens(t);
+    crate::git::set_credential_scopes(scopes);
+}
+
+const GIT_SERVICES: [&str; 11] = ["github", "github-enterprise", "gitlab", "gitlab-self", "bitbucket", "bitbucket-server", "azure", "azure-server", "gitea", "forgejo", "codeberg"];
+
+/// The Git credential scope (host, with a path when the service lives under one) and user name for a service.
+fn git_login_scope(id: &str) -> Option<(String, String)> {
+    let c = config();
+    let host = host_of(id);
+    if host.is_empty() {
+        return None;
+    }
+    let user = match id {
+        "github" | "github-enterprise" => "x-access-token".to_string(),
+        "gitlab" | "gitlab-self" => "oauth2".to_string(),
+        "bitbucket" if c.bitbucket_user.trim().is_empty() => "x-token-auth".to_string(),
+        "bitbucket" if c.bitbucket_user.contains('@') => "x-bitbucket-api-token-auth".to_string(),
+        "bitbucket" => c.bitbucket_user.trim().to_string(),
+        "bitbucket-server" => c.bitbucket_server_user.trim().to_string(),
+        "gitea" => c.gitea_user.trim().to_owned(),
+        "forgejo" => c.forgejo_user.trim().to_owned(),
+        "codeberg" => c.codeberg_user.trim().to_owned(),
+        _ => "gitcraft".to_string(),
+    };
+    let scoped_base = match id {
+        "azure-server" => azure_server_base(),
+        "forgejo" => forgejo_base_url(&c.forgejo_host),
+        _ => None,
+    };
+    let scope = scoped_base.and_then(|base| base.strip_prefix("https://").map(str::to_owned)).unwrap_or(host);
+    if scope.is_empty() || (matches!(id, "gitea" | "forgejo" | "codeberg") && user.is_empty()) {
+        return None;
+    }
+    Some((scope, user))
+}
+
+/// The (user name, token) Git signs in with for a service. Used by `gitcraft --git-credential`;
+/// anything that is not one of the known service ids gets nothing.
+pub fn git_login(service: &str) -> Option<(String, String)> {
+    if !GIT_SERVICES.contains(&service) {
+        return None;
+    }
+    let (_, user) = git_login_scope(service)?;
+    let token = secret_get(&secret_name(service))?;
+    Some((user, token))
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -884,24 +908,52 @@ mod tests {
         assert_eq!(https_url("https://github.com/a/b.git"), None);
     }
 
+    /// A stand-in for `gitcraft --git-credential`: answers `get` with fixed data and logs every start.
+    #[cfg(unix)]
+    pub(crate) fn stand_in_helper(dir: &std::path::Path, user: &str, token: &str) -> std::path::PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("gitcraft 'helper'");
+        let log = dir.join("helper-starts");
+        std::fs::write(&path, format!("#!/bin/sh\necho \"$@\" >> '{}'\ncat >/dev/null\nprintf 'username=%s\\npassword=%s\\n' '{user}' '{token}'\n", log.display())).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+
     #[test]
-    fn tokens_reach_git_through_the_environment_only() {
-        let env = crate::git::credential_env(&[("github.com".into(), "x-access-token".into(), "secret123".into())]);
+    fn tokens_never_enter_git_environment() {
+        let env = crate::git::credential_env(&[("github.com".into(), "github".into())], std::path::Path::new("/opt/git craft/gitcraft"));
         let get = |k: &str| env.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
         assert_eq!(get("GIT_CONFIG_COUNT"), "2");
         assert_eq!(get("GIT_CONFIG_KEY_0"), "credential.https://github.com.helper");
         assert_eq!(get("GIT_CONFIG_VALUE_0"), "");
-        assert!(get("GIT_CONFIG_VALUE_1").contains("$GITCRAFT_TOKEN_0") && !get("GIT_CONFIG_VALUE_1").contains("secret123"));
-        assert_eq!(get("GITCRAFT_TOKEN_0"), "secret123");
-        // Git really reads that helper: ask it for credentials of a made-up repository.
-        let mut c = std::process::Command::new("git");
-        c.args(["credential", "fill"]).envs(env.iter().cloned()).env("GIT_TERMINAL_PROMPT", "0");
-        c.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
-        let mut ch = c.spawn().unwrap();
+        assert!(get("GIT_CONFIG_VALUE_1").contains("'/opt/git craft/gitcraft' --git-credential get github"));
+        assert!(!env.iter().any(|(k, _)| k.starts_with("GITCRAFT_")));
+        // Anything but a plain service id never reaches a shell command.
+        assert!(crate::git::credential_env(&[("github.com".into(), "x; rm -rf ~".into())], std::path::Path::new("/x")).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn git_asks_the_helper_for_get_only() {
         use std::io::Write;
-        ch.stdin.take().unwrap().write_all(b"protocol=https\nhost=github.com\npath=x/y.git\n\n").unwrap();
-        let out = String::from_utf8_lossy(&ch.wait_with_output().unwrap().stdout).into_owned();
+        let temp = tempfile::tempdir().unwrap();
+        let exe = stand_in_helper(temp.path(), "x-access-token", "secret123");
+        let env = crate::git::credential_env(&[("github.com".into(), "github".into())], &exe);
+        let run = |op: &str, input: &str| {
+            let mut c = std::process::Command::new("git");
+            c.current_dir(temp.path()).args(["credential", op]).envs(env.iter().cloned()).env("GIT_TERMINAL_PROMPT", "0")
+                .env("GIT_CONFIG_NOSYSTEM", "1").env("GIT_CONFIG_GLOBAL", temp.path().join("empty-config"))
+                .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
+            let mut ch = c.spawn().unwrap();
+            ch.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+            String::from_utf8_lossy(&ch.wait_with_output().unwrap().stdout).into_owned()
+        };
+        // Storing a sign-in must not start GitCraft at all.
+        run("approve", "protocol=https\nhost=github.com\nusername=u\npassword=p\n\n");
+        assert!(!temp.path().join("helper-starts").exists());
+        let out = run("fill", "protocol=https\nhost=github.com\npath=x/y.git\n\n");
         assert!(out.contains("username=x-access-token") && out.contains("password=secret123"), "{out}");
+        assert_eq!(std::fs::read_to_string(temp.path().join("helper-starts")).unwrap().trim(), "--git-credential get github");
     }
 
     #[test]
@@ -964,13 +1016,15 @@ mod tests {
         assert_eq!(root.web, "https://git.example.test/team/repo");
     }
 
+    #[cfg(unix)]
     #[test]
     fn forgejo_proxy_credentials_are_scoped_to_the_matching_https_path() {
         use std::io::Write;
         use std::process::{Command, Stdio};
 
         let temp = tempfile::tempdir().unwrap();
-        let env = crate::git::credential_env(&[("git.example.test:8443/services/forgejo".into(), "fixture".into(), "fixture-token".into())]);
+        let exe = stand_in_helper(temp.path(), "fixture", "fixture-token");
+        let env = crate::git::credential_env(&[("git.example.test:8443/services/forgejo".into(), "forgejo".into())], &exe);
         let fill = |host: &str, path: &str| {
             let mut command = Command::new("git");
             command.current_dir(temp.path()).args(["credential", "fill"])

@@ -327,9 +327,6 @@ pub fn redact_diagnostic(text: &str) -> String {
             let end=value[start..].find('\n').map(|offset|start+offset).unwrap_or(value.len());value.replace_range(start..end," [redacted]");cursor=start+" [redacted]".len();
         }
     }
-    if let Ok(tokens)=HOST_TOKENS.read() {
-        for (_,_,token) in tokens.iter().filter(|(_,_,token)|!token.is_empty()) {value=value.replace(token,"[redacted]");}
-    }
     value
 }
 
@@ -344,41 +341,63 @@ impl GitOut {
     }
 }
 
-/// Sign-ins for HTTPS remotes: (host, user name, token). Filled from the services connected in Accounts
-/// (GitHub / GitLab tokens in the system's credential store).
-static HOST_TOKENS: std::sync::RwLock<Vec<(String, String, String)>> = std::sync::RwLock::new(Vec::new());
+/// Hosting services Git may sign in to over HTTPS: (credential scope, service id). Filled from the
+/// services connected in Accounts. Their tokens stay in the system's credential store: Git asks
+/// GitCraft's own credential helper (`gitcraft --git-credential`) for one when it needs it, so no
+/// token is ever placed in a Git process's environment.
+static CREDENTIAL_SCOPES: std::sync::RwLock<Vec<(String, String)>> = std::sync::RwLock::new(Vec::new());
 
-pub fn set_host_tokens(tokens: Vec<(String, String, String)>) {
-    if let Ok(mut t) = HOST_TOKENS.write() {
-        *t = tokens;
+pub fn set_credential_scopes(scopes: Vec<(String, String)>) {
+    if let Ok(mut s) = CREDENTIAL_SCOPES.write() {
+        *s = scopes;
     }
 }
 
-/// Config (through GIT_CONFIG_COUNT, so nothing shows in the command line or the activity log) that makes Git
-/// use a connected service's credentials for https://<host>. Usernames and tokens travel as environment data.
-pub fn credential_env(tokens: &[(String, String, String)]) -> Vec<(String, String)> {
+/// The helper command for one service: this executable in `--git-credential` mode. Git runs a helper
+/// that starts with `!` through its shell and appends the operation (`get`, `store`, `erase`). Only
+/// `get` is answered, so the shell skips starting GitCraft for the others: Git asks to `store` after
+/// every successful sign-in, and each start of the program costs time.
+pub fn credential_helper(exe: &Path, service: &str) -> String {
+    let path = exe.to_string_lossy();
+    // Git's shell on Windows reads forward slashes and not the \\?\ prefix; single quotes keep every
+    // other byte literal.
+    let path = if cfg!(windows) { path.trim_start_matches(r"\\?\").replace('\\', "/") } else { path.into_owned() };
+    format!("!f() {{ test \"$1\" = get || exit 0; exec '{}' --git-credential get {service}; }}; f", path.replace('\'', "'\\''"))
+}
+
+/// Config (through GIT_CONFIG_COUNT, so nothing shows in the command line or the activity log) that
+/// makes Git ask GitCraft's helper for https://<scope>. No user name or token is part of it.
+pub fn credential_env(scopes: &[(String, String)], exe: &Path) -> Vec<(String, String)> {
     let mut env = Vec::new();
     let mut n = 0;
-    for (i, (host, user, token)) in tokens.iter().enumerate() {
-        if user.contains(['\r', '\n']) || token.contains(['\r', '\n']) { continue; }
-        let key = format!("credential.https://{host}.helper");
-        // An empty helper first clears any other helper for this host, so Git doesn't ask twice.
-        env.push((format!("GIT_CONFIG_KEY_{n}"), key.clone()));
-        env.push((format!("GIT_CONFIG_VALUE_{n}"), String::new()));
-        n += 1;
-        env.push((format!("GIT_CONFIG_KEY_{n}"), key));
-        env.push((
-            format!("GIT_CONFIG_VALUE_{n}"),
-            format!("!f() {{ test \"$1\" = get || exit 0; printf 'username=%s\\npassword=%s\\n' \"$GITCRAFT_USER_{i}\" \"$GITCRAFT_TOKEN_{i}\"; }}; f"),
-        ));
-        n += 1;
-        env.push((format!("GITCRAFT_USER_{i}"), user.clone()));
-        env.push((format!("GITCRAFT_TOKEN_{i}"), token.clone()));
+    for (scope, service) in scopes {
+        // The service becomes part of a shell command: only plain ids are accepted.
+        if scope.is_empty() || scope.contains(['\r', '\n', '\0']) || service.is_empty() || !service.bytes().all(|b| b.is_ascii_lowercase() || b == b'-') {
+            continue;
+        }
+        let key = format!("credential.https://{scope}.helper");
+        // An empty helper first clears any other helper for this scope, so Git doesn't ask twice.
+        for value in [String::new(), credential_helper(exe, service)] {
+            env.push((format!("GIT_CONFIG_KEY_{n}"), key.clone()));
+            env.push((format!("GIT_CONFIG_VALUE_{n}"), value));
+            n += 1;
+        }
     }
     if n > 0 {
         env.push(("GIT_CONFIG_COUNT".into(), n.to_string()));
     }
     env
+}
+
+/// Answer one credential-protocol request (`input` as Git writes it). Only `get` for an HTTPS
+/// address is answered, with `login` (user name, token) when there is one.
+pub fn credential_reply(operation: &str, input: &str, login: Option<(String, String)>) -> String {
+    if operation != "get" { return String::new(); }
+    let protocol = input.lines().take_while(|line| !line.is_empty()).find_map(|line| line.strip_prefix("protocol=")).unwrap_or_default();
+    if protocol != "https" { return String::new(); }
+    let Some((user, token)) = login else { return String::new() };
+    if [&user, &token].iter().any(|value| value.is_empty() || value.contains(['\r', '\n', '\0'])) { return String::new(); }
+    format!("username={user}\npassword={token}\n")
 }
 
 pub fn check_version(program: &str) -> Result<(), String> {
@@ -499,8 +518,12 @@ pub(crate) fn git_command(dir: &Path, args: &[&str]) -> Command {
     let mut command = git_cmd(dir);
     command.args(args);
     if uses_network_credentials(args) {
-        let tokens = HOST_TOKENS.read().unwrap_or_else(|error| error.into_inner());
-        command.envs(credential_env(&tokens));
+        let scopes = CREDENTIAL_SCOPES.read().unwrap_or_else(|error| error.into_inner());
+        if !scopes.is_empty() {
+            if let Ok(exe) = std::env::current_exe() {
+                command.envs(credential_env(&scopes, &exe));
+            }
+        }
     }
     command
 }

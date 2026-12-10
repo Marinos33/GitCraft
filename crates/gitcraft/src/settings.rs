@@ -123,6 +123,16 @@ impl Store {
         self.get::<f64>(key).filter(|n| n.is_finite()).unwrap_or(default)
     }
 
+    /// The hosting-service settings (hosts and user names, never tokens), with the older top-level
+    /// `gitlabHost` as a fallback.
+    pub fn hosting_config(&self) -> Option<gitcraft_core::hosting::Config> {
+        let mut integrations = self.get::<Value>("integrations").unwrap_or_else(|| serde_json::json!({}));
+        if integrations.get("gitlabHost").and_then(|v| v.as_str()).is_none_or(str::is_empty) {
+            integrations["gitlabHost"] = Value::String(self.string("gitlabHost", ""));
+        }
+        serde_json::from_value(integrations).ok()
+    }
+
     /// A text preference.
     pub fn string(&self, key: &str, default: &str) -> String {
         self.get::<String>(key).unwrap_or_else(|| default.to_owned())

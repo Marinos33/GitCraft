@@ -113,7 +113,6 @@ gitcraft-core/src/files.rs: Selected changes in {file}
 gitcraft-core/src/git.rs: WIP on
 gitcraft-core/src/git.rs: Binary files
 gitcraft-core/src/git.rs: The history is read again in date order.
-gitcraft-core/src/git.rs: !f() {{ test \"$1\" = get || exit 0; printf 'usern
 
 # Product names, HTTP headers and input to Git's credential protocol.
 gitcraft-core/src/hosting.rs: GitHub Enterprise Server
@@ -368,3 +367,7 @@ gitcraft/src/main.rs: GitCraft already started
 # Unit symbols shown with numbers, the same in every language: pixels and milliseconds.
 gitcraft/src/app/diff.rs: {width} × {height} px
 gitcraft/src/app/manage.rs: {ms} ms
+
+# Git's credential protocol and the shell filter for GitCraft's credential helper: data for Git, never shown.
+gitcraft-core/src/git.rs: !f() {{ test \"$1\" = get || exit 0; exec '{}' --git-credential get {service}; }}; f
+gitcraft-core/src/git.rs: username={user}\npassword={token}\n

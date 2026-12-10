@@ -8,6 +8,7 @@
 extern crate gitcraft_l10n;
 
 mod app;
+mod credential;
 mod instance;
 #[cfg(target_os = "macos")]
 mod macos;
@@ -108,6 +109,13 @@ fn main() {
     }
     // A coding agent's status hook (see gitcraft_core::agent_status): record the event, answer, and quit.
     let args: Vec<String> = std::env::args().collect();
+    // Git asks for a sign-in (see gitcraft_core::git::credential_helper): answer on stdout and quit.
+    if let [_, flag, operation, service] = args.as_slice() {
+        if flag == "--git-credential" {
+            credential::run(operation, service);
+            return;
+        }
+    }
     if let Some(at) = args.iter().position(|a| a == "--agent-event") {
         let agent = args.get(at + 1).cloned().unwrap_or_default();
         let payload = match args.get(at + 2) {

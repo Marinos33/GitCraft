@@ -75,11 +75,7 @@ impl App {
         if let Ok(r) = serde_json::from_value(runtime) {
             gitcraft_core::prefs::set_runtime(r);
         }
-        let mut integrations = s.get::<serde_json::Value>("integrations").unwrap_or_else(|| serde_json::json!({}));
-        if integrations.get("gitlabHost").and_then(|v| v.as_str()).is_none_or(str::is_empty) {
-            integrations["gitlabHost"] = serde_json::Value::String(s.string("gitlabHost", ""));
-        }
-        if let Ok(c) = serde_json::from_value(integrations) {
+        if let Some(c) = s.hosting_config() {
             gitcraft_core::hosting::set_config(c);
         }
         gitcraft_core::ai::set_config(self.ai_config());
