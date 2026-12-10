@@ -202,6 +202,11 @@ fn client(timeout: Duration) -> Result<reqwest::Client, String> {
 
 /// Whether this copy can install updates by itself, and why not.
 pub fn can_install() -> Result<(), String> {
+    // Builds made outside the official release process (a fork's own installers) are not signed with
+    // the key above, and must not replace themselves with the official release.
+    if option_env!("GITCRAFT_UNOFFICIAL_BUILD").is_some_and(|v| !v.is_empty()) {
+        return Err(tr!("core-system-updates-are-turned-off-in-this-build").into());
+    }
     if cfg!(target_os = "linux") && linux_install().is_none() {
         return Err(tr!("core-system-this-copy-was-installed-from-a").into());
     }

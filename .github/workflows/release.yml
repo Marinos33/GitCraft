@@ -32,7 +32,8 @@ jobs:
     uses: ./.github/workflows/test.yml
 
   version:
-    if: github.ref == 'refs/heads/main' || inputs.channel == 'macos-dry-run'
+    # Needs the official signing key and macOS runners; forks use fork-release.yml.
+    if: github.repository == 'MystifiedSky/GitCraft' && (github.ref == 'refs/heads/main' || inputs.channel == 'macos-dry-run')
     runs-on: ubuntu-24.04
     permissions:
       contents: read

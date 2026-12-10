@@ -149,6 +149,7 @@ This file records notable changes to GitCraft. It follows [Keep a Changelog](htt
 
 ### Changed
 
+- A fork can publish its own unsigned Windows and Linux installers with the **Fork release** workflow, and its macOS tests no longer wait for runners that forks do not have. Installers built this way turn automatic updates off, so they never replace themselves with an official release.
 - DEB and RPM installations now check GitHub Releases like other Linux builds and offer the matching package. Installing asks for administrator permission through the system policy prompt, then restarts GitCraft. Existing DEB and RPM copies must install this release manually once before they can update themselves. AppImages keep replacing themselves in place. ([#202](https://github.com/ThyMystifiedSky/GitCraft/pull/202))
 - All interface text, including results and errors from Git operations, hosting services and AI providers, comes from translation catalogs. Spanish keeps its translations of the menus, toolbar and Start screen, and text that isn't translated yet shows in English. Commit and stash messages that GitCraft writes, AI prompts and terminal output stay in English. ([#194](https://github.com/ThyMystifiedSky/GitCraft/pull/194))
 - Checking out a remote branch links a same-named local branch that has no upstream and is at or behind it, then fast-forwards it, instead of asking you to set the upstream first. A local branch with its own commits, or tracking another branch, still needs an explicit choice. ([#143](https://github.com/MystifiedSky/GitCraft/pull/143))

@@ -21,13 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: windows-2022
-            platform: Windows
-          - runner: ubuntu-22.04
-            platform: Linux
-          - runner: macos-latest
-            platform: macOS
+        # Forks have no macOS runners to start, so the macOS job would wait forever there.
+        include: ${{ fromJSON(github.repository == 'MystifiedSky/GitCraft' && '[{"runner":"windows-2022","platform":"Windows"},{"runner":"ubuntu-22.04","platform":"Linux"},{"runner":"macos-latest","platform":"macOS"}]' || '[{"runner":"windows-2022","platform":"Windows"},{"runner":"ubuntu-22.04","platform":"Linux"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:

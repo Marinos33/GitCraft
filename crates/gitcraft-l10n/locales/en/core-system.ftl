@@ -431,3 +431,6 @@ core-system-storage-directory-not-owned = The storage directory { $path } must b
 core-system-migration-conflict = The migration recorded at { $path } conflicts with this profile. Restore its original locations or recover the incomplete profile manually.
 core-system-migration-no-readable-preferences = The selected legacy profile has no readable preferences or backup. Recover its settings before starting GitCraft.
 core-system-sample-path-not-utf8 = The data folder { $path } has characters GitCraft cannot pass to Git, so the sample project cannot be created there.
+
+# Shown when a build made outside the official release process checks for updates.
+core-system-updates-are-turned-off-in-this-build = Updates are turned off in this build. Install new versions from the place you downloaded it.

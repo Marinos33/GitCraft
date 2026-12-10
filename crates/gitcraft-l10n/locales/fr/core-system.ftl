@@ -414,3 +414,5 @@ core-system-the-worktree-is-locked-or-its = Le worktree est verrouillé ou son l
 core-system-the-worktree-registration-is-ambiguous-or = L’enregistrement du worktree est ambigu ou redirigé.
 core-system-gits-registration-for-this-folder-could = L’enregistrement Git de ce dossier est introuvable.
 core-system-the-worktree-was-reconnected-or-locked = Le worktree a été reconnecté ou verrouillé. Actualisez et réessayez.
+
+core-system-updates-are-turned-off-in-this-build = Les mises à jour sont désactivées dans cette version. Installez les nouvelles versions depuis l’endroit où vous l’avez téléchargée.

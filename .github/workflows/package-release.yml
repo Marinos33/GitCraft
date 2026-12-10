@@ -63,6 +63,9 @@ jobs:
       - name: Compile GitCraft
         if: inputs.target != 'universal-apple-darwin'
         shell: bash
+        env:
+          # Builds without the official signing key cannot take official updates.
+          GITCRAFT_UNOFFICIAL_BUILD: ${{ inputs.sign && '' || '1' }}
         run: cargo build --release --locked -p gitcraft --target "$TARGET"
       - name: Verify the Windows executable icon
         if: runner.os == 'Windows'
